@@ -1,0 +1,667 @@
+// The line on the water, the two maps and the crossing cue all use the
+// same signed distance. It never contributes a force to the plane.
+const rimRadius=38;
+function edgeDistance(x,s){
+ const a=abs(x-seaExtent.x)-seaExtent.halfWidth+rimRadius;
+ const b=abs(s-seaExtent.s)-seaExtent.halfLength+rimRadius;
+ return hypot(max(0,a),max(0,b))+min(max(a,b),0)-rimRadius;
+}
+const wildHome=$('#wildHome');
+wildHome.textContent='↶  Return to dock';
+wildHome.onclick=()=>{if(g.bay&&mode==='fly')bayStart(true,region.id)};
+function syncWilds(e){
+ const v=g.bay;
+ v.outside=edgeDistance(e.x,e.s)>0;
+ v.nearRim=false;v.rimAt=-10;
+ wildHome.hidden=!v.outside;
+}
+function crossRim(e){
+ const v=g.bay,d=edgeDistance(e.x,e.s);
+ if(v.outside?d<-1:d>1){
+  v.outside=!v.outside;wildHome.hidden=!v.outside;
+  v.rimAt=e.age;
+  const next=v.course??passageName(e);
+  if(!v.outside&&v.course===region.id)v.course=null;
+  const p=surveyPosition(e),kind=passageAt(p.x,p.s);
+  const trail=kind===4?'Dune sea':kind===6?'Open meadows':kind?'Wild mountains':'Open sea';
+  const leave=next==null?trail+'  ·  Beyond the chart':trail+'  ·  '+seas[next].short+' ahead';
+  baySay('star',v.outside?leave:v.approach!=null?'Welcome to '+region.name:'Back in '+region.name,2.65,v.outside?zoneMarker(next):null);
+  v.approach=null;
+  tone(v.outside?5:8,.057,1.2);
+ }else if(d < -26)v.nearRim=false;
+ else if(!v.outside&&!v.nearRim&&d>-20&&e.age-v.rimAt>5&&
+  edgeDistance(e.x+9*sin(e.heading),e.s+9*cos(e.heading))>d+4){
+  v.nearRim=true;
+  const id=outbound(e);
+  baySay('star',id!=null?'Beyond the lights · '+seas[id].short+' '+round(seaBearing(e).distance)+' m':'Past the lights · Open country',2.65,zoneMarker(id));
+ }
+}
+// Lantern floats follow the straight reaches and the circular corners.
+// Each is low enough to skim over. No invisible wall or collision penalty.
+function rimLights(T,sky,group,id){
+ const b=facets(T),{x,s,halfWidth:w,halfLength:h}=seaExtent;
+ function floatAt(x,s){
+  const z=-s,ground=max(0,localGround(id,x,s)),y=ground>0?ground+1.68:0;
+  if(ground>0)b.drum(x,ground-1,z,.14,.088,2.75,'#803e31',6);
+  b.drum(x,y-.14,z,.26,.38,.31,'#804450',8);
+  b.drum(x,y+.17,z,.38,.35,.084,'#ffc24d',8);
+  b.drum(x,y+.25,z,.29,.17,.16,'#9e363b',8);
+  b.drum(x,y+.41,z,.126,.128,.42,'#ffe181',8);
+  b.drum(x,y+.83,z,.25,.043,.22,'#fa7241',8);
+  b.drum(x,y+1.05,z,.049,0,.19,'#ffe182',6);
+ }
+ const a=w-rimRadius,bay=h-rimRadius;
+ for(const i of [-1,1]){
+  for(let j=-16;j<=16;j++)floatAt(x+j*a/16,s+i*h);
+  for(let j=-20;j<=20;j++)floatAt(x+i*w,s+j*bay/20);
+  for(const k of [-1,1])for(const t of [PI/6,PI/3])
+   floatAt(x+i*(a+rimRadius*cos(t)),s+k*(bay+rimRadius*sin(t)));
+ }
+ const mesh=b.mesh(sky.bright);group.add(mesh);return mesh;
+}
+// Seamless, sea-specific ridges. Tile vertices are sampled in world space,
+// so the same valley returns after a turn, a crossing or a saved flight.
+// Low, chipped shelves that run along a contour. The back is buried
+// in the bank. Keep the entire lip inside the existing plant envelope.
+function hangingGarden(b,grove,x,y,z,angle,span,drop,tint,seed){
+ const dx=sin(angle),dz=cos(angle),r=random(1+floor(seed*166321));
+ const at=(u,h,out)=>[x+dz*u+dx*out,y+h,z-dx*u+dz*out];
+ const reach=.24+.21*seed,tip=1.08+1.33*seed,tilt=(r()-.5)*.54,cut=(r()-.5)*.63;
+ let prev;
+ b.masonry(10);
+ for(let j=0;j<=7;j++){
+  // The root of each spur continues down the slope. Tuck both ends
+  // into the wall to avoid a row of floating, horizontal planters.
+  const t=j/3.5-1,w=1-t*t,u=t*span*.57;
+  const f=reach*(.87+.49*r())*w-.52*t**6,v=tilt*t+.144*r()-.29*t*t;
+  const root=tip*w*(.73+.39*r());
+  const edge=[at(u,v+.18,-.76),at(u,v+.046,f-.126),at(u,v-.04,f),
+   at(u+.067*cut,v-.12-.27*root,f+.058),at(u+cut*.53*w,v-.25-.53*root,f*.76),
+   at(u+cut*w,-.5-root,-.46)];
+  if(prev)for(let k=0;k<5;k++)
+   b.quad(prev[k],edge[k],edge[k+1],prev[k+1],k<2?tint:k===2?'#9b827e':k===3?'#6d6076':'#44415b',.78+.31*r());
+  prev=edge;
+ }
+ b.masonry(0);
+ // Pin the roots and the crown independently. Splay a handful of
+ // folded fern blades towards the light to break the outline in profile.
+ for(const side of [-1,1]){
+  const t=side*.39,f=.87+.28*r(),len=drop*(side<0?.53+.41*r():1);
+  grove.spray(...at(t*span*.44,.096+tilt*t-len*.5,reach*1.27),span*f*.68,len,tint,6,false,angle+.42*t);
+ }
+ for(let i=-2;i<=2;i++){
+  const t=i*.36,u=span*t*.5,size=(.32+.28*r())*span;
+  grove.spray(...at(u,.098+tilt*t-.14*t*t,reach*.59),size,size*.7,i?tint:'#7da14e',i===1&&seed>.72?7:1,true);
+ }
+ if(seed>.68)grove.flowers(...at(.07,.19,reach*.53),.57*span);
+ const u=(r()-.5)*span*.66,start=at(u,.01,reach*.56);
+ for(let j=-3;j<=3;j++){
+  const len=.29+.37*r(),a=j*.46;
+  const q=u+sin(a)*len*.51,h=len*(.93-.064*abs(j)),out=reach*.57+.166*cos(a);
+  const mid=at(q,h*.87,out+.09),end=at(2*q-u,h*(.7+.6*r()),out+.19);
+  for(const d of [-1,1]){
+   const edge=at(q+d*.084,h*.76,out);
+   b.quad(start,edge,end,mid,d===1?'#679849':'#abbf59');
+  }
+ }
+}
+function highlands(T,sky,group,id){
+ const bark=sky.bark??=heartwood(T,sky);
+ const coarse=matchMedia('(pointer:coarse)').matches;
+ const tiles=new Map(),distant=new Map(),stride=landStep,n=60/stride,size=n*stride,side=n+1;
+ let lights=rimLights(T,sky,group,id);
+ const fleet=mailFleet(T,sky,group);
+ let origin=origins[id];
+ const tileKey=(i,j)=>(i+origin.x/size)+','+(j+origin.s/size);
+ function rebase(next){
+  if(next===origin.id)return;
+  const o=origins[next];
+  for(const tile of tiles.values()){
+   tile.i+=(origin.x-o.x)/size;tile.j+=(origin.s-o.s)/size;
+  }
+  for(const {mesh} of [...tiles.values(),...distant.values()]){
+   mesh.position.x+=origin.x-o.x;mesh.position.z+=o.s-origin.s;
+  }
+  group.remove(lights);lights.geometry.dispose();lights=rimLights(T,sky,group,next);
+  origin=o;lastX=Infinity;relief=null;
+ }
+ const bed=terrainPigment(T);
+ function top(x,s){
+  return worldGround(x+origin.x-6,s+origin.s-35);
+ }
+ // Beyond the trees we can read a whole valley. These shelves sample
+ // the original world grid every six metres, without any extra islands.
+ // The low-detail ring batches four neighbouring tiles per draw.
+ const farSize=2*size;
+ function skyline(i,j,origin,top){
+  const pos=[],col=[],meadow=[],climate=[],faces=[],nx=farSize/6+1;
+  const ids=new Uint8Array(nx*nx);
+  for(let v=0;v<nx;v++)for(let u=0;u<nx;u++){
+   const x=i*farSize+6*u-origin.x,s=j*farSize+6*v+1-origin.s,h=top(x,s),k=v*nx+u;
+   ids[k]=bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0);
+   pos.push(x,h,-s);
+   if(v&&u)faces.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  geo.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(nx*nx).fill(2),1));
+  geo.setIndex(faces);geo.computeVertexNormals();
+  geo.setAttribute('climate',new T.Float32BufferAttribute(climate,3));
+  geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
+  geo.setAttribute('garden',new T.BufferAttribute(ids,1));
+  const mesh=new T.Mesh(geo,sky.terrain);
+  // The far mesh sinks underneath the near one in the overlap. Let the
+  // finished ground reject hidden fragments before running relief twice.
+  mesh.renderOrder=.5;
+  sky.ridges.seed(mesh,pos,ids,nx,origin);
+  return {mesh};
+ }
+ function* make(i,j,origin,top){
+  const heights=new Float32Array(side*side),pos=[],normals=[],tints=[],meadow=[],climate=[],faces=[],trees=facets(T,false,true);
+  const branches=branchWood(T,bark);
+  trees.limb=branches.limb;
+  const grove=woodland(T,sky,books[0],trees,17329+(i+origin.x/size)*293+(j+origin.s/size)*2161,true);
+  const seedBank=[],gardens=[];
+  let planted=false,leafy=false;
+  for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
+   const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
+   const h=heights[k]=top(x,s);pos.push(x,h,-s);
+  }
+  const centres=[];
+  for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
+   const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
+   if(r===0&&t%5===0)yield;
+   const X=x+origin.x-6,S=s+origin.s-35,u=X/stride,v=S/stride;
+   const h=heights[k],m=landHash(u,v);
+   const west=r?heights[k-1]:top(x-stride,s),east=r<n?heights[k+1]:top(x+stride,s);
+   const south=t?heights[k-side]:top(x,s-stride),north=t<n?heights[k+side]:top(x,s+stride);
+   const grade=max(abs(west-h),abs(south-h),abs(east-h),abs(north-h));
+   const nx=west-east,nz=north-south,scale=1/hypot(nx,2*stride,nz);
+   normals.push(nx*scale,2*stride*scale,nz*scale);
+   const bowl=clamp((east+west+north+south-4*h)*.065,-.055,.27);
+   const id=bed(tints,meadow,climate,X,S,bowl);
+   gardens.push(id);
+   if(r===n||t===n)continue;
+   const far=heights[k+side+1];
+   const lift=centreLift(h,east,north,far),mid=(h+far)*.5+lift;
+   if(max(h,north,east,far,mid)>0){
+    const j=pos.length/3;
+    pos.push(x+stride*.5,mid,-s-stride*.5);
+    centres.push(k);
+    faces.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
+   }
+   if(h<.09||h>40||railway.railBed(X,S)<h+11)continue;
+   // Leave the streets, bridge throats and the opening sightline clear.
+   const o=zoneAt(X,S);
+   if(o){
+    const R=waters[o.id],lx=X-o.x+6,ls=S-o.s+35;
+    if(!o.id&&bellsongPlot(lx+1,ls+1))continue;
+    if(onRoad(o.id,lx,ls)||inWonder(R,lx,ls)||R.falls.some(([x,s])=>abs(x-lx)<12&&abs(s-ls)<14))continue;
+    if(R.sources.some(p=>{
+     const dx=lx-p.x,ds=ls-p.s;
+     if(abs(dx)>58||abs(ds)>58)return false;
+     const t=(dx*p.c-ds*p.n)*p.d;
+     return t>=-6&&t<p.length+3&&abs(-dx*p.n-ds*p.c-brookZ(p,t))<p.width+3;
+    }))continue;
+    if(R.hollows.some(a=>a.style==='inn'?
+      hypot(lx-a.x,ls-a.s)<33||abs((lx-a.x)*a.cs-(ls-a.s)*a.sn)<10&&abs((lx-a.x)*a.sn+(ls-a.s)*a.cs)<51:
+      abs(lx-a.x)<24&&abs(ls-a.s)<24&&hypot(lx-a.x,ls-a.s)<20))continue;
+    if(R.towns.some(a=>{
+     if(abs(lx-a.x)>128||abs(ls-a.s)>128)return false;
+     const X=((lx-a.x)*a.cs-(ls-a.s)*a.sn)/townScale,Z=(-(lx-a.x)*a.sn-(ls-a.s)*a.cs)/townScale;
+     return abs(X)<15&&abs(Z)<54||a.walk?.some(p=>(X-p.x)**2+(Z-p.z)**2<5.76)||a.lots.some(o=>(X-o.x)**2+(Z-o.z)**2<36);
+    }))continue;
+    if(lanternSurvey(R).bed.get(roadKey(lx,ls))?.clear||
+      R.spans.some(([a,b])=>abs(lx-a)<14&&abs(ls-b)<14))continue;
+    if(R.islands.some(([a,b])=>abs(lx-a)<7&&abs(ls-b)<7))continue;
+    // Leave the sill and stepping stones clear of knee-high meadow tufts.
+    if(R.landingClearings?.some(p=>abs(lx+stride*.5-p.x)<3.45&&abs(ls+stride*.5-p.s)<3.45))continue;
+   }
+   const dx=landHash(5*v,u),ds=landHash(-u,v),xx=x+dx*stride,z=-s-ds*stride;
+   const base=landHeight(h,east,north,far,dx,ds);
+   if(base<.085)continue;
+   const patch=detailHill(X+12,S,13),jitter=landHash(v+13,u),paint=biomePaint[id];
+   // The rock face is the ridge itself. Scree collects on low slopes
+   // under a cliff. No detached pinnacles on the vertical walls.
+   const ice=id===2||id===9,sandstone=id===4;
+   // Wind combs the grasses in bands. Follow the actual four triangles
+   // under each patch, including the folded centre of a steep tile.
+   const flow=sin(S*.139+X*.251+patch*13+.58*sin(X*.32));
+   const shelter=patch+.14*flow;
+   const tileSlope=max(abs(h-east),abs(h-north),abs(east-far),abs(north-far));
+   const grassLine=ice?18:id===7?24:sandstone?27:37+3*shelter;
+   if(tileSlope<3.75&&base>.49&&base<grassLine&&(!sandstone||shelter>.55||base<2)){
+    // Each patch keeps all four terrain heights. A vertex is rooted on
+    // exactly the same folded surface used for the ground and collisions.
+    const power=(id===2?.42:id===9?.93:sandstone?.59:id===3?1.16:id===6?1.08:1)*(.98+.248*flow+.12*jitter)*ramp(4.1,1.87,tileSlope);
+    seedBank.push(x,-s,m,power*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
+   }
+   if(h>32||m<.16)continue;
+   // The scatter point can be two units nearer the viaduct than the
+   // tile origin. Reserve space for the full crown along tall piers.
+   if(railway.trackside(X+dx*stride,S+ds*stride)?.d<6.2)continue;
+   // Keep meadow cover beneath landmarks. Test the actual root
+   // position, including tile jitter, before planting a canopy.
+   if(o){
+    const tx=X-o.x+6+dx*stride,ts=S-o.s+35+ds*stride;
+    if(waters[o.id].landmarkClearings?.some(p=>abs(tx-p.x)<p.radius&&
+      (tx-p.x)**2+(ts-p.s)**2<p.radius*p.radius))continue;
+   }
+   // Keep the high-canopy passages open at paper-plane height.
+   const walk=o&&o.id!==0&&woodWalks[o.id];
+   if(walk){
+    const t=S-o.s+35+ds*stride-walk.s;
+    const across=abs(X-o.x+6+dx*stride-walk.x-.08*t-.73*sin(t*.19));
+    // Leave patches of the native mushroom colonies inside Sporelight.
+    if(t>-34&&t<53&&across<7.73&&!(id===5&&across>4.12&&m>.71)){
+     const vigour=sandstone?.57:ice?.68:1;
+     if(across>1.77+.51*flow&&m>1-.68*vigour){
+      const tint=underwood[id][jitter>.63?1:0];
+      const variety=underwood[id][2+floor(2.99*((.78*patch+.22*jitter+flow*.14+1)%1))];
+      grove.bush(xx,base,z,(.72+.94*jitter)*(.36+.64*vigour),tint,0,variety);
+      if(m>.69&&vigour===1){
+       const a=.17+dx*.48,b=.43+.38*ds;
+       grove.bush(x+2*a,landHeight(h,east,north,far,a,b),-s-2*b,.46+.71*dx,tint,0,variety);
+      }
+      leafy=true;
+     }
+     if(m<.17+.17*vigour){
+      grove.spray(xx,base+.287,z,1.14,.74,underwood[id][1],5);
+      leafy=true;
+     }
+     continue;
+    }
+   }
+   // Long curtains break up the silhouette of the exposed river walls.
+   if(!ice&&!sandstone&&grade>1.21&&base>1&&base<28&&shelter>.33){
+    const len=min(base+.52,1.92+3.25*jitter+.8*flow);
+    // Follow the actual fall line. Reach past the lip of shallower
+    // banks and let longer curtains gather only on the sheer faces.
+    const steep=hypot(nx,nz)*scale,drop=min(base-.09,len*clamp(steep-.18,.24,.92));
+    const tint=underwood[id][shelter>.57?1:0];
+    if(steep>.67&&m>.46&&jitter>.23){
+     hangingGarden(trees,grove,xx,base,z,atan2(nx,nz),1.53+1.81*dx,drop,tint,jitter);
+     planted=leafy=true;
+    }else if(m>.2){
+     grove.spray(xx,base+.08,z,1.08+2.03*jitter,.69+.37*dx,tint,jitter>.92?7:1,true);
+     leafy=true;
+    }
+   }
+   if(!ice&&!sandstone&&grade<1.5&&base>1.14&&base<22&&shelter>.54&&m<.52){
+    // The taller trees collect on the leeward slope in small, uneven copses.
+    const tall=id===1||id===3||id===8;
+    const H=(2.87+5.04*jitter)*(tall?1.3:1);
+    const family=(.87*patch+.26*jitter+.14*dx+.19*flow+.05)%1;
+    wildTree(trees,grove,id,xx,base,z,H,m,family);
+    if(jitter>.63&&flow<-.08){
+     const flora=underwood[id];
+     grove.bush(xx,base-.05,z,.67+dx*.72,flora[0],0,flora[2+floor(2.99*ds)]);
+    }
+    // A cool fern skirt underneath the taller patches, away from paths.
+    // Stay on the same surveyed triangle and leave the sunny gaps open.
+    if(jitter>.51&&flow>.19){
+     const a=.17+.61*ds,b=.14+.69*dx,Y=landHeight(h,east,north,far,a,b);
+     grove.spray(x+2*a,Y+.38,-s-2*b,1.88,1.27,id===1?'#a0a13e':'#60a551',4);
+    }
+    planted=leafy=true;
+    continue;
+   }
+   if(grade>.72&&grade<1.94&&base<9&&patch>.61&&m>.79){
+    for(let a=0;a<3;a++){
+     const r=(.29+.53*jitter)*(1-a*.28);
+     trees.stone(xx+a*.33*sin(u),base-r*.87,z+a*.34*cos(v),r*1.31,r*1.19,paint[a===1?3:4],6);
+    }
+    planted=true;
+   }
+   if(grade>(ice?2.44:1.93)||sandstone||h>(ice?24:20)){
+    if(!ice&&!sandstone&&grade>1.92&&base<19&&patch>.49&&m>.61&&jitter<=.23){
+     grove.ivy(xx+nx*scale*.22,base+.08,z+nz*scale*.22,1.62+dx*.98,min(base+.26,1.85+2.26*jitter),atan2(nx,nz));leafy=true;
+    }
+    // A few deep-rooted trees follow the washes, leaving the dunes open.
+    if(sandstone&&grade<.81&&base>1.28&&base<7&&patch>.52&&m>.74&&jitter>.74){
+     wildTree(trees,grove,id,xx,base,z,3+3.4*dx,m,patch);
+     planted=leafy=true;
+    }else if(sandstone&&grade<1.7&&h<16&&patch>.49&&m>.78){
+     const H=1.1+1.55*jitter;
+     trees.drum(xx,base-.38,z,.195,.154,H+.38,'#508568',7);
+     trees.stone(xx,base+H-.13,z,.159,.22,'#80a271',6);
+     for(const a of [-1,1]){
+      trees.drum(xx,base+H*.35,z,.127,.122,.27,'#528762',6,a*.41);
+      trees.drum(xx+a*.41,base+H*.35+.26,z,.123,.112,.49*dx+.15,'#78a259',6);
+     }
+     if(jitter>.62)trees.stone(xx,base+H+.047,z,.139,.231,'#ff6756');
+     planted=true;
+    }
+    continue;
+   }
+   if(ice){
+    // Dense sheltered pockets thin out towards the tree line. Smaller
+    // saplings fill the edges, with bare avalanche paths in between.
+    const band=ramp(.39,1.82,base)*ramp(id===2?18:24,id===2?9:15,base);
+    const seed=band*ramp(2.58,1.04,grade)*ramp(.18,.65,patch+.17*jitter);
+    if(m>1-.86*seed){
+     const H=(1.19+3.68*jitter)*(.52+.48*seed);
+     grove.firTree(xx,base-.1,z,H,id===2||h>13.5+jitter*4);
+     if(m>.76&&seed>.69)grove.firTree(x+.28,landHeight(h,east,north,far,.14,.36)-.1,-s-.72,.48*H,id===2||h>16);
+     planted=leafy=true;
+    }
+    continue;
+   }
+   if(m<.31)continue;
+   if(base<.69&&grade<1.62){
+    if(m>.53){
+     for(let j=0;j<3;j++){
+      const D=.17+jitter*.46;
+      trees.stone(xx+.34*sin(j*3),base-D*.98,z-.38*cos(j),D*(1.29-j*.25),D*(1.45-j*.16),paint[j?3:4],6);
+     }
+     planted=true;
+    }
+    if(id===3||id===8){grove.spray(xx,base+.33,z,1.91,1.44,paint[7],5);leafy=true}
+    continue;
+   }
+   if(id===6&&grade<1.4&&patch<.7){
+    // Open fields use the same bent stems as the meadow. Low hedges
+    // and drifts of poppies gather along just one of the contour lines.
+    if(m>.51&&abs(patch-.51)<.093){
+     grove.bush(xx,base,z,.77+.77*jitter,flow>.2?'#638f3d':'#408958',0,
+       flow<-.5?1:flow<.1?5:flow<.6?0:2);leafy=true;
+    }else if(m>.69&&flow>.47){
+     grove.spray(xx,base+.32,z,1.52,.95,'#ffd245',5);leafy=true;
+    }
+    continue;
+   }
+   if(base<1.25||patch<.32||id===6&&patch<.61){
+    if(m>.77){
+     if(id===3||id===6)grove.spray(xx,base+.29,z,1.77,1.09,id===3?'#66c6a3':'#f2c336',5);
+     else grove.flowers(xx,base,z,.43+jitter*.61);
+     leafy=true;
+    }
+    continue;
+   }
+   if(m<(id===1?.36:.52))continue;
+   const H=min(4.9,(1.56+3.35*jitter)*ramp(.45,2.6,base)),R=.21*H+.11;
+   if(H<.6)continue;
+   const leaf=paint[m>.83?7:6];
+   planted=true;leafy=true;
+   if(!id&&m>.78){grove.firTree(xx,base,z,H,false);continue}
+   const lean=sin(u*.85+v*.38)*.154*H,twist=cos(jitter*13)*.142*H;
+   const rootX=xx+lean*.64,rootZ=z+twist*.44;
+   if(id!==5){
+    const trunk=jitter>.66?'#85594b':jitter>.24?'#684651':'#704c40';
+    trees.limb(xx,base-.28,z,H*.055,H*.03,H*.38+.28,trunk,6,rootX-xx,rootZ-z);
+    trees.limb(rootX,base+H*.374,rootZ,.031*H,.008*H,.483*H,trunk,5,lean*.36,twist*.56);
+    if(H>3.3)for(let j=0;j<3;j++){
+     const theta=m*16+j*2.09,X=H*.084*sin(theta),Z=H*.084*cos(theta);
+     trees.limb(xx+X,base-.106,z+Z,.037*H,.013*H,H*.216+.106,trunk,3,.33*lean-X,.24*twist-Z);
+    }
+   }
+   if(id===5){
+    // The wild relatives share the house caps' paint, at a tenth of
+    // their mesh density. Keep this in the terrain tile's existing draw.
+    const N=9,phase=dx*TAU,stem=H*(.56+.08*ds);
+    const hue=jitter>.69?'#b6458c':m>.76?'#6954af':'#9a57b5';
+    trees.drum(xx,base-.34,z,H*.072,H*.039,stem+.34,'#b98394',7,lean,twist);
+    const row=(i,t)=>{
+     const a=i*TAU/N+phase,A=PI*t*.5;
+     const d=R*(1.46+.27*ds)*cos(A)*(1+.069*sin(3*a+phase));
+     return [xx+lean+d*cos(a)+t*lean*.24,base+stem+H*(.043+.316*sin(A))+.092*d*sin(4*a),z+twist+d*sin(a)];
+    };
+    trees.shell(N,3);
+    for(let k=0;k<3;k++)for(let a=0;a<N;a++){
+     const u=k/3,v=(k+1)/3;
+     trees.inlay(row(a,u),row(a,v),row(a+1,v),row(a+1,u),41,u,a/N,v,(a+1)/N,hue);
+    }
+    const heart=[xx+lean,base+stem-.042*H,z+twist];
+    for(let a=0;a<N;a++)trees.inlay(heart,row(a,0),row(a+1,0),heart,42,0,a/N,1,(a+1)/N,hue);
+    grove.spray(xx,base+.08*H,z,2*R,.24*H,'#c586dd',5);
+   }else{
+    // Saplings inherit the fork height and crown proportions of the
+    // surrounding stand, with the same four limbs as the old seedling.
+    const kind=woodlot(id,base,(patch+.11*flow+.24*jitter+1)%1);
+    const [arm,cap,tall,start,taper,wind]=treeHabits[kind];
+    const spread=(id===1?1.06:1)*(.86+.41*ds);
+    for(let k=0;k<4;k++){
+     const q=m*13+k*2.41,reach=arm*H*(.93-.29*k*taper)*(.93+.29*sin(q+v));
+     const ox=cos(q)*reach+lean*.36+wind*H*k*.19,oz=sin(q)*reach+twist*.56;
+     const Y=base+H*(mix(start,.87,k/3)+.049*sin(q+v));
+     if(k<3){
+      const joint=H*(.272+.098*k+.046*cos(q)),f=clamp((joint/H-.38)*1.84,-.27,.45);
+      const X=rootX+f*lean,Z=rootZ+f*twist;
+      trees.limb(X,base+joint,Z,H*(.021+.004*dx),.011,Y-base-joint,'#704952',4,rootX+ox-X,rootZ+oz-Z);
+     }
+     const width=H*cap*(1.16+.21*sin(u+q))*spread;
+     const height=H*(cap*tall)*(.96+.34*dx+.11*cos(q));
+     const tone=k===0?paint[6]:kind==='cherry'?(id===7?'#cfb3ef':'#ef9ea4'):
+       id===6&&k<3?'#67a046':leaf;
+     grove.spray(rootX+ox,Y,rootZ+oz,width,height,tone,kind==='cherry'?7:k%2,false,null,leavesByName[kind]);
+    }
+    if(id===3)grove.ivy(xx,base+H*.54,z,H*.69,H*.45);
+   }
+   if(m>.84){
+    const a=dx*.65,b=ds*.79,flora=underwood[id];
+    grove.bush(x+2*a,landHeight(h,east,north,far,a,b),-s-2*b,.73+.74*jitter,flora[jitter>.63?1:0],0,
+     flora[2+floor(((patch+.11*flow+.21*dx+1)%1)*3)]);
+   }
+  }
+  for(let id=1;id<origins.length;id++){
+   const walk=woodWalks[id],other=origins[id];
+   if(!walk||abs(walk.x+other.x-origin.x-i*size-30)>46||abs(walk.s+other.s-origin.s-j*size-30)>87)continue;
+   const at={x:other.x-origin.x,s:other.s-origin.s};
+   const left=i*size-at.x,bottom=j*size+1-at.s;
+   if(walk.x<left-15||walk.x>left+size+15||walk.s<bottom-56||walk.s>bottom+size+36)continue;
+   if(oldGrowth(trees,grove,id,walk,left,bottom,at))planted=leafy=true;
+  }
+  for(const k of centres){
+   gardens.push(gardens[k]);
+   const a=k*3,b=(k+side)*3,y=heights[k],p=heights[k+1],q=heights[k+side],d=heights[k+side+1];
+   const dx=y+q-p-d,dz=q+d-y-p,m=1/hypot(dx,2*stride,dz);
+   normals.push(dx*m,2*stride*m,dz*m);
+   for(const arr of [tints,climate,meadow])for(let i=0;i<3;i++)
+    arr.push((arr[a+i]+arr[a+3+i]+arr[b+i]+arr[b+3+i])*.25);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+  geo.setIndex(faces);geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  geo.setAttribute('climate',new T.Float32BufferAttribute(climate,3));
+  geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
+  geo.setAttribute('garden',new T.BufferAttribute(new Uint8Array(gardens),1));
+  const mesh=new T.Mesh(geo,sky.terrain);
+  if(seedBank.length)geo.sprouts={cells:new Float32Array(seedBank)};
+  let wood=null,limbs=null,crowns=null;
+  if(planted){
+   yield;
+   const rocks=trees.mesh(sky.alpine);
+   if(rocks.geometry.attributes.position.count)mesh.add(wood=rocks);
+   limbs=branches.mesh();
+   if(limbs)mesh.add(limbs);
+  }
+  mesh.traverse(m=>m.layers.enable(1));
+  // Keep the outer slopes in the main view. Water carries only the
+  // nearest silhouettes, and trunks disappear into their crowns first.
+  if(leafy)mesh.add(crowns=grove.mesh());
+  return {heights,mesh,i,j,wood,limbs,crowns};
+ }
+ // During a map crossing, survey the landing area without changing the
+ // live origin or adding foreign scenery to the current render graph.
+ function* preview(next,cache){
+  const origin=origins[next],saved=bayJournal(next).position;
+  const {x,s}=saved&&[saved.x,saved.s].every(Number.isFinite)&&abs(saved.x)<10000&&abs(saved.s)<10000?saved:waters[next].dock;
+  const top=(x,s)=>worldGround(x+origin.x-6,s+origin.s-35);
+  const X=x+origin.x,S=s+origin.s,half=farSize*.5,range=392-32*sky.quality;
+  for(let i=floor((X-range)/farSize);i<=floor((X+range)/farSize);i++)
+   for(let j=floor((S-range)/farSize);j<=floor((S+range)/farSize);j++){
+    const dx=max(0,abs((i+.5)*farSize-X)-half),ds=max(0,abs((j+.5)*farSize-S)-half);
+    if(dx*dx+ds*ds>range*range)continue;
+    cache.horizon.set(i+','+j,skyline(i,j,origin,top));yield;
+   }
+  const nearest=[];
+  for(let i=floor((x-68)/size);i<=floor((x+68)/size);i++)
+   for(let j=floor((s-68)/size);j<=floor((s+68)/size);j++){
+    const a=max(0,abs((i+.5)*size-x)-size*.5),b=max(0,abs((j+.5)*size-s)-size*.5);
+    if(a*a+b*b<=68*68)nearest.push({i,j,d:a*a+b*b});
+   }
+  for(const {i,j} of nearest.sort((a,b)=>a.d-b.d)){
+   const tile=yield* make(i,j,origin,top);
+   cache.tiles.set((i+origin.x/size)+','+(j+origin.s/size),tile);yield;
+  }
+ }
+ function accept(cache){
+  for(const [dest,src] of [[tiles,cache.tiles],[distant,cache.horizon]]){
+   for(const [key,tile] of src)if(!dest.has(key)){
+    dest.set(key,tile);group.add(tile.mesh);
+   }
+  }
+ }
+ function tileDetail(tile,x,s){
+  const X=(tile.i+.5)*size,S=(tile.j+.5)*size+1;
+  const dx=max(0,abs(x-X)-size*.5),dz=max(0,abs(s-S)-size*.5);
+  const d=dx*dx+dz*dz;
+  if(d<86*86)tile.mesh.layers.enable(2);else tile.mesh.layers.disable(2);
+  const reach=151-16*sky.quality;
+  if(tile.wood)tile.wood.visible=d<reach*reach;
+  const {limbs,crowns}=tile;
+  if(limbs){
+   const {geometry:geo,userData:runs}=limbs;
+   const scale=(coarse?.83:1)*(1-.15*sky.quality);
+   const far=d>(92*scale)**2;
+   const count=far?runs.far:d>(61*scale)**2?runs.trunk:d>(29*scale)**2?runs.limbs:runs.full;
+   geo.setDrawRange(far?runs.full:0,count);limbs.visible=count>0&&d<148**2;
+  }
+  if(crowns)crowns.visible=d<195**2;
+  return tile;
+ }
+ // Sample the same triangle diagonal and allow for the canopy. The
+ // reserved lanes stay at street or water height, right to their exits.
+ function sample(x,s,groundOnly=false){
+  const X=x+origin.x-6,S=s+origin.s-35;
+  const i=floor(x/size),j=floor((s-1)/size),tile=tiles.get(tileKey(i,j));
+  let height;
+  if(tile){
+   const u=(x-i*size)/stride,v=(s-1-j*size)/stride,a=floor(u),b=floor(v),k=a+b*side,m=tile.heights;
+   height=landHeight(m[k],m[k+1],m[k+side],m[k+side+1],u-a,v-b);
+  }else height=groundAt(X,S);
+  // A pilot taking the low route follows the stream surface above the bed.
+  if(origin.id===0&&s>=351&&s<=467&&x> -60&&x< -19){
+   const t=s-392;
+   if(abs(x+44-bellBend(t))<bellWidth(t)+1.7)height=max(height,bellLevel(t));
+  }
+  return groundOnly?max(0,height):clearance(origin.id,x,s,height);
+ }
+ // Resolve the ground under the player immediately. While the next
+ // tiles grow, draw the continuous six-metre terrain closer to the eye.
+ // A recentre drops any unfinished generator before changing coordinates.
+ let lastX=Infinity,lastS=Infinity,waiting=[],lastQuality=-1;
+ const apron=sky.terrain.uniforms.apron;
+ function stream(x,s){
+  if(!waiting.length){apron.value=0;return}
+  const deadline=performance.now()+3;
+  do{
+   const item=waiting[waiting.length-1];
+   item.work??=make(item.i,item.j,origin,top);
+   const result=item.work.next();
+   if(result.done){
+    group.add(result.value.mesh);tiles.set(item.key,tileDetail(result.value,x,s));waiting.pop();
+   }
+  }while(waiting.length&&performance.now()<deadline);
+  let edge=187;
+  if(waiting.length)edge=min(edge,sqrt(waiting[waiting.length-1].d)-hypot(x-lastX,s-lastS)-6);
+  apron.value=max(0,187-edge,apron.value-8);
+ }
+ function update(x,s){
+  fleet.draw(x,s);
+  lights.visible=abs(edgeDistance(x,s))<133;
+  if(hypot(x-lastX,s-lastS)<13&&lastQuality===sky.quality){
+   stream(x,s);
+   return;
+  }
+  lastX=x;lastS=s;waiting=[];lastQuality=sky.quality;
+  const wanted=new Set(),radius=202;
+  for(let i=floor((x-radius)/size);i<=floor((x+radius)/size);i++)
+   for(let j=floor((s-radius)/size);j<=floor((s+radius)/size);j++){
+    const X=(i+.5)*size,S=(j+.5)*size;
+    const a=max(0,abs(X-x)-size*.5),b=max(0,abs(S-s)-size*.5);
+    if(a*a+b*b>radius*radius)continue;
+    const key=tileKey(i,j);wanted.add(key);
+    if(tiles.has(key))tileDetail(tiles.get(key),x,s);
+    else{
+     // Stream the outer strip over several frames before it enters view.
+     if(a*a+b*b>68*68)waiting.push({key,i,j,d:a*a+b*b});
+     else{
+      const work=make(i,j,origin,top);let result;
+      do{result=work.next()}while(!result.done);
+      group.add(result.value.mesh);tiles.set(key,tileDetail(result.value,x,s));
+     }
+    }
+   }
+  // Bring the nearest parts of the extended ring in first.
+  waiting.sort((a,b)=>b.d-a.d);
+  stream(x,s);
+  const horizon=new Set(),range=392-32*sky.quality,half=farSize*.5,X=x+origin.x,S=s+origin.s;
+  for(let i=floor((X-range)/farSize);i<=floor((X+range)/farSize);i++)
+   for(let j=floor((S-range)/farSize);j<=floor((S+range)/farSize);j++){
+    const dx=max(0,abs((i+.5)*farSize-X)-half),ds=max(0,abs((j+.5)*farSize-S)-half);
+    if(dx*dx+ds*ds>range*range)continue;
+    const key=i+','+j;horizon.add(key);
+    if(!distant.has(key)){const tile=skyline(i,j,origin,top);distant.set(key,tile);group.add(tile.mesh)}
+   }
+  for(const [key,tile] of distant)if(!horizon.has(key)){
+   group.remove(tile.mesh);tile.mesh.geometry.dispose();distant.delete(key);
+  }
+  for(const [key,tile] of tiles)if(!wanted.has(key)){
+   group.remove(tile.mesh);tile.mesh.traverse(m=>m.geometry.dispose());tiles.delete(key);
+  }
+ }
+ // Cache a small swatch of relief under the compass. It follows the
+ // world grid even when the pilot is flying far beyond the paper map.
+ let relief;
+ function contours(e,k){
+  // A fixed texture budget at every range. Keep the samples anchored
+  // to the ground grid as the radar turns and the plane moves.
+  const step=2.52/k,half=26*step;
+  if(!relief||relief.k!==k||max(abs(e.x-relief.x),abs(e.s-relief.s))>4*step){
+   const x=round(e.x/step)*step,s=round(e.s/step)*step,el=relief?.el||document.createElement('canvas');
+   el.width=el.height=52;
+   const pen=el.getContext('2d');
+   for(let j=0;j<52;j++)for(let i=0;i<52;i++){
+    const X=x+(i-25.5)*step,S=s-(j-25.5)*step;
+    const h=localGround(origin.id,X,S);
+    if(h<=0)continue;
+    const o=zoneAt(origin.x+X-6,origin.s+S-35);
+    pen.fillStyle=o?biomePaint[o.id][h>23?5:h>16?3:h>10?4:h>5?2:h>1?1:0]:'#779588';
+    pen.fillRect(i,j,1,1);
+   }
+   relief={x,s,k,el};
+  }
+  c.save();c.globalAlpha=.8;
+  c.drawImage(relief.el,(relief.x-e.x-half)*k,(e.s-relief.s-half)*k,2*half*k,2*half*k);c.restore();
+ }
+ return {update,sample,contours,rebase,fleet,preview,accept};
+}
+
+function clearance(id,x,s,height){
+ if(height<=0)return 0;
+ if(onRoad(id,x,s))return height;
+ if(height<22)for(const a of waters[id].towns){
+  if(abs((x-a.x)*a.cs-(s-a.s)*a.sn)<29&&abs((x-a.x)*a.sn+(s-a.s)*a.cs)<108)return height;
+ }
+ return height+5.25*ramp(.24,2.42,height);
+}
+
+function terrainPigment(T){
+ const colours=biomePaint.map(p=>p.map(s=>new T.Color(s)));
+ // Interpolate pigment and snowline, never a discrete region id.
+ function bed(pos,meadow,climate,X,S,bowl){
+  const o=zoneAt(X,S),w=passageAt(X,S),k=o?o.id:w,f=o?ramp(0,94,oceanDistance(X,S,o)):1;
+  const a=colours[k],b=colours[w],v=detailHill(X-22,S,15);
+  for(const c of ['r','g','b']){
+   pos.push(mix(mix(a[3][c],a[4][c],v),mix(b[3][c],b[4][c],v),f));
+   meadow.push(mix(mix(a[1][c],a[2][c],v),mix(b[1][c],b[2][c],v),f));
+  }
+  const frost=i=>i===2?4:i===9?18:i===7?25:54;
+  climate.push(mix(frost(k),frost(w),f),mix(+(k===4),+(w===4),f),1-bowl);
+  return f<.5?k:w;
+ }
+ return bed;
+}

@@ -1,0 +1,326 @@
+// Repeatable, offline moving-camera comparison. Results are per submitted frame
+// including the shadow and reflection passes. No release output is touched.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const label=process.argv[2]||'woods',phone=process.argv.includes('phone');
+const src=process.env.BASE?fs.readFileSync(process.env.BASE,'utf8'):require('../sunwake/build.cjs');
+function rig(){
+ const raf=requestAnimationFrame;window.requestAnimationFrame=fn=>fn===tick?0:raf(fn);
+ sound=false;resize();draw();
+ const {renderer:r,sky,scene,U}=world,gl=r.getContext(),info=r.info;
+ const debug=gl.getExtension('WEBGL_debug_renderer_info'),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+ const wait=()=>new Promise(resolve=>raf(resolve));
+ const names=new Map([[sky.alpine,'timber'],[sky.foliage,'billboards'],[sky.terrain,'terrain']]);
+ let count=null;
+ const orig=r.renderBufferDirect;
+ r.renderBufferDirect=function(cam,s,geo,mat,obj){
+  const before=info.render.triangles;
+  orig.apply(this,arguments);
+  if(Number.isFinite(before)&&!Number.isFinite(info.render.triangles))
+   throw Error('Invalid draw '+[obj.name,geo.instanceCount,geo._maxInstanceCount,geo.attributes.stand?.count,geo.index?.count].join('/'));
+  if(count){
+   const key=obj.name.startsWith('Garden ')?obj.name.slice(7):names.get(mat)||obj.name==='Crown shadows'&&'shadow'||'other';
+   count[key]=(count[key]||0)+info.render.triangles-before;
+  }
+ };
+ info.autoReset=false;
+ window.inspectTrees=()=>{
+  const {camera,closePlants}=world,T=window.THREE;
+  const saved=camera.matrixWorld.clone(),back=new T.Vector3().setFromMatrixColumn(saved,2).normalize();
+  let checked=0,roots=0;
+  const leaves=new Set(),shrubs=new Set();
+  scene.traverseVisible(m=>{
+   if(!m.material?.userData.foliage)return;
+   const geo=m.geometry;
+   if(geo.instanceCount!==geo.attributes.position.count||geo.index.count!==6)throw Error('Expanded foliage');
+   if(geo.plantRoots&&geo.plantRoots.length!==geo.instanceCount)throw Error('Survey lost roots');
+   if(geo.leafStyles?.length!==geo.instanceCount)throw Error('Missing leaf families');
+   for(let j=0;j<geo.instanceCount;j++){
+    const style=geo.leafStyles[j];
+    if(style>15)throw Error('Leaf outside the atlas');
+    (geo.attributes.sizeType.getW(j)<0?shrubs:leaves).add(style);
+   }
+   roots+=geo.instanceCount;
+  });
+  // Walk the camera in both directions through the transition. Always
+  // keep a full-sized crown until the distant ink has taken over completely.
+  for(const name of ['bough','shrubs']){
+   const geo=scene.getObjectByName('Garden '+name).geometry;
+   const {root,dimensions}=geo.attributes;
+   let point,span,angle,kind;
+   for(let i=0;i<geo.instanceCount;i++){
+    if(dimensions.getX(i)<.75)continue;
+    point=new T.Vector3().fromBufferAttribute(root,i);
+    span=Math.max(dimensions.getX(i),dimensions.getY(i));
+    kind=dimensions.getZ(i);angle=root.getW(i);break;
+   }
+   if(!point)throw Error('Missing test '+name);
+   const end=crownRange(kind,span),distances=[5,17,38,.76*end,.94*end,end-.1,end+.1];
+   const tmp=new T.Vector3();
+   try{
+    for(const d of [...distances,...distances.reverse()]){
+     camera.matrixWorld.setPosition(point.clone().addScaledVector(back,d));
+     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
+     // The batch may have grown since the previous pose.
+     const {root,tone}=geo.attributes;
+     let found=0;
+     for(let j=0;j<geo.instanceCount;j++)if(root.getW(j)===angle&&tmp.fromBufferAttribute(root,j).distanceTo(point)<.001){
+      if(tone.getW(j)!==1)throw Error('Shrinking '+name);
+      found++;
+     }
+     if(found!==Number(d<end))throw Error(name+' count '+found+' at '+d+' of '+end+' actual '+tmp.setFromMatrixPosition(camera.matrixWorld).distanceTo(point));
+     checked++;
+    }
+   }finally{
+    camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
+   }
+  }
+  if(leaves.size<6||shrubs.size<6)throw Error('Repetitive planting');
+  return {checked,roots,leaves:leaves.size,shrubs:shrubs.size};
+ };
+ window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
+ // Project a patch of receivers through the game's actual visibility shader.
+ // Keep this separate from timed frames. The readbacks stall the GPU.
+ window.checkShadowEase=()=>{
+  const T=window.THREE,e=g.coast,output=new T.WebGLRenderTarget(96,96);
+  const origin=new T.Vector3(e.x,e.y,-e.s),lens=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const check=new T.Scene(),quad=new T.PlaneGeometry(2,2);
+  const mat=new T.ShaderMaterial({uniforms:{...U,basePoint:{value:origin}},
+   vertexShader:'varying vec2 st;void main(){st=position.xy;gl_Position=vec4(st,0.,1.);}',
+   fragmentShader:sky.common+'\nuniform vec3 basePoint;varying vec2 st;void main(){float v=occlusion(basePoint+vec3(st.x,0.,st.y)*39.);gl_FragColor=vec4(vec3(v),1.);}'});
+  check.add(new T.Mesh(quad,mat));
+  function sample(){
+   const bytes=new Uint8Array(96*96*4);
+   info.reset();r.setRenderTarget(output);r.render(check,lens);r.readRenderTargetPixels(output,0,0,96,96,bytes);r.setRenderTarget(null);
+   return bytes;
+  }
+  function advance(dt){info.reset();time+=dt;draw()}
+  try{
+   advance(.32);
+   if(U.shadowMix.value!==1)throw Error('Stale shadows on a cut');
+   const before=sample(),vp=U.shadowVP.value.clone(),old=U.shadowMap0.value;
+   const phase=g.bay.phase;
+   e.x+=6;g.bay.phase+=.43;advance(.18);
+   if(U.shadowMix.value!==0||U.shadowMap1.value!==old||!U.previousSun.value.equals(vp)||
+      U.shadowMap0.value===old||vp.equals(U.shadowVP.value))throw Error('Shadow registration failed');
+   const duration=(.095+.038*sky.quality)*.83;
+   const rows=[sample()],weights=[0];
+   for(let i=1;i<=5;i++){
+    advance(duration*.202);rows.push(sample());weights.push(U.shadowMix.value);
+    if(weights[i]<=weights[i-1])throw Error('Nonmonotone penumbra '+weights);
+   }
+   if(weights[5]!==1)throw Error('Blend did not finish');
+   let changed=0,worst=0;
+   for(let i=0;i<before.length;i+=4){
+    if(Math.abs(before[i]-rows[5][i])>10)changed++;
+    for(let j=0;j<5;j++)worst=Math.max(worst,Math.abs(rows[j][i]-mix(before[i],rows[5][i],weights[j])));
+   }
+   if(worst>2||!changed||gl.getError())throw Error('Shadow samples '+[changed,worst]);
+   e.x-=6;g.bay.phase=phase;advance(-.25);
+   if(U.shadowMix.value!==1)throw Error('Stale shadows on rewind');
+   return {changed,worst,weights:weights.map(x=>+x.toFixed(3))};
+  }finally{r.setRenderTarget(null);output.dispose();quad.dispose();mat.dispose()}
+ };
+ window.checkPlants=()=>{
+  // Check the actual paint used by the running material. Colour choices
+  // alone cannot tell a forest of opaque shells from an open canopy.
+  const sheet=scene.getObjectByName('Garden bough').material.uniforms.leaves.value.image;
+  const size=sheet.width/4;
+  const coverage=Object.keys(treeHabits).map(k=>{
+   const slot=leavesByName[k];
+   const a=sheet.getContext('2d').getImageData(slot%4*size,Math.floor(slot/4)*size,size,size).data;
+   let solid=0;
+   for(let i=3;i<a.length;i+=4)if(a[i]>=103)solid++;
+   return Math.round(100*solid/(size*size));
+  });
+  const mat=sky.terrain.uniforms.pasture.value.image;
+  const ink=mat.getContext('2d').getImageData(0,0,mat.width,mat.height).data;
+  let painted=0,strokes=0;
+  for(let i=0;i<ink.length;i+=4){
+   if(ink[i]||ink[i+1])painted++;
+   if(ink[i+1]>ink[i])strokes++;
+  }
+  if(painted!==ink.length/4||strokes<painted*.12||strokes>painted*.88)throw Error('Missing pasture underpaint or blade contrast');
+  if(coverage.some(n=>n<12||n>69))throw Error('Check leaf detail '+coverage);
+  const seeds=new Set();
+  for(const name of ['grass0','grass2','fineGrass']){
+   const geo=scene.getObjectByName('Garden '+name).geometry;
+   const a=geo.attributes.bend,uv=geo.attributes.position,cells=new Set();
+   for(let i=0;i<a.count;i++){
+    if(name!=='grass0'){
+     if(a.getW(i)<=0)throw Error('Card in the close grass');
+     if(uv.getZ(i)===1&&a.getY(i)!==0)throw Error('Blunt blade');
+     if(uv.getZ(i)===1){
+      const key=uv.getX(i)+'/'+uv.getY(i);
+      if(seeds.has(key))throw Error('Duplicated blade between grass levels');
+      seeds.add(key);
+     }
+    }else if(a.getZ(i)<1)continue;
+    if(name==='grass0'&&a.getW(i)>=0)throw Error('Invalid short grass stamp');
+    cells.add(Math.floor(uv.getX(i)*4)+4*Math.floor(uv.getY(i)*4));
+   }
+   if(cells.size<12)throw Error('Underplanting too sparse '+name+' '+cells.size);
+  }
+  if(seeds.size!==(matchMedia('(pointer:coarse)').matches?353:545))throw Error('Missing fine blades');
+  const banks=scene.getObjectByName('Garden drifts');
+  const prints=banks.material.uniforms.comb.value.image;
+  const pigment=prints.getContext('2d').getImageData(0,0,prints.width,prints.height).data;
+  if(!pigment.some((v,i)=>i%4===2&&v>150))throw Error('Missing flowers on distant slopes');
+  if(meadowRange2(0,18)>5*5||meadowRange2(0,60)<9*9||meadowRange2(100,0)!==100)
+   throw Error('Unbounded or missing overhead grass');
+  const choices=new Set(woodlots.flat());
+  const treeTypes=Object.keys(treeHabits);
+  const styles=[...treeTypes,...coppice.map(c=>c[0])];
+  if(styles.some(name=>!(name in leavesByName))||treeTypes.some(name=>!choices.has(name)))throw Error('Unreachable leaf style');
+  const grow=()=>{
+   const b={limb(){}},plot=woodland(THREE,sky,books[0],b,6501,true);
+   for(const [id,stand] of woodlots.entries()){
+    for(let i=0;i<stand.length;i++){
+     wildTree(b,plot,id,i*7,4,id*7,8,.69,(i+.5)/stand.length);
+    }
+   }
+   for(let i=0;i<coppice.length;i++)plot.bush(i*3,4,0,1,'#589755',0,i);
+   const test=plot.mesh().geometry;
+   const values=[...test.leafStyles,...['position','color','sizeType'].flatMap(key=>Array.from(test.attributes[key].array))];
+   test.dispose();return values;
+  };
+  const a=grow(),b=grow();
+  if(!a.length||a.length!==b.length||a.some((v,i)=>!Number.isFinite(v)||v!==b[i]))throw Error('Planting changed on replay');
+  return [treeTypes,coppice,meadowPrints].map(list=>new Set(list.map(v=>Array.isArray(v)?v[0]:v)).size);
+ };
+ window.run=async(id,high,n,tier,stress,route,dive)=>{
+  info.reset();
+  if(!g.bay||region.id!==id)bayStart(true,id);
+  const e=g.coast,v=g.bay;
+  controls.reset();v.launched=true;v.pilot=v.pin=v.say=null;
+  const wood=route||woodWalks[id]||{x:-18.61,s:-42.28,heading:.06,y:7};
+  // The fallback route can run straight into the fjord walls. Keep the
+  // glider and its trailing camera above the surface even in a scripted pose.
+  function above(d,y){
+   let top=Math.max(.83,y);
+   for(let i=0;i<=4;i++){
+    const f=d-i*.55;
+    top=Math.max(top,localGround(id,wood.x+f*.08,wood.s+f)+.68);
+   }
+   return top;
+  }
+  const y=wood.y+(high?35:0);
+  sky.quality=tier;
+  if(tier)world.resize();
+  function frame(d){
+   if(!count)info.reset();
+   const x=wood.x+d*.08,s=wood.s+d,pitch=high?-.26:.04;
+   const height=route||woodWalks[id]?y:above(d,y);
+   Object.assign(e,{x,s,y:height,target:height,heading:wood.heading,course:wood.heading,viewpoint:null,aimPitch:pitch,heldPitch:pitch,look:pitch,yaw:0,attitude:null,speed:high?20.31:12.656,vertical:0,push:0,sideSpeed:0});
+   if(dive&&high){
+    const pitch=-1.15;
+    g.gale??=0;g.slip??=0;e.miles??=0;
+    e.x+=28;e.y=e.target=12+localGround(id,e.x,s);e.aimPitch=e.look=e.heldPitch=pitch;
+    e.attitude={pitch,grade:pitch,view:e.heading,heading:e.heading,bend:.045,buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0};
+   }
+   e.chart.update(e);time+=1/60;draw();
+  }
+  for(let i=0;i<40;i++){await wait();frame(-26)}
+  const rows=[],gpu=[],pending=[],batch=[],pixel=new Uint8Array(4);
+  // At the refresh cap, measure throughput in batches with one GPU
+  // readback per eight rendered frames. Never use this for frame pacing.
+  const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  if(stress)sync();
+  count={};
+  const summarize=a=>[.5,.95].map(p=>a.length?+a.sort((a,b)=>a-b)[floor((a.length-1)*p)].toFixed(2):null);
+  let last=performance.now(),begin=last;
+  for(let i=0;i<n;i++){
+   if(!stress)await wait();
+   const q=!stress&&ext&&i%4===0?gl.createQuery():null;
+   if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
+   info.reset();const t=performance.now();
+   frame(-26+(high?20.31:12.656)*i/60);
+   rows.push([t-last,performance.now()-t,info.render.triangles,info.render.calls,window.plantMS]);
+   last=t;
+   if(stress&&i%8===7){
+    sync();batch.push((performance.now()-begin)/8);begin=performance.now();
+   }
+   if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push(q)}
+   if(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
+    const done=pending.shift(),ms=gl.getQueryParameter(done,gl.QUERY_RESULT)/1e6;
+    if(!gl.getParameter(ext.GPU_DISJOINT_EXT))gpu.push(ms);gl.deleteQuery(done);
+   }
+  }
+  for(const q of pending)gl.deleteQuery(q);
+  const totals=Object.fromEntries(Object.entries(count).map(([key,v])=>[key,round(v/n)]));count=null;
+  const [interval,submit,triangles,calls,plants]=rows[0].map((_,k)=>summarize(rows.map(r=>r[k])));
+  window.pose=(d,alt,pitch,turn=0,side=0,orbit=null)=>{
+   info.reset(); // advance Three's upload frame even when counters are paused
+   let x=wood.x+d*.08+side,s=wood.s+d,y=above(d,alt<0?localGround(id,x,s)-alt:wood.y+alt),heading=wood.heading+turn;
+   if(orbit!=null){
+    const courts=[];
+    scene.traverse(o=>{if(o.userData.bells)courts.push(o.getWorldPosition(new THREE.Vector3()))});
+    const point=courts.sort((a,b)=>a.y-b.y)[orbit];
+    if(!point)return {missing:true};
+    x=point.x-d*sin(turn);s=-point.z-d*cos(turn);heading=turn+side;
+    y=Math.max(point.y+alt,localGround(id,x,s)+2);
+   }
+   Object.assign(e,{x,s,y,target:y,heading,aimPitch:pitch,heldPitch:pitch,look:pitch,speed:0,attitude:null,viewpoint:null});
+   // roamStage reads attitude, not aimPitch, for the chase camera.
+   g.gale??=0;g.slip??=0;e.miles??=0;
+   e.attitude={pitch,grade:pitch,view:e.heading,heading:e.heading,bend:.045,buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0};
+   e.chart.update(e);draw();
+   const samples={};
+   for(const name of ['grass2','grass1','grass0','drifts','flowers','florets']){
+    const geo=scene.getObjectByName('Garden '+name)?.geometry;
+    if(geo)samples[name]=geo.instanceCount;
+   }
+   return {...samples,triangles:info.render.triangles,gl:gl.getError()};
+  };
+  return {id,high,interval:stress?undefined:interval,submit,plants,triangles,calls,
+    ...(stress?{batch:summarize(batch)}:{gpu:summarize(gpu),totals}),gl:gl.getError()};
+ };
+}
+(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true}),errors=[];
+ try{
+  const html=src.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
+   .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
+   .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
+  const p=await b.newPage({viewport:phone?{width:844,height:390}:{width:1280,height:768},deviceScaleFactor:phone?2:1,isMobile:phone,hasTouch:phone,offline:true});
+  p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,450))});
+  p.on('console',m=>{if(m.type()==='error'||m.text().includes('GL_INVALID')){errors.push(m.text().slice(-900));console.log(errors.at(-1))}});
+  await p.route('https://canopy.test/',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('https://canopy.test/');
+  await p.click('#go');await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
+  console.log(await p.evaluate(()=>device()));
+  if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,12]);
+  const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];
+  for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
+   for(const high of [false,true]){
+    const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE]);
+    console.log(JSON.stringify(result));assert(!result.gl&&result.triangles[0]>10000);
+    if(!process.env.BASE&&[1,6].includes(id)&&!high&&!process.env.WALKS){
+     assert(result.totals?.ridge>0||process.env.STRESS);
+     console.log('Handoffs',await p.evaluate(()=>inspectTrees()));
+     if(process.env.SHADE)console.log('Shadow ease',await p.evaluate(()=>checkShadowEase()));
+    }
+    if(process.env.SHOTS){
+     const shots=high?[['vista',-31,38,-.27],['hill',-19,14,-.31,.28]]:[['trail',-16,.2,.02],['brush',-4,-.83,.028,.79]];
+     if(process.env.TOUR)shots.push(...(high?[['orchard',-32,22,-.44,.18],['canopy',-38,11,-.12,.39]]:[['grove',3,2.9,.12,.11],['bank',-19,1.6,-.09,-.36]]));
+     if(process.env.TOUR&&!high)shots.push(['meadow',-18,-1.1,-.18,.33,15],['slope',-7,-4.6,-.56,-.21,28],['glade',-11,-2.8,-.34,.19,-12]);
+     if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);
+     if(id===0&&high&&process.env.TOUR)shots.push(['crossing',22,8,-.068,1.945,-.304,1],['headland',42,14,-.084,2.057,-.47,1]);
+     for(const [key,...opts] of shots){
+      if(process.env.VIEWS&&!process.env.VIEWS.split(',').includes(id+'-'+key))continue;
+      let sample=await p.evaluate(a=>pose(...a),opts);
+      assert(!sample.missing,'Missing bell island');
+      assert.equal(sample.gl,0);
+      if(opts[5]!=null){
+       // Wait for the streamed terrain around the new site.
+       sample=await p.evaluate(async a=>{for(let i=0;i<26;i++){await new Promise(requestAnimationFrame);pose(...a)}return pose(...a)},opts);
+       if(!process.env.BASE)assert(sample.drifts>0,'Missing ground cover across the water');
+      }
+      if(!process.env.BASE&&id===6&&key==='below')assert(sample.grass2&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
+      if(key==='below'||key==='banking')console.log(key,id,sample);
+      await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
+     }
+    }
+    assert.deepEqual(errors,[]);
+   }
+  }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e.message.slice(0,700));process.exitCode=1});

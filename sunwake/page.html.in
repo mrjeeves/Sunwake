@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<style>html,body{margin:0;background:#091a32}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1850">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Sunwake</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%2326205e' width='64' height='64' rx='16'/%3E%3Ccircle fill='%23ff996b' cx='33' cy='29' r='21'/%3E%3Cpath fill='%23fffadc' d='M6 39 54 15 39 51 28 40 17 48 20 37Z'/%3E%3Cpath fill='%23ed5b4e' d='m17 48 3-11 34-22-26 25Z'/%3E%3C/svg%3E">
+<style>/*DAWN*/</style>
+</head>
+<body data-mode="home">
+<div id="daybreak" role="status" aria-live="polite" aria-atomic="true">
+ <div class="dispatch">
+  <div class="seal" aria-hidden="true">
+   <i></i>
+   <svg viewBox="0 0 80 80">
+    <path fill="#f8cc81" d="M8 42 68 15 51 67 35 51 25 58 26 47Z"/>
+    <path fill="#fff5ce" d="M8 41 68 15 26 47Z"/>
+    <path fill="#cb5140" d="M26 47 68 15 35 51 25 58Z"/>
+    <path fill="#843743" d="m25 58 7-10 3 3Z"/>
+    <path fill="#ffe0a1" d="M32 48 68 15 51 65Z"/>
+    <path fill="#fff7d8" d="M34 48 68 15 48 60Z"/>
+    <path fill="#f99052" d="M13 39 16 38 32 42 30 44ZM45 60 47 61 53 60 54 57Z"/>
+    <path fill="#ffdf98" d="M21 17q0 8 7 8-7 0-7 8 0-8-7-8 7 0 7-8M62 46q0 6 5 6-5 0-5 6 0-6-5-6 5 0 5-6"/>
+   </svg>
+  </div>
+  <div class="postmark">
+   <div class="thread" aria-hidden="true"><i></i></div>
+   <span>Opening Sunwake…</span>
+   <button type="button" hidden>Reload</button>
+  </div>
+ </div>
+</div>
+<style>/*STYLE*/</style>
+<div id="sunwakeApp" inert>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<defs>
+ <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM15 8q4 4 0 8M18.5 4.5q7.5 7.5 0 15"/></symbol>
+ <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+ <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><path d="M7.5 8a4.5 4.5 0 1 1 6.4 4Q12 13 12 15M12 19v.15" stroke-width="2.5"/></symbol>
+ <symbol id="plane" viewBox="0 0 26 24"><path d="M1 11 24 1 17 23l-6-8-4 4v-6l13-9L6 12z" fill="currentColor" stroke-width="1"/></symbol>
+ <symbol id="ring" viewBox="0 0 28 28"><circle cx="14" cy="14" r="10" stroke-width="2.8"/><path fill="currentColor" stroke="none" d="M14 0l4 4-4 4-4-4zm0 20l4 4-4 4-4-4zm0-12 1.5 4.5L20 14l-4.5 1.5L14 20l-1.5-4.5L8 14l4.5-1.5z"/></symbol>
+ <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C8 18 1.4 13 1.4 7.8 1.4 2 8 .2 12 6c4-5.8 10.6-4 10.6 1.8 0 5.2-6.6 10.2-10.6 13.2Z"/></symbol>
+</defs></svg>
+<canvas id="world" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
+<div id="arrival" aria-hidden="true"></div>
+<canvas id="view" tabindex="-1" aria-label="Sunwake. Press Start, Space or Enter. W and S fly forward and back. A and D turn. Q and E strafe. Drag left mouse to look around or right mouse to steer. Hold both buttons to fly. Space rises, X descends, Shift speeds up. Double-click the sky or press R to toggle auto-flight. Triple-click to cruise and Swoop whenever ready. Double-tap A, D, Left or Right to roll. Hold the second press to keep rolling sideways. Press H for help. On touch, place the right stick anywhere on the open sky. Double-tap to fly or stop and triple-tap to cruise and Swoop whenever ready. Use the left stick to move forward, back or sideways. Flick it sideways to roll. Use two fingers to look around, pinch to zoom or tap with two fingers to level out. Hold Up or Down for altitude. Fly close to friends and treasures, or open the map to mark a place."></canvas>
+<dialog id="teaWindow" aria-label="Tea with Mr Vellum">
+ <button id="teaBack" aria-label="Return to title"><svg viewBox="0 0 24 24"><path d="M12 5 5 12l7 7M5 12h15"/></svg>Back</button>
+ <button id="teaGreet" aria-label="Greet Mr Vellum"><span>Wave to Mr Vellum</span></button>
+</dialog>
+<header>
+ <button class="tool" id="how" title="How to fly" aria-label="How to fly"><svg><use href="#help"/></svg></button>
+ <button class="tool" id="atlasButton" title="Flight atlas" aria-label="Flight atlas"><svg viewBox="0 0 24 24"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3V6zm7-3v15m6-12v15"/></svg></button>
+ <button class="tool worldButton" id="worldTitle" aria-label="Travel between 10 zones" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.3" ry="9"/><path d="M3 12h18M5 6q7 4 14 0M5 18q7-4 14 0"/></svg>10 zones</button>
+ <div id="stats" hidden>
+   <svg class="gold"><use href="#ring"/></svg><b id="count">0</b><span id="lights" hidden></span>
+   <div id="hearts" role="img"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
+   <span id="dust" hidden>✦ <b>0</b></span>
+ </div>
+ <nav>
+   <button class="tool" id="flightKeys" title="Flight controls (H)" aria-label="Flight controls" aria-keyshortcuts="H"><svg aria-hidden="true"><use href="#help"/></svg></button>
+   <button class="tool" id="audio"><svg><use/></svg></button>
+   <button class="tool" id="full"><svg><use/></svg></button>
+   <button class="tool" id="break" aria-label="Pause" title="Pause" hidden><svg><use href="#pause"/></svg></button>
+ </nav>
+</header>
+<main id="welcome">
+ <h1>
+  <svg viewBox="0 0 640 186" role="img" aria-label="Sunwake" id="titleArt">
+   <defs>
+    <linearGradient id="ivory" x1="0" y1="0" x2=".08" y2="1">
+     <stop stop-color="#fff8d3"/><stop offset=".57" stop-color="#fffbee"/><stop offset="1" stop-color="#ffda83"/>
+    </linearGradient>
+    <path id="gleam" d="M0-13C1-4 3-1 9 0 3 1 1 4 0 13-1 4-3 1-9 0-3-1-1-4 0-13"/>
+    <g id="pinion">
+     <path d="M28 0 Q46-5 116-1 L52 3 28 3ZM30 7L81 5 67 10 31 10ZM30 14L55 13 45 17 30 16Z"/>
+     <use href="#gleam" transform="translate(128 -1) scale(.5)"/>
+    </g>
+   </defs>
+   <g fill="#f7cf83" transform="translate(325 39)">
+    <use href="#pinion"/><use href="#pinion" transform="scale(-1 1)"/>
+    <path d="M-21 1a21 21 0 0 1 42 0ZM-25 6Q0 3 25 6L0 9ZM-15 13H15L0 16Z"/>
+    <path d="M0-26V-35M-10-24l-3-6M10-24l3-6M-18-18l-6-6M18-18l6-6M-24-9l-6-2M24-9l6-2" fill="none" stroke="#ffe6a3" stroke-width="2.8" stroke-linecap="round"/>
+   </g>
+   <g fill="url(#ivory)" fill-rule="evenodd" transform="translate(20 -2) skewX(-5)">
+    <path d="M87 67C100 44 78 32 61 35 40 38 30 54 42 70 52 84 81 86 95 105 116 134 87 168 47 164 20 161 2 143 10 127 17 113 35 120 31 133 28 143 16 139 27 149 39 161 73 160 80 141 92 110 26 110 19 76 11 38 57 19 89 33L102 26 98 67Z"/>
+    <path d="M104 82L136 74V128Q136 155 159 137V96Q159 86 149 86V82L180 74V138Q180 146 190 146V150L160 157V143C137 167 115 154 115 134V96Q115 86 104 86Z"/>
+    <path d="M193 82L223 74V88C241 68 268 69 268 97V139Q268 149 279 149V153H239V149Q248 149 248 139V103Q248 78 224 94V139Q224 149 233 149V153H193V149Q204 149 204 139V96Q204 86 193 86Z"/>
+    <path d="M269 78H309V82Q299 82 302 91L317 131 331 94 330 91Q327 82 319 82V78H357V82Q348 82 351 91L365 131 378 92Q381 82 368 82V78H397V82Q389 82 385 93L362 155H355L334 103 313 155H306L280 93Q276 82 269 82Z"/>
+    <path d="M432 107V94C432 75 408 79 413 88 421 102 398 108 397 94 395 74 450 62 452 94V134Q452 151 462 140L465 143Q448 166 433 147C391 181 367 116 432 107ZM432 113C401 119 412 157 432 140Z"/>
+    <path d="M459 48L491 39V113L515 90Q524 81 508 81V77H542V81Q534 81 524 90L510 104 533 137Q542 149 551 149V153H520L494 117 491 120V139Q491 149 501 149V153H460V149Q471 149 471 139V62Q471 52 459 52Z"/>
+    <path d="M610 107H563C564 138 584 150 607 128L611 131C596 170 541 162 541 117 541 68 609 59 610 107ZM563 101H589C589 72 565 75 563 101Z"/>
+   </g>
+   <g fill="#ffdb8c">
+    <path d="M89 178Q262 155 462 173Q278 166 89 178M488 173Q551 168 602 176Z"/>
+    <use href="#gleam" transform="translate(475 173) scale(.76)"/>
+    <use href="#gleam" transform="translate(625 64) scale(.88)"/>
+    <use href="#gleam" transform="translate(134 45) scale(.55)"/>
+   </g>
+  </svg>
+ </h1>
+ <div class="launch">
+  <button id="go" class="sunButton"><svg aria-hidden="true"><use href="#plane"/></svg>Start</button>
+  <div class="postOptions">
+   <button id="capital" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16 2 6l6 4 4-7 4 7 6-4-1 10zM4 20h16"/></svg>Visit Suncrown</button>
+   <button id="tea" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h14v4a7 6 0 0 1-14 0zM17 11c7-2 6 6-.7 5M2 21h17M8 7c2-2-2-2 0-4m5 4c2-2-2-2 0-4"/></svg>Tea with Vellum</button>
+  </div>
+  <div id="homeHint"></div>
+ </div>
+</main>
+<div id="roamTools" hidden>
+ <div id="streetSign" hidden></div>
+ <button id="chart" aria-label="Field notes" title="Field notes"></button>
+ <button id="skyClock" type="button" aria-label="Time of day" data-sky="day" aria-controls="skyDial" aria-expanded="false" aria-describedby="skyHint">
+  <span id="skyTip" role="tooltip"><span id="skyTime" aria-hidden="true"></span><span id="skyHint">Click to set daylight...</span></span>
+  <svg viewBox="0 0 40 40" aria-hidden="true">
+   <defs>
+    <linearGradient id="skyGold" x2="0" y2="1">
+     <stop stop-color="#fffee0"/><stop offset=".48" stop-color="#ffde72"/><stop offset="1" stop-color="#ff964a"/>
+    </linearGradient>
+    <linearGradient id="skySilver" x2=".6" y2="1">
+     <stop stop-color="white"/><stop offset="1" stop-color="#9fe2ff"/>
+    </linearGradient>
+   </defs>
+   <g class="sunFace" fill="url(#skyGold)">
+    <path d="M20 3 22 9 18 9ZM20 37 18 31 22 31ZM3 20 9 18 9 22ZM37 20 31 22 31 18ZM8 8 14 11 11 14ZM32 8 29 14 26 11ZM8 32 11 26 14 29ZM32 32 26 29 29 26Z"/>
+    <circle cx="20" cy="20" r="8.5"/>
+   </g>
+   <g class="moonFace" fill="url(#skySilver)">
+    <path d="M19 5A15 15 0 1 0 34 25 12.6 12.6 0 0 1 19 5Z"/>
+    <path fill="#fff8ce" d="M26 5Q27 12 32 13Q27 14 26 21Q25 14 20 13Q25 12 26 5ZM34 15 35 18 38 19 35 20 34 23 33 20 30 19 33 18Z"/>
+   </g>
+   <g class="twinFace">
+    <path fill="url(#skyGold)" d="M20 9A11 11 0 0 0 20 31ZM2 20 7 18 7 22ZM7 7 12 10 9 13ZM7 33 9 27 12 30ZM18 2 19 7 15 7ZM18 38 15 33 19 33Z"/>
+    <path fill="url(#skySilver)" d="M22 8A12 12 0 0 1 22 32 14 14 0 0 0 22 8Z"/>
+    <path fill="#fff6cb" d="M23.5 14Q24 19 27 20Q24 21 23.5 26Q23 21 20 20Q23 19 23.5 14Z"/>
+   </g>
+  </svg>
+ </button>
+ <section id="skyDial" hidden aria-label="Time of day">
+  <div id="skyVista"><span>Time of day</span><output for="skyRange" id="skyStamp"></output><i aria-hidden="true"></i></div>
+  <button id="skyClose" aria-label="Close clock"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+  <div id="skyTools">
+   <input id="skyRange" aria-label="Time of day" type="range" min="0" max="1439" step="1">
+   <div id="skyStops">
+    <button value="300">Dawn</button><button value="720">Noon</button><button value="1140">Dusk</button><button value="0">Midnight</button>
+   </div>
+  </div>
+  <div id="skyFoot">
+   <span id="skyNote" hidden></span>
+   <label id="skySwitch"><input type="checkbox" role="switch" id="skyHold">Hold Daylight</label>
+  </div>
+ </section>
+ <div id="location"><span id="localName"></span><b id="headingReadout"></b><span id="autoFly" role="status" hidden>Cruise</span></div>
+ <section id="questHud" aria-label="Quest tracker" hidden>
+  <button id="questCurrent" aria-controls="questRows" aria-expanded="false" aria-keyshortcuts="L">
+   <span id="questFocus" aria-live="polite" aria-atomic="true"></span>
+   <span id="questCaption">Questlines</span>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <div id="questRows" hidden></div>
+  <button id="leaveRide" aria-keyshortcuts="T" aria-label="Leave ride" title="Return to manual flight" hidden>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3M6 17C6 9 17 14 18 5m-5 3 5-4 3 5"/></svg>
+   <span>Leave ride</span><kbd aria-hidden="true">T</kbd>
+  </button>
+ </section>
+ <button id="followTrail" aria-keyshortcuts="T" aria-label="Ride" title="Ride the quest trail" hidden>
+  <svg viewBox="0 0 32 28" aria-hidden="true">
+   <path d="M2 24c7 3 12-2 8-5s-7 3-2 3c3 0 5-2 8-5" stroke-dasharray="1.6 3" stroke-width="1.8"/>
+   <path d="M8 10 30 2 22 22 17 14Z" fill="#fff2c9" stroke-width="1.6"/>
+   <path d="m17 14 13-12-10 16-4 2Z" fill="currentColor" stroke-width="1.3"/>
+  </svg>
+  <span>Ride</span><kbd aria-hidden="true">T</kbd>
+ </button>
+ <aside id="rideBrief" hidden aria-label="Ride game tip">
+  <button id="rideGuide" aria-pressed="false" aria-describedby="rideInstructions" title="Highlight the next move while you play">
+   <canvas width="96" height="96" aria-hidden="true"></canvas>
+   <span class="rideHeading"><strong></strong><span id="rideRound"></span><span id="guideLabel">Guide me</span></span>
+   <span id="rideInstructions"></span>
+  </button>
+  <button id="dismissRideTip" title="Hide this tip until reset in Settings" aria-label="Dismiss this game tip">
+   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M3 13 13 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+ </aside>
+ <svg id="rideGhost" viewBox="0 0 60 64" aria-hidden="true" hidden>
+  <circle cx="19" cy="18" r="12"/>
+  <path d="M15 36V18a4 4 0 0 1 8 0v11a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v3a4 4 0 0 1 8 0v8c0 6-3 9-5 13H22c-2-4-6-7-9-10l-7-8c-3-4 1-9 5-6Z"/>
+ </svg>
+ <button id="catchMoth" aria-label="Catch the sun moth" aria-keyshortcuts="F" hidden><span>Catch <kbd>F</kbd></span></button>
+ <div id="ridePlay" role="group" aria-labelledby="rideCue" hidden>
+  <button data-key="z" aria-keyshortcuts="Z"><kbd>Z</kbd><b>‹</b></button>
+  <div><strong id="rideCue"></strong><canvas id="rideGauge" width="360" height="60" aria-hidden="true"></canvas></div>
+  <button data-key="f" aria-keyshortcuts="F"><kbd>F</kbd><b>Tap</b></button>
+  <button data-key="c" aria-keyshortcuts="C"><kbd>C</kbd><b>›</b></button>
+ </div>
+ <button id="resumeTrail" class="sunButton" aria-keyshortcuts="F" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4a1.6 1.6 0 0 1 2.45-1.36l13 8a1.6 1.6 0 0 1 0 2.72l-13 8A1.6 1.6 0 0 1 5 20z"/></svg>
+  Resume ride <kbd>F</kbd>
+ </button>
+ <button id="activeGame" aria-label="Active Game" aria-haspopup="dialog"><canvas width="96" height="96" aria-hidden="true"></canvas><small aria-hidden="true"></small></button>
+ <div id="miniZoom" role="group" aria-label="Minimap size">
+  <button id="miniOut" aria-label="Shrink minimap" title="Shrink minimap">−</button>
+  <button id="miniIn" aria-label="Enlarge minimap" title="Enlarge minimap">+</button>
+ </div>
+ <div id="flightActions">
+  <button id="retryTrain" class="tool" hidden>↻ Retry train</button>
+  <button id="wildHome" hidden aria-label="Return to the dock"></button>
+  <div class="throttle">
+   <button id="holdFly" aria-pressed="false" title="Hold to fly forward"><svg viewBox="0 0 24 24"><path d="M4 20 12 3l8 17-8-4Z" fill="currentColor"/></svg>Fly</button>
+   <button id="swoop" aria-pressed="false" aria-label="Swoop" title="Swoop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8h11a3 3 0 1 0-3-3M4 12h15a3 3 0 1 0-2-5M2 16h11a3 3 0 1 1-3 3"/></svg><span id="swoopTime" aria-hidden="true"></span><span class="swoopLabel">Swoop</span></button>
+   <button id="headlight" aria-label="Headlight" aria-pressed="false" title="Headlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5Q15 12 13 19C-1 19-1 5 13 5Z"/><path d="m17 8 5-2m-5 6h5m-5 4 5 2"/></svg></button>
+   <button id="drift" role="switch" aria-keyshortcuts="/" aria-label="Relax flight" aria-checked="false" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20 16 8M8 16C5 9 12 3 21 3c0 4-1 7-3 9l-5 1 2 1c-2 2-4 3-7 2Z"/></svg><span>Relax</span><i aria-hidden="true"></i></button>
+  </div>
+  <div id="chartButtons">
+  <button id="guide" class="tool" hidden title="Follow the current (E)" aria-label="Guide me to the route"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m17 7-3.45 6.55L7 17l3.45-6.55Z" fill="currentColor" stroke-width="1.3"/></svg><span id="mapGuideLabel">Guide</span></button>
+  <button id="worldFlight" class="tool worldButton" hidden title="Travel between zones (G)" aria-label="Travel between 10 zones"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.3" ry="9"/><path d="M3 12h18M5 6q7 4 14 0M5 18q7-4 14 0"/></svg>10 zones</button>
+  </div>
+  <button id="wingmates" hidden aria-label="Flight crew"></button>
+ </div>
+ <div id="rollControls" role="group" aria-label="Barrel rolls">
+  <button id="rollLeft" aria-pressed="false" aria-keyshortcuts="Z" title="Double-tap A or ← to roll left. Hold the second tap or this button to keep rolling sideways."><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1.6 7.5M3 4.5l.5 6.3L10 10"/></svg><span>Roll left</span><kbd aria-hidden="true">A ×2</kbd></button>
+  <button id="rollRight" aria-pressed="false" aria-keyshortcuts="C" title="Double-tap D or → to roll right. Hold the second tap or this button to keep rolling sideways."><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1.6 7.5M3 4.5l.5 6.3L10 10"/></svg><span>Roll right</span><kbd aria-hidden="true">D ×2</kbd></button>
+ </div>
+</div>
+<button id="talk" aria-keyshortcuts="F" hidden><kbd>F</kbd><span></span></button>
+<button id="skipBeat" aria-keyshortcuts="F" hidden>Skip ›</button>
+<div id="liftDock">
+ <div id="liftStick" role="group" aria-label="Move forward, reverse or strafe. Hold past the top rim to Swoop whenever ready. Flick sideways to roll.">
+  <svg viewBox="0 0 100 100" aria-hidden="true" id="liftDial">
+   <circle cx="50" cy="50" r="47"/>
+   <circle cx="50" cy="50" r="37" stroke-dasharray="1 8.687"/>
+   <path d="m43 16 7-6 7 6m-14 5 7-6 7 6m-14 62 7 6 7-6M17 43l-6 7 6 7m66-14 6 7-6 7"/>
+  </svg>
+  <span id="liftKnob"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M10 7l4-4 4 4m-8 14 4 4 4-4M7 10l-4 4 4 4m14-8 4 4-4 4"/></svg></span>
+ </div>
+ <div id="heightKeys" role="group" aria-label="Hover controls">
+  <button id="hoverUp" aria-label="Hold to hover up" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M12 16V4m-6 6 6-6 6 6"/></svg>Up</button>
+  <button id="hoverDown" aria-label="Hold to hover down" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16M12 8v12m-6-6 6 6 6-6"/></svg>Down</button>
+ </div>
+</div>
+<div id="tapCoach" hidden>
+ <div aria-live="polite"><span id="coachLabel">Right stick</span><span id="tapBeats" aria-hidden="true"><i></i><i></i><i></i></span>
+  <strong id="coachAction"></strong>
+ </div>
+ <button id="skipCoach" aria-label="Dismiss tap trainer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div>
+<div id="stickDock">
+ <button id="stickTab" aria-label="Hide joystick" aria-controls="joystick liftStick heightKeys" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+ <div id="joystick" aria-label="Touch the sky to place the right stick. Turn, climb or dive. Release to keep your heading and pitch. Double-tap to cruise or stop. Triple-tap to cruise and Swoop whenever ready." role="group">
+  <svg id="stickDial" viewBox="0 0 100 100" aria-hidden="true">
+   <circle cx="50" cy="50" r="47"/>
+   <circle cx="50" cy="50" r="37" stroke-dasharray="1 8.687"/>
+   <path d="m46 11 4-4 4 4m35 35 4 4-4 4M46 89l4 4 4-4M11 46l-4 4 4 4"/>
+  </svg>
+  <span id="stickKnob"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2 24 23 13 18 2 23Z" fill="currentColor" stroke-width="1.5"/><path d="M13 4v14" stroke="#ca824c" stroke-width="1.5"/></svg></span>
+ </div>
+</div>
+<button id="dash" aria-label="Boost" hidden><svg><use href="#plane"/></svg><span>Boost</span></button>
+<p id="tip" role="status"></p>
+<div id="journey" hidden aria-live="polite"></div>
+<button id="skip" hidden>Skip <span>›</span></button>
+<dialog id="windMap" aria-label="Travel between 10 zones">
+ <div class="windHead"><h2>Travel · 10 zones</h2><button id="windTotal" disabled></button><button id="windClose" class="tool" aria-label="Close world map">×</button></div>
+ <div id="windBody">
+  <div id="paintedSea"><canvas width="1680" height="1035" id="windPaper" aria-label="Ten zones connected by sea passages"></canvas><div id="windStops"></div><div id="traveller" hidden><svg viewBox="0 0 40 40"><path fill="#fff4c5" stroke="#5c3455" stroke-width="1.6" d="M20 2 39 32 20 27 1 32Z"/><path fill="#ff765a" d="M20 6 25 27 20 36 15 27Z"/></svg></div></div>
+  <section id="windInfo">
+   <div class="regionNav"><button id="prevSea" aria-label="Previous region">‹</button><span id="seaNo"></span><button id="nextSea" aria-label="Next region">›</button></div>
+   <div><h3 id="seaName"></h3><div id="seaStats"></div></div>
+   <div id="seaWord"></div>
+   <div class="windActions"><button class="sunButton" id="crossSea">Fast travel</button><button id="setBearing" hidden>Set course</button></div>
+   <button id="railTrip" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4" y="2" width="16" height="16" rx="4"/><path d="M4 11h16M12 2v9M8 18l-4 4m12-4 4 4M7 21h10M7 14h2m6 0h2"/></svg><span></span></button>
+   <div id="seaStories"><small>Story atlas</small><div></div></div>
+  </section>
+ </div>
+</dialog>
+<dialog id="bayDialog" aria-label="Regional map">
+ <div id="mapWindow"><canvas id="bayPaper" width="1300" height="1300" aria-label="Choose a friend or set a waypoint"></canvas>
+  <button id="toSeas"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20M4 6.5Q12 10 20 6.5M4 17.5Q12 14 20 17.5"/></svg><span>10 zones</span></button>
+  <button id="zoomLocal" class="tool" aria-label="Zoom in">+</button>
+  <button id="zoomOut" class="tool" aria-label="Zoom out">−</button>
+  <button id="recenter" class="tool" aria-label="Center on plane" hidden>◎</button>
+ </div>
+ <div id="bayKey">
+  <button class="tool" id="closeChart" aria-label="Close map">×</button>
+  <div class="ledgerHead"><h2>Whalesong Bay</h2><div id="bayCount"></div></div>
+  <div id="mapTabs" role="group" aria-label="Regional map">
+   <button id="toMarkers" data-filter="near">Nearby</button><button id="toSaved" data-filter="saved">Saved</button><button id="toLog">Ledger</button><button id="toLayers">Layers</button>
+  </div>
+  <section id="localLedger">
+   <div id="markerFilters" hidden>
+    <div class="placeSearch" role="search">
+     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m16 16 6 6"/></svg>
+     <input id="mapSearch" type="search" aria-label="Search the map" placeholder="Search places, people, quests" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
+     <button id="clearMapSearch" aria-label="Clear search" hidden>×</button>
+    </div>
+    <button id="aheadOnly" aria-pressed="false" title="Only show destinations ahead">Ahead</button>
+   </div>
+   <div id="logFilter">
+    <select id="ledgerState" aria-label="Filter ledger"><option value="all">All tales</option><option value="wonders">Wonders</option><option value="addresses">Places</option><option value="mail">Mail</option><option value="open">Unfinished</option><option value="stories">Main story</option><option value="games">Challenges</option><option value="errands">Requests</option><option value="retreats">Hideaways</option><option value="started">In progress</option><option value="done">Completed</option><option value="sights">Scenery</option></select>
+    <button id="placesIndex" aria-pressed="false">Places</button>
+    <button id="sights" aria-pressed="false">Sights</button>
+    <button id="logSort">Nearest</button>
+   </div>
+   <div id="logList" class="mapScroll" aria-label="Activities"></div>
+  </section>
+  <section id="mapLayers" hidden>
+   <div id="presets"><button id="bare">Clear</button><button id="normal">Default</button><button id="everything">Show all</button></div>
+   <button id="edgeKey" aria-label="What does the gold line mean?"><i></i>Story edge</button>
+   <div id="toggles" class="mapScroll"></div>
+  </section>
+  <section id="seaLedger" class="mapScroll" hidden aria-label="Choose a zone"></section>
+  <section id="logDetail" class="mapScroll" hidden>
+   <button id="backList">‹ Ledger</button>
+   <div class="siteHead"><canvas width="112" height="112" id="siteFace" aria-hidden="true"></canvas>
+    <div><span id="bayBadge"></span><strong id="bayName"></strong></div>
+   </div>
+   <button id="keepMarker" aria-label="Save marker" aria-pressed="false"></button>
+   <div id="markerRange"></div>
+   <p id="bayStory"></p>
+   <section id="stationBoard" aria-label="Express platforms" hidden></section>
+   <div class="siteActions"><button class="sunButton" id="markSite">Track</button><button id="flyHere" hidden>Fly from here</button></div>
+   <div class="visitRow"><button id="nearby" title="Start a new approach close to this place">Fly nearby</button><button id="visitShop" hidden>Visit shop</button></div>
+  </section>
+  <div id="bayLinks" hidden><button id="bayWorld">Travel atlas</button></div>
+ </div>
+</dialog>
+<dialog id="trailLesson" aria-labelledby="rideTitle" aria-describedby="rideHow rideBonus">
+ <div class="rideCard">
+  <div class="rideArt" aria-hidden="true">
+   <svg viewBox="0 0 240 260" preserveAspectRatio="xMidYMid slice">
+    <defs>
+     <linearGradient id="mSky" x2="0" y2="1">
+      <stop stop-color="#282454"/><stop offset=".34" stop-color="#625790"/><stop offset=".61" stop-color="#f2928b"/><stop offset=".74" stop-color="#ffce86"/><stop offset="1" stop-color="#775683"/>
+     </linearGradient>
+     <linearGradient id="mWing" x2=".2" y2="1">
+      <stop stop-color="#fffac5"/><stop offset=".48" stop-color="#ffcf57"/><stop offset="1" stop-color="#fa6451"/>
+     </linearGradient>
+     <radialGradient id="mGlow"><stop stop-color="#fff5a4" stop-opacity=".9"/><stop offset=".48" stop-color="#ffb552" stop-opacity=".32"/><stop offset="1" stop-color="#ff9752" stop-opacity="0"/></radialGradient>
+     <path id="mPine" d="M0 0l6 21-3-1 7 17-5-2 8 18-11-4v8h-4v-8l-11 4 8-18-5 2 7-17-3 1z"/>
+     <path id="mGlint" d="M0-8Q1-1 5 0Q1 1 0 8Q-1 1-5 0Q-1-1 0-8"/>
+     <g id="mWingPair">
+      <path fill="url(#mWing)" stroke="#fff7c7" stroke-width="1.4" d="M0 1Q11-19 33-21Q36-6 17 1Q25 11 13 20Q4 17 0 1Z"/>
+      <path fill="#fff6c0" d="M3 1q11-11 22-15L14-2 3 2M6 5l11-1-5 9z"/>
+      <circle cx="24" cy="-9" r="2.4" fill="#b96151"/>
+     </g>
+    </defs>
+    <path fill="url(#mSky)" d="M0 0h240v260H0z"/>
+    <g fill="#fff4c5">
+     <use href="#mGlint" transform="translate(52 63) scale(.75)"/><use href="#mGlint" transform="translate(175 29) scale(.55)"/>
+     <use href="#mGlint" transform="translate(203 113) scale(.62)"/><use href="#mGlint" transform="translate(78 28) scale(.4)"/>
+     <circle cx="40" cy="31" r="1"/><circle cx="23" cy="94" r="1.4"/><circle cx="124" cy="26" r="1"/><circle cx="71" cy="90" r="1.2"/><circle cx="211" cy="54" r="1.6"/>
+    </g>
+    <path fill="#ffe9b5" opacity=".68" d="M0 127q24-3 36-1l-9 2 41 4-68 2zm155 18 49-4-14-1 50-3v7z"/>
+    <circle cx="83" cy="184" r="25" fill="#fff2b7"/>
+    <path fill="#ba7180" d="M0 153l15 9 13-2 27 19 39 9 38-17 5 2 32-16 16 5 55-26v124H0z"/>
+    <path fill="#79547c" d="M0 143l30 19 5-1q41 37 85 44l53-21 24-4 43-25v105H0z"/>
+    <g fill="#493960">
+     <path d="M0 177q38 1 104 39 49 1 136-42v86H0z"/>
+     <use href="#mPine" transform="translate(214 154) scale(.68)"/><use href="#mPine" transform="translate(203 167) scale(.5)"/>
+     <use href="#mPine" transform="translate(32 171) scale(.6)"/><use href="#mPine" transform="translate(48 181) scale(.47)"/>
+    </g>
+    <g fill="#232043">
+     <path d="M0 208q71 31 122 22t118-36v66H0z"/>
+     <use href="#mPine" transform="translate(15 148) scale(1.5)"/><use href="#mPine" transform="translate(232 140) scale(1.5)"/>
+     <use href="#mPine" transform="translate(198 183) scale(.85)"/><use href="#mPine" transform="translate(44 194) scale(.72)"/>
+    </g>
+    <path d="M-8 242Q111 217 106 175C101 136 27 175 41 133Q50 112 92 101" stroke="#ffefab" stroke-dasharray="3 6" stroke-width="2" fill="none"/>
+    <g transform="translate(95 191) rotate(25)">
+     <path d="M-36 10 0-26 36 10 4 6 0 20-4 6z" fill="#fff4bf"/>
+     <path d="M-5 6 0-26 5 6 0 20z" fill="#d84944"/><path d="M-36 10-25-1-28 9M36 10 25-1 28 9" fill="#ff8848"/>
+    </g>
+    <g transform="translate(137 90)">
+     <circle r="86" fill="url(#mGlow)"/>
+     <circle class="rideRing" r="45" fill="none" stroke="#ffe582" stroke-width="2.2"/>
+     <circle class="ridePulse" r="45" fill="none" stroke="#fff0ac" stroke-width="2.5"/>
+     <g class="lessonMoth"><g class="rideWings"><use href="#mWingPair"/><use href="#mWingPair" transform="scale(-1 1)"/></g>
+     <path d="M-7-12Q0-10 0 1Q1-10 7-12" fill="none" stroke="#fff6c4" stroke-width="1.8"/>
+     <ellipse rx="3" ry="10" fill="#ffffde"/></g>
+     <use href="#mGlint" x="-43" y="-15" fill="#fffbe6"/><use href="#mGlint" x="34" y="30" fill="#fffbe6"/>
+     <g class="ridePointer" fill="#fff9e6" stroke="#302445" stroke-width="2.4">
+      <path class="rideMouse" d="M12 9l6 32 8-9 8 13 6-4-8-12 13-2z"/>
+      <path class="rideTouch" d="M24 46 10 31q-2-7 5-5l5 4V10q4-7 8 0v13q4-5 7 0 5-3 7 2 6-1 6 5l-4 16z"/>
+     </g>
+    </g>
+   </svg>
+  </div>
+  <div class="rideCopy">
+   <div class="rideKicker">✦ &nbsp; Trail guide &nbsp; ✦</div>
+   <h2 id="rideTitle">Sun moths</h2>
+   <canvas id="lessonGauge" width="360" height="60" hidden aria-hidden="true"></canvas>
+   <p id="rideHow"><span class="rideTouch">Tap the moth</span><span class="rideMouse">Click the moth or press&nbsp;<kbd>F</kbd></span> when its ring turns gold.</p>
+   <p id="rideBonus">Catch three in a row for 5 sparks.</p>
+   <button class="sunButton" id="rideContinue">Continue <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+   <button id="rideScenic">Scenic mode</button>
+  </div>
+ </div>
+</dialog>
+<dialog id="panel" aria-labelledby="heading">
+ <div id="panelContent">
+   <div id="kicker"></div>
+   <h2 id="heading"></h2>
+   <div id="details"></div>
+   <button class="sunButton primary" aria-keyshortcuts="F"></button>
+   <div id="options"></div>
+   <button id="heightMode" hidden></button>
+   <div id="share"></div>
+ </div>
+</dialog>
+<dialog id="atlas" aria-label="Flight atlas">
+ <div class="shelf">
+  <span id="stamps"></span>
+  <button id="closeBook" aria-label="Close atlas" class="tool"><svg><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+ </div>
+ <div class="cover">
+  <button id="backBook" aria-label="Previous chapter" class="tool"><svg><path d="M15 5l-7 7 7 7"/></svg></button>
+  <label><span id="bookIndex"></span><strong id="bookHeading" aria-hidden="true"></strong><select id="bookName" aria-label="Choose chapter"></select></label>
+  <button id="nextBook" aria-label="Next chapter" class="tool"><svg><path d="M9 5l7 7-7 7"/></svg></button>
+ </div>
+ <canvas id="skyline" width="1200" height="194" aria-hidden="true"></canvas>
+ <div id="ports"></div>
+ <div class="shelf arrival">
+  <div aria-live="polite"><span id="portInfo"></span><strong id="selected"></strong></div>
+  <button id="visit" class="sunButton"><svg><use href="#plane"/></svg>Fly</button>
+ </div>
+ <div id="bookFoot"><button id="journeyFlight">Fly Act I</button><button id="actTwo">Fly Act II</button><button id="stormRun" title="Practice Pip’s storm without changing your journey">Storm run</button><button id="atlasPaths" hidden>↶ Choices</button><button id="endless">Ring run</button></div>
+</dialog>
+<dialog id="paths" tabindex="-1" aria-labelledby="pathsTitle">
+  <div id="pathsRegion"></div><h2 id="pathsTitle"></h2>
+  <select id="pathSelect" aria-label="Revisit a fork"></select>
+  <div class="pathPair">
+   <button id="pathA"><small></small><canvas width="288" height="154"></canvas><strong></strong><span></span></button>
+   <button id="pathB"><small></small><canvas width="288" height="154"></canvas><strong></strong><span></span></button>
+  </div>
+  <div id="pathsNote"></div><button id="pathsCancel">Cancel</button>
+</dialog>
+</div>
+<!-- AMS mounts scripts from a live collection. Keep the engine and game in a single tag. -->
+<script>
+/*THREE*/
+;(()=>{
+'use strict';
+/*SCRIPT*/
+})();
+</script>
+</body>
+</html>

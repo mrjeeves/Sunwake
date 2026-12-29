@@ -1,0 +1,602 @@
+// Shared pools keep draw calls independent of the number of plants. The
+// storage expands only at a new high-water mark. Never drop a near tree
+// because a more distant tile happened to get visited first.
+function plantBatch(T,scene,geo,material,name,capacity){
+ const mesh=new T.Mesh(geo,material);
+ mesh.visible=false;mesh.frustumCulled=false;mesh.name='Garden '+name;
+ // Opaque roofs, hills and wood can reject hidden foliage before any
+ // leaf paint is sampled. Draw close detail ahead of the wider sprays.
+ mesh.renderOrder=name==='drifts'?3:name==='bough'||name==='shrubs'||name==='fir'||name==='grass0'?2:1;
+ scene.add(mesh);
+ let buffer;
+ function allocate(n){
+  const old=buffer;
+  capacity=n;
+  buffer=new T.InstancedInterleavedBuffer(new Float32Array(n*12),12,1).setUsage(T.DynamicDrawUsage);
+  if(old){
+   buffer.array.set(old.array);
+   geo.dispose();
+   delete geo._maxInstanceCount;
+  }
+  for(const [key,off] of [['root',0],['dimensions',4],['tone',8]]){
+   geo.setAttribute(key,new T.InterleavedBufferAttribute(buffer,4,off));
+  }
+ }
+ allocate(capacity);
+ return {
+  count:0,
+  put(x,y,z,angle,w,h,kind,t,r,g,b,k){
+   if(this.count===capacity)allocate(2*capacity);
+   const a=buffer.array,i=this.count++*12;
+   a[i]=x;a[i+1]=y;a[i+2]=z;a[i+3]=angle;
+   a[i+4]=w;a[i+5]=h;a[i+6]=kind;a[i+7]=t;
+   a[i+8]=r;a[i+9]=g;a[i+10]=b;a[i+11]=k;
+  },
+  flush(){
+   mesh.visible=this.count>0;geo.instanceCount=this.count;
+   if(this.count){buffer.updateRange.offset=0;buffer.updateRange.count=this.count*12;buffer.needsUpdate=true}
+   this.count=0;
+  }
+ };
+}
+function fieldStudy(T,sky,scene,camera){
+ const mobile=matchMedia('(pointer:coarse)').matches;
+ const mat=new T.ShaderMaterial({
+  side:T.DoubleSide,uniforms:{...sky.U,leaves:{value:leafPrints(T)}},
+  vertexShader:sky.common+crownBlend+`
+   attribute vec4 root,dimensions,tone,brush;
+   varying vec4 leafUV,base,lobe;
+   varying vec4 dryBrush;
+   varying float painted;
+   varying vec4 aerial;
+   varying vec3 wp;
+   uniform vec2 chartOffset;
+   void main(){
+    float w=dimensions.x,h=dimensions.y,k=dimensions.z;
+    float style=floor(dimensions.w),seed=fract(dimensions.w);
+    float a=root.w,ca=cos(a),sa=sin(a);
+    vec3 p=position;
+    p.z*=.79+.36*seed;
+    if((k<=2.||k==7.)&&brush.z!=6.){
+     // Follow a different growth habit per spray, even on the same tree.
+     float bend=seed-.5;
+     p.x+=bend*.37*p.y;
+     float rim=dot(p.xz,p.xz);
+     float arch=style==9.?-.89:style==8.?-.43:style==5.||style==7.?.49:style==12.?.36:-.16;
+     p.y+=bend*.24*p.z+.072*sin(4.5*p.x+a)*brush.w+arch*rim;
+     if(style==11.)p.y+=.33*rim;
+     if(style==4.||style==10.)p.xz*=1.09;
+     p.xz*=1.04+.1*sin(p.y*6.1+a);
+    }else if(k==3.){
+     // Needles fan upwards on young spruces and bow under snow on older trees.
+     p.y+=(seed-.48)*.21*brush.w-.048*smoothstep(.23,.5,tone.b)*brush.w;
+     p.x+=(seed-.5)*.24*p.y;
+     p.xz*=1.08+.135*sin(p.y*13.+a);
+    }
+    if(k==6.){
+     float lengthBias=.95+.21*sin(6.28*seed+6.*p.x);
+     p.y=.5-(.5-p.y)*lengthBias;
+     p.x+=.049*sin(7.*seed+5.*p.y);
+    }
+    p.xz=mat2(ca,sa,-sa,ca)*p.xz;
+    painted=paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
+    float fine=tone.w;
+    float windPhase=dot(root.xz+chartOffset,vec2(.49,.28))-clock*1.49;
+    float gustWave=sin(windPhase)+.33*sin(2.12*windPhase+a);
+    float flex=(k==6.?.5-position.y:position.y+.5);
+    // Interpolate the radius before normalising. Normalising at the
+    // sockets pinned the light to the triangles on each side of a spray.
+    vec3 outward=p+vec3(.001,.165,0.);
+    if(brush.z<2.){
+     outward.y+=.119*(1.-brush.w*brush.w);
+     outward.xz*=clamp(h/max(w,.001),.69,1.37);
+    }else outward=normalize(outward);
+    float vigor=clamp(.62*flex+.38*brush.w,0.,1.);
+    if(k==6.)vigor*=.75+1.17*flex;
+    if(k==5.||brush.z>2.5&&brush.z<6.5)vigor=brush.z==6.?p.y:flex;
+    if(k==4.&&brush.z==7.)vigor=brush.w;
+    // One slow movement for the bough and one for its bright outer leaves.
+    vec3 delta=vec3(.63,.18,.34)*gustWave*(.032+gust*.044)*vigor;
+    if(brush.z<2.5||brush.z>6.5&&k!=5.)delta.y+=.021*sin(clock*2.83+dot(p.xz,vec2(6.,4.))+a)*brush.w;
+    // Undeformed crown coordinates keep paint attached as leaves sway.
+    vec3 shape=p+delta;
+    if(fine<1.){
+     // Unfurl from the same socket, even on a low shrub or a fir.
+     float baseY=k==3.?position.y:brush.z==8.?0.:-.12;
+     shape.y=mix(baseY,shape.y,fine);
+     shape.xz*=fine;
+    }
+    wp=root.xyz+vec3(w,h,w)*shape;
+    // Share filtered shadow values across the leaves on a single bough.
+    // Keep the little dapples attached to the branch as it flexes.
+    vec3 ray=wp-cameraPosition;
+    float depth=length(ray);
+    // Follow the socket instead of chasing sun flecks with each flutter.
+    vec3 rest=wp-delta*vec3(w,h,w)*fine;
+    dryBrush.z=depth<78.?1.-occlusion(rest+vec3(0.,.095,0.))*(1.-smoothstep(59.,78.,depth)):1.;
+    // Scattering varies more slowly than leaf pigment. Interpolate the
+    // view-dependent wash over the branch, as in the creek renderer.
+    float beam=max(0.,dot(ray/max(.001,depth),sunDir));
+    float through=beam*beam*beam*beam;
+    float low=exp(-max(0.,wp.y)*.107)*smoothstep(14.,103.,depth);
+    float fog=min(.94,1.-exp(-max(0.,depth-3.)*(.009+.005*storm))+.1*low);
+    vec3 haze=mix(vec3(.254,.435,.58),vec3(.98,.813,.548),.8*through*beam*beam);
+    aerial=vec4(mix(haze,mist(),smoothstep(73.,196.,depth))*fog,1.-fog);
+    dryBrush.x=through;
+    dryBrush.y=depth;
+    dryBrush.w=n((rest.xz+chartOffset+rest.y*vec2(.31,-.42))*1.5);
+    float cell=brush.z<1.?style:brush.z;
+    vec2 leaf=brush.xy;
+    if(seed>.5&&cell!=2.)leaf.x=1.-leaf.x;
+    leafUV=vec4(brush.z>=3.?brush.xy:(vec2(mod(cell,4.),3.-floor(cell*.25))+.009+.982*clamp(leaf,0.,1.))*.25,brush.z,k);
+    base=vec4(tone.rgb,dimensions.w);
+    lobe=vec4(outward,brush.w);
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+   }
+  `,fragmentShader:sky.common+crownBlend+`
+   uniform sampler2D leaves;
+   varying vec4 aerial;
+   varying vec4 leafUV,base,lobe;
+   varying vec4 dryBrush;
+   varying float painted;
+   varying vec3 wp;
+   void main(){
+    if(painted>0.&&leafScreen(gl_FragCoord.xy)<painted)discard;
+    if(hidesPilot(wp,gl_FragCoord.xy))discard;
+    float k=floor(leafUV.w+.5),part=floor(leafUV.z+.5);
+    vec4 stamp=vec4(.62,.12,0.,1.);
+    float depth=dryBrush.y;
+    if(part<2.5){
+     stamp=texture2D(leaves,leafUV.xy);
+     float mass=smoothstep(5.,44.,depth);
+     if(stamp.a<.384-.188*mass)discard;
+     stamp.rgb/=max(.57-.16*mass,stamp.a);
+     // As the camera brushes through a branch open the gaps from the
+     // shadows outwards. Keep the facing, sunlit tips in the foreground.
+     float brushNear=clamp(.55+.17*abs(leafUV.w),.67,1.57);
+     if(depth<brushNear&&stamp.r<1.48*(1.-smoothstep(.19,brushNear,depth)))discard;
+    }
+    vec3 view=(cameraPosition-wp)/max(.001,depth);
+    vec3 l=normalize(sunDir+vec3(0.,.176,0.));
+    vec3 axis=lobe.xyz;
+    if(part<2.){
+     // Model the smaller scallops in the print, without another normal
+     // map. Both the midrib and the stippled highlights turn with the limb.
+     vec2 local=fract(leafUV.xy*4.)-.5;
+     vec2 curl=local*vec2(.42,.26);
+     vec2 tangent=normalize(vec2(axis.z,-axis.x)+vec2(.0002,0.));
+     axis.xz+=tangent*(curl.x+.062*(stamp.r-.44));
+     axis.y+=.085-.61*dot(local,local)+.094*(stamp.r-.42)+.034*stamp.g;
+    }
+    vec3 normal=normalize(axis);
+    float light=dot(normal,l);
+    float tip=lobe.w;
+    float silhouette=1.-abs(dot(view,normal));
+    float through=dryBrush.x;
+    float visibility=dryBrush.z;
+    // Lift the dark side towards indigo skylight, carry warm light through
+    // thin margins. Shared crown normals stop the individual fans flashing.
+    float dapple=dryBrush.w;
+    float style=floor(base.w+.00001),seed=fract(base.w);
+    float value=.214*normal.y+.181*light+.62*stamp.r+.31*dapple+.093*tip+.11*seed-.104;
+    float wash=smoothstep(.156,.77,value);
+    float sun=smoothstep(.44,.97,value)*(.31+.69*visibility);
+    vec3 dye=base.rgb;
+    vec3 dark=dye*vec3(.19,.32,.49)+vec3(.025,.066,.136);
+    vec3 middle=dye*vec3(.77,.94,.82)+vec3(.029,.07,.046);
+    vec3 bright=dye*vec3(.99,1.09,.84)+vec3(.121,.121,.028);
+    vec3 col=mix(dark,middle,.18+.62*wash+.2*stamp.r);
+    col=mix(col,bright,.72*sun);
+    col*=.84+.25*stamp.r;
+    // Cool occluded beds against sun-warmed, translucent leaf edges.
+    float dab=stamp.r;
+    float pool=smoothstep(.21,.82,.38*value+.42*dab+.2*dapple);
+    vec3 cool=vec3(.018,.054,.117)+dye*vec3(.127,.258,.28);
+    vec3 hot=dye*vec3(1.17,1.14,.83)+vec3(.134,.111,.027);
+    vec3 layer=mix(cool,dye,pool)*(.79+.39*dab);
+    col=mix(col,mix(layer,hot,.79*pool*sun),.71);
+    float silver=stamp.g*.79+.36*smoothstep(.79,.95,stamp.r);
+    col+=vec3(.158,.138,.046)*silver*(.29+.71*visibility);
+    if(k==7.||k==6.||style==13.||style==15.||style==3.){
+     vec3 petals=mix(vec3(.753,.268,.421),vec3(1.,.88,.813),.62*wash+.38*sun);
+     if(style==13.)petals=mix(vec3(.77,.69,.44),vec3(1.,.994,.82),wash);
+     if(style==15.)petals=mix(vec3(.43,.34,.86),vec3(.66,.92,1.),wash);
+     float coverage=stamp.b*(.97+.76*smoothstep(16.,64.,depth));
+     col=mix(col,petals,min(1.,coverage));
+    }
+    if((k==3.||k==2.)&&base.b>.41){
+     vec3 snow=mix(vec3(.25,.43,.68),vec3(.98,.982,1.),.6*wash+.4*sun);
+     col=mix(col,snow,smoothstep(.31,.72,stamp.b*.72+.19*tip+.22*normal.y));
+    }
+    if(part>=2.5){
+     if(part<3.5){
+      vec3 bloom=mix(vec3(1.,.41,.29),vec3(1.,.89,.71),smoothstep(.23,.35,seed));
+      if(base.b>.49)bloom=mix(vec3(.68,.4,1.),vec3(.95,.88,1.),seed);
+      if(base.w>10.)bloom=base.rgb;
+      // A petal's local coordinates survive both mesh levels. Round
+      // the tip and split the lip in the paint, then fade the fine
+      // striations before they are narrower than a screen pixel.
+      float u=leafUV.x,v=leafUV.y;
+      float lip=.065*(1.-smoothstep(.0,.118,abs(v+.026)))*smoothstep(.8,.97,u);
+      vec2 q=vec2((u-.48+lip)*1.85,v*(3.03-.74*u));
+      float rim=dot(q,q);
+      if(rim>1.)discard;
+      float throat=smoothstep(.12,.56,u);
+      float ribs=v*31./(.42+u);
+      float vein=cos(ribs+sin(u*5.3))*(1.-smoothstep(.6,3.3,fwidth(ribs)));
+      vec3 silk=mix(bloom*vec3(.69,.34,.61),bloom,throat);
+      silk=mix(silk,vec3(1.,.93,.84),.33*u+.22*smoothstep(.67,.98,rim));
+      silk*=.89+.19*u+.14*v+.072*vein*throat;
+      col=mix(vec3(.99,.596,.058),silk,smoothstep(.16,.29,u));
+     }else if(part<4.5)col=mix(vec3(1.,.875,.274),vec3(.87,.372,.044),4.9*leafUV.x);
+     else if(part<5.5)col=mix(vec3(.089,.233,.163),vec3(.6,.74,.224),wash);
+     else if(part<6.5)col=mix(vec3(.049,.174,.146),base.rgb*vec3(.99,1.11,.79)+vec3(.12,.12,.04),tip*tip);
+     else if(part>7.5){
+      vec3 bark=mix(vec3(.147,.102,.148),vec3(.42,.31,.172),.47+.27*light+.19*tip);
+      col=mix(bark,middle,.16+.58*tip);
+     }
+     else{
+      float vein=1.-smoothstep(.018,.082+fwidth(leafUV.x),abs(leafUV.x));
+      if(k==4.){
+       col=mix(base.rgb*vec3(.14,.39,.57)+vec3(.021,.054,.093),base.rgb*1.23+vec3(.126,.188,.054),.19+.75*tip+.15*light);
+       float lines=leafUV.y*35.-11.*abs(leafUV.x);
+       col*=.89+.14*leafUV.x+.061*cos(lines)*(1.-smoothstep(.4,2.8,fwidth(lines)));
+      }else if(k==5.){
+       float seam=leafUV.y*22.-5.*abs(leafUV.x);
+       col=mix(vec3(.051,.212,.167),vec3(.52,.776,.186),.38*wash+.52*tip);
+       col+=vec3(.033,.065,.017)*cos(seam)*(1.-smoothstep(.41,2.9,fwidth(seam)));
+      }
+      else{
+       // A small cupped leaf instead of the solid diamond at a twig tip.
+       float limb=leafUV.y;
+       float broad=1.-(2.*limb-1.)*(2.*limb-1.);
+       if(abs(leafUV.x+.094*sin(limb*5.))>.78*broad)discard;
+       col=mix(col,bright,.19*tip+.21*broad);
+      }
+      col*=.95+.13*leafUV.x;
+      col+=vec3(.18,.16,.035)*vein*(1.-leafUV.y);
+     }
+    }
+    col*=mix(vec3(.51,.65,.81),vec3(1.),visibility);
+    if(k==5.&&part>=2.5&&part<4.5){
+     // A pale throat catches skylight even deep under the canopy.
+     col+=vec3(.068,.044,.025)+base.rgb*(.095+.111*tip);
+    }
+    col+=vec3(.047,.08,.135)*(1.-visibility)*(.41+.59*tip);
+    float margin=stamp.g*(.31+.76*through)*(.18+.82*visibility);
+    col+=vec3(.295,.239,.063)*margin;
+    float spray=smoothstep(.48,.89,stamp.r)*smoothstep(-.37,.77,normal.y);
+    col+=spray*vec3(.077,.051,.023)*(.52+.68*visibility);
+    col+=vec3(.19,.097,.047)*through*smoothstep(.35,.81,stamp.r)*(.45+.55*tip);
+    col+=vec3(.42,.24,.094)*through*(.09+.69*tip*silhouette+.48*stamp.g)*(.4+.6*visibility);
+    // Preserve the separate washes on the sunward side of a golden tree.
+    col*=.89+.13*stamp.r;
+    col*=1.-.16*smoothstep(.57,.97,base.g)*smoothstep(.39,.78,base.r);
+    col-=.71*max(vec3(0.),col-(part==3.?.945:.835));
+    col=(col*aerial.w+aerial.rgb)*mix(vec3(1.),vec3(.39,.53,.79),night);
+    gl_FragColor=vec4(col,.39);
+   }
+  `});
+
+ const names=['bough','tips','fir','needles','ivy','fern','flowers','bracken','shrubs','shoots','sorrel','florets','sprays','brush','fans'];
+ const batches=[4096,1024,3072,384,4096,4096,512,192,4096,512,384,2048,2048,512,512].map((n,i)=>plantBatch(T,scene,branchForm(T,i),mat,names[i],n));
+ const grass=meadowBlades(T,sky,scene,batches[6],batches[7],batches[10],batches[11]);
+ const ridges=sky.ridges=ridgeForest(T,sky,scene);
+ const motes=forestMotes(T,sky,scene);
+ // The sun is orthographic. Project each ellipsoid onto its two light
+ // axes, then cut the existing painted leaf outline into that footprint.
+ // One quad per cluster, including occluders outside the player's view.
+ const penumbra=new T.ShaderMaterial({
+  colorWrite:false,uniforms:{...sky.U,shadeInk:sky.foliage.uniforms.sprigs},
+  vertexShader:`
+   attribute vec3 centre,halfExtent;
+   varying vec2 q,maskUV;
+   varying vec3 world;
+   void main(){
+    vec4 hub=modelViewMatrix*vec4(centre,1.);
+    vec3 size=halfExtent;
+    vec3 dx=vec3(modelViewMatrix[0].x,modelViewMatrix[1].x,modelViewMatrix[2].x);
+    vec3 dy=vec3(modelViewMatrix[0].y,modelViewMatrix[1].y,modelViewMatrix[2].y);
+    vec2 delta=position.xy*vec2(length(dx*size),length(dy*size))*1.22;
+    world=centre+dx*delta.x+dy*delta.y;
+    q=delta+vec2(centre.y);
+    maskUV=(uv*.956+vec2(.022,1.022))*vec2(.25,.5);
+    gl_Position=projectionMatrix*(hub+vec4(delta,0.,0.));
+   }`,fragmentShader:`
+   uniform sampler2D grain,shadeInk;
+   uniform vec3 sunDir,openingsWorld[5];
+   uniform float clearing;
+   varying vec3 world;
+   varying vec2 q,maskUV;
+   void main(){
+    // A small positive mip bias stops sub-texel slivers stamping a
+    // hard pinprick into the depth page whenever the sun moves.
+    float leaves=texture2D(shadeInk,maskUV,.64).a;
+    if(leaves<.31)discard;
+    float group=texture2D(grain,q*.024).g;
+    float light=texture2D(grain,q*.063).r;
+    float gap=0.;
+    if(clearing>.0){
+     for(int i=0;i<5;i++){
+      vec3 v=world-openingsWorld[i];
+      float t=dot(v,sunDir);
+      if(t>.0&&t<31.)gap=max(gap,1.-smoothstep(.36,1.53,length(v-t*sunDir)));
+     }
+    }
+    if(.68*group+.32*light<.412+.59*clearing*gap)discard;
+    gl_FragColor=vec4(1.);
+   }`});
+ // No 4x4 matrices per shadow. Six floats describe the projected crown.
+ const cap=16384,umbra=new T.InstancedBufferGeometry();
+ const silhouettes=new T.InstancedInterleavedBuffer(new Float32Array(6*cap),6).setUsage(T.DynamicDrawUsage);
+ umbra.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));
+ umbra.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));
+ umbra.setAttribute('centre',new T.InterleavedBufferAttribute(silhouettes,3,0));
+ umbra.setAttribute('halfExtent',new T.InterleavedBufferAttribute(silhouettes,3,3));
+ umbra.setIndex([0,1,2,2,1,3]);
+ const shadow=new T.Mesh(umbra,penumbra);
+ shadow.name='Crown shadows';shadow.layers.set(3);shadow.frustumCulled=false;
+ scene.add(shadow);
+ const focus=new T.Vector3(),inverse=new T.Matrix4(),tmp=new T.Vector3(),frustum=new T.Frustum(),sphere=new T.Sphere();
+ const eye=new T.Vector3(),projection=new T.Matrix4();
+ const kinds=[0,0,0,2,5,6,4,0];
+ let shelter=0;
+ // Towns can be scaled, spun or rebased. Store the survey in the
+ // geometry's own frame so none of those operations can stale it.
+ function survey(geo){
+  const P=geo.attributes.position.array,D=geo.attributes.sizeType.array;
+  const bins=new Map(),groups=[];
+  for(let i=0;i<geo.instanceCount;i++){
+   const x=P[i*3],z=P[i*3+2],key=floor(x/14)*65536+floor(z/14);
+   let bin=bins.get(key);
+   if(!bin){bin={indices:[],box:new T.Box3(),reach:0,margin:0};bins.set(key,bin)}
+   const span=max(D[i*4],D[i*4+1]);
+   bin.indices.push(i);bin.box.expandByPoint(tmp.fromArray(P,i*3));
+   bin.reach=max(bin.reach,crownRange(D[i*4+2],span));
+   bin.margin=max(bin.margin,span);
+  }
+  const sorted=new Uint32Array(geo.instanceCount);
+  let start=0;
+  for(const bin of bins.values()){
+   const bounds=bin.box.getBoundingSphere(new T.Sphere());
+   sorted.set(bin.indices,start);
+   const end=start+bin.indices.length;
+   groups.push({start,end,bounds,reach:bin.reach,margin:bin.margin});
+   start=end;
+  }
+  geo.plantRoots=sorted;
+  return groups;
+ }
+ function collect(m){
+  const geo=m.geometry;
+  if(geo?.ridge){ridges.gather(m,eye,frustum);return}
+  if(geo?.sprouts)grass.gather(m,eye,frustum);
+  if(!m.material?.userData.foliage||!geo?.instanceCount)return;
+  const transform=m.matrixWorld,box=geo.boundingSphere;
+  const scale=transform.getMaxScaleOnAxis();
+  // The streamed landscape uses translation only. Keep the general
+  // transform for villages, floating islands and rotated buildings.
+  const mtx=transform.elements;
+  const plain=scale===1&&mtx[0]===1&&mtx[5]===1&&mtx[10]===1;
+  if(plain)focus.set(eye.x-mtx[12],eye.y-mtx[13],eye.z-mtx[14]);
+  else focus.copy(eye).applyMatrix4(inverse.copy(transform).invert());
+  if(focus.distanceToSquared(box.center)>(149/scale+box.radius)**2)return;
+  const {position,sizeType,color}=geo.attributes,P=position.array,D=sizeType.array,C=color.array;
+  const groups=geo.groves??=survey(geo),roots=geo.plantRoots;
+  const shadeRange=sky.refreshShadows?68:16;
+  for(const group of groups){
+   const bounds=group.bounds,radius=bounds.radius*scale;
+   const d2=focus.distanceToSquared(bounds.center)*scale*scale;
+   const shadows=d2<(radius+shadeRange)**2;
+   const reach=scale===1?group.reach:148;
+   if(!shadows&&d2>(radius+reach)**2)continue;
+   sphere.copy(bounds).applyMatrix4(transform);sphere.radius+=group.margin*scale;
+   const seen=d2<=(radius+reach)**2&&frustum.intersectsSphere(sphere);
+   if(!seen&&!shadows)continue;
+   for(let l=group.start;l<group.end;l++){
+    const i=roots[l],k=i*3,j=i*4;
+    const cell=D[j+2],height=D[j+1]*scale,width=D[j]*scale,span=max(width,height);
+    const distance2=focus.distanceToSquared(tmp.fromArray(P,k))*scale*scale;
+    const batch=kinds[cell],reach=crownRange(cell,span);
+    if((!seen||distance2>reach*reach)&&distance2>shadeRange*shadeRange)continue;
+    if(plain){tmp.x+=mtx[12];tmp.y+=mtx[13];tmp.z+=mtx[14]}
+    else tmp.applyMatrix4(transform);
+    if(batch<4&&span>.7&&distance2<68*68){
+     const fir=batch===2;
+     if(distance2<256)shelter+=ramp(256,0,distance2)*ramp(-1,2,tmp.y-eye.y)*min(1,span*.43);
+     if(sky.refreshShadows&&umbra.instanceCount<cap){
+      const a=silhouettes.array,k=umbra.instanceCount++*6;
+      a[k]=tmp.x;a[k+1]=tmp.y-(fir?.079*height:0);a[k+2]=tmp.z;
+      a[k+3]=width*(fir?.241:.339);a[k+4]=height*(fir?.36:.272);a[k+5]=width*(fir?.233:.301);
+     }
+    }
+    if(!seen||distance2>reach*reach)continue;
+    sphere.center.copy(tmp);sphere.radius=span*.83;
+    if(!frustum.intersectsSphere(sphere))continue;
+    const shrub=D[j+3]<0&&batch===0,a=D[j+3]<0?-D[j+3]-1:D[j+3];
+    const seed=geo.leafStyles[i]+.001+.998*((a*3.721)%1);
+    // Use the same outward angle as the distant drape, including
+    // rotations applied to the island, span or building after planting.
+    let angle=a;
+    if(cell===6){
+     angle=-TAU*(a-floor(a))-(plain?0:atan2(mtx[8],mtx[10]));
+    }
+    batches[shrub?8:batch===6&&distance2>(mobile?10:14)**2?11:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],1);
+    if(batch===0||batch===2){
+     const scale=(mobile?.87:1)*(1-.14*sky.quality)*(.87+.26*(seed%1));
+     const full=min(83,23+13.2*span)*scale;
+     if(distance2<full*full){
+      const fade=ramp(full,full*.69,sqrt(distance2));
+      batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],fade);
+     }
+     const end=min(57,12+8.75*span)*scale;
+     if(distance2<end*end){
+      const fade=ramp(end,end*.715,sqrt(distance2));
+      batches[shrub?9:batch+1].put(tmp.x,tmp.y,tmp.z,batch===2?a+2.51:angle,width,height,cell,seed,C[k],C[k+1],C[k+2],fade);
+     }
+    }
+   }
+  }
+ }
+ return ()=>{
+  umbra.instanceCount=0;shelter=0;
+  if(sky.U.bay.value>.5){
+   eye.setFromMatrixPosition(camera.matrixWorld);
+   frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   scene.traverseVisible(collect);
+  }
+  sky.U.understory.value=ramp(.7,19,shelter);
+  motes.visible=!quiet&&sky.U.understory.value>.012;
+  shadow.visible=umbra.instanceCount>0;
+  if(shadow.visible){
+   silhouettes.updateRange.offset=0;silhouettes.updateRange.count=umbra.instanceCount*6;
+   silhouettes.needsUpdate=true;
+  }
+  for(const b of batches)b.flush();
+  ridges.flush();
+  grass.flush();
+ };
+}
+
+// A patch of falling blossom and rising lantern light. Nine shared vertices
+// let the petal cup in two directions and roll edge-on as the player passes.
+function blossomDrift(T,sky,seed,inks,garden=false){
+ const count=garden?138:480,r=random(seed),geo=new T.InstancedBufferGeometry();
+ const p=[],ix=[];
+ for(let y=0;y<3;y++)for(let x=0;x<3;x++){
+  const i=y*3+x;
+  p.push(x-1,y-1,0);
+  if(x<2&&y<2)ix.push(i,i+1,i+4,i,i+4,i+3);
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ geo.setIndex(ix);geo.instanceCount=count;
+ const origin=new T.InstancedBufferAttribute(new Float32Array(4*count),4);
+ const pigment=new T.InstancedBufferAttribute(new Float32Array(4*count),4);
+ const palette=inks.map(c=>new T.Color(c));
+ for(let i=0;i<count;i++){
+  const a=r()*TAU,R=1.2+(garden?8.6:21.8)*r();
+  const lamp=i%4===0,c=palette[i%3];
+  origin.setXYZW(i,R*sin(a),r(),R*cos(a),(.071+.16*r())*(garden?.77:1));
+  pigment.setXYZW(i,c.r,c.g,c.b,(lamp?-1:1)*(.01+6.26*r()));
+ }
+ geo.setAttribute('birth',origin);geo.setAttribute('pigment',pigment);
+ geo.boundingSphere=new T.Sphere(new T.Vector3(0,garden?0:17,0),garden?16:35);
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,
+  uniforms:{clock:sky.U.clock,night:sky.U.night,band:{value:new T.Vector2(garden?-6:1,garden?12:32)}},
+  vertexShader:`
+   uniform float clock,night;
+   uniform vec2 band;
+   attribute vec4 birth,pigment;
+   varying vec2 petal;
+   varying vec4 wash;
+   varying float gleam;
+   void main(){
+    petal=position.xy;
+    bool lantern=pigment.w<0.;
+    float phase=abs(pigment.w),rate=.75+.36*sin(phase*7.);
+    float beat=clock*rate+phase;
+    float life=fract(birth.y+clock*rate*(lantern?.42:.85)/band.y);
+    float h=lantern?life:1.-life;
+    float fade=smoothstep(0.,.085,min(h,1.-h));
+    vec3 p=vec3(birth.x,band.x+band.y*h,birth.z);
+    // A shared breeze bends the stream, with individual eddies and slip.
+    p.x+=1.74*sin(clock*.36+p.z*.19)+.73*cos(beat);
+    p.z+=.97*sin(beat*.81+phase);
+    p.y+=.22*sin(beat*2.4)+.29*cos(phase*3.+clock*.65);
+    vec4 eye=modelViewMatrix*vec4(p,1.);
+    float d=length(eye.xyz);
+    float reach=band.y>20.?69.:27.;
+    fade*=smoothstep(.48,2.7,d)*(1.-smoothstep(.64*reach,reach,d));
+    if(lantern){
+     // Only the light's soft halo faces the lens.
+     gleam=.58+.42*sin(beat*2.7);
+     eye.xy+=petal*birth.w*(1.49+.62*gleam);
+     wash=vec4(1.,.69+.16*gleam,.29,fade*(.41+.43*gleam+.15*night));
+    }else{
+     float spin=phase*3.+beat*.82+.62*sin(beat*1.35);
+     float tip=.58*sin(beat*2.03)+.29;
+     float roll=beat*1.84+phase;
+     vec3 side=vec3(cos(spin),0.,sin(spin));
+     vec3 axis=vec3(-side.z*cos(tip),sin(tip),side.x*cos(tip));
+     vec3 tangent=side*cos(roll)+cross(axis,side)*sin(roll);
+     vec3 normal=cross(tangent,axis);
+     vec3 fold=.76*petal.x*tangent+petal.y*axis+
+               normal*(.23*abs(petal.x)+.13*abs(petal.y)+.12*petal.x*petal.y);
+     eye.xyz+=mat3(modelViewMatrix)*fold*birth.w;
+     gleam=-1.;
+     float sun=.5+.5*dot(normal,vec3(.42,.81,.4));
+     wash=vec4(pigment.rgb*(.84+.23*sun)+vec3(.07,.038,.01)*night,.92*fade);
+    }
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`
+   varying vec2 petal;
+   varying vec4 wash;
+   varying float gleam;
+   void main(){
+    vec2 q=petal;
+    if(gleam>=0.){
+     float d=dot(q,q);
+     float core=exp(-57.*d);
+     float halo=exp(-6.*d)*(1.-smoothstep(.56,.95,d));
+     gl_FragColor=vec4(mix(wash.rgb,vec3(1.,1.,.88),sqrt(core)),
+        wash.a*min(1.,core*1.29+halo*(.29+.24*gleam)));
+    }else{
+     // Taper the base, split the lip, and let the crease catch the light.
+     float x=q.x+.095*(q.y*q.y-.35),v=q.y+.036;
+     float lip=max(0.,1.-5.4*abs(x))*smoothstep(.52,.84,v);
+     float dist=length(vec2(x/(.73+.22*v),v+.175*lip))-.875;
+     float aa=clamp(.53*fwidth(dist),.009,.32);
+     float mask=(1.-smoothstep(-aa,aa,dist))*(1.-smoothstep(.91,1.,max(abs(q.x),abs(q.y))));
+     float vein=(1.-smoothstep(.01,.032+aa,abs(x)))*(1.-smoothstep(-.66,.57,v));
+     vec3 tint=wash.rgb*(.91+.14*v+.06*x)-vec3(.023,.128,.092)*vein;
+     float edge=smoothstep(-.22,-.035,dist);
+     gl_FragColor=vec4(mix(tint,vec3(1.,.963,.886),.17+.29*edge+.14*v),mask*wash.a);
+    }
+   }`
+ });
+ const mesh=new T.Mesh(geo,material);
+ mesh.name='Windblown blossom';
+ return mesh;
+}
+
+// Windowed world-space pollen, drawn in one call. It catches the same
+// filtered light as leaves overhead and dims in their shadow.
+function forestMotes(T,sky,scene){
+ const a=new Float32Array(3*940),r=random(3876);
+ for(let i=0;i<a.length;i++)a[i]=r();
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.BufferAttribute(a,3));
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:sky.U,
+  vertexShader:sky.common+`
+   uniform float understory;
+   uniform vec2 chartOffset;
+   varying float amount;
+   void main(){
+    vec3 span=vec3(22.,13.,22.);
+    vec3 p=span*position-vec3(chartOffset.x,0.,chartOffset.y);
+    float seed=position.z*987.,rate=.28+.57*position.x;
+    p+=vec3(.274*clock+.67*cos(clock*rate+seed),.33*sin(.7*clock+seed)-clock*rate*.125,sin(clock*.431+seed)*.63);
+    vec3 q=mod(p-cameraPosition+span*.5,span)-span*.5;
+    vec3 w=cameraPosition+q;
+    vec4 v=viewMatrix*vec4(w,1.);
+    float lit=1.-occlusion(w);
+    amount=understory*(.66+.34*sin(seed+clock*1.71))*(.14+.84*lit);
+    amount*=smoothstep(.28,1.,w.y)*(1.-smoothstep(.276,.496,length(q/span)));
+    float size=(.48+.63*position.y)*21./max(1.,-v.z);
+    amount*=smoothstep(.6,2.,-v.z)*(.7+.3*night);
+    gl_Position=projectionMatrix*v;
+    gl_PointSize=clamp(size,2.,12.);
+   }`,
+  fragmentShader:`
+   varying float amount;
+   void main(){
+    vec2 c=gl_PointCoord-.5;
+    float d=dot(c,c);
+    gl_FragColor=vec4(1.,.813,.453,amount*(.49*exp(-21.*d)+.95*exp(-96.*d)));
+   }`});
+ const cloud=new T.Points(g,material);
+ cloud.frustumCulled=false;cloud.visible=false;scene.add(cloud);return cloud;
+}

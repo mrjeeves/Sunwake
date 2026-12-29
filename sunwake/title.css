@@ -1,0 +1,67 @@
+/* Blue enamel, cream stationery and the polished brass of the Express. */
+#arrival{position:fixed;inset:0;pointer-events:none}
+#arrival:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#051323f5 0%,#061528c4 11%,#0b163b00 36%),radial-gradient(ellipse 45% 42% at 12% 0%,#06163491,transparent)}
+body:not([data-mode=home]) #arrival,body:has(#teaWindow[open]) #arrival{display:none}
+body[data-mode=home] header{justify-content:end;gap:clamp(5px,1.1vmin,12px)}
+body[data-mode=home] header nav{gap:inherit;margin:0}
+body[data-mode=home] .tool{background:#081b30cf;box-shadow:inset 0 0 0 2px #0c2235aa,0 1px 9px #03172855;border:1px solid #d5b37ba6;color:#fff2cf;width:clamp(43px,5.4vmin,52px)}
+body[data-mode=home] .tool:hover{background:#254661ed;border-color:#ffe3a0}
+body[data-mode=home] #worldTitle{margin:0;width:auto;padding:0 15px;min-height:clamp(43px,5.4vmin,52px);gap:8px}
+body[data-mode=home] header svg{width:20px;height:20px;stroke-width:1.7}
+#welcome{transform:none}
+#welcome h1{left:4.2%;top:3.7%;width:min(41vw,79vh);transform:none}
+#titleArt{filter:drop-shadow(0 2px 0 #643830a6) drop-shadow(0 4px 8px #06152687)}
+#welcome .launch{top:auto;bottom:max(4vh,env(safe-area-inset-bottom));display:grid;justify-items:center;transform:none;gap:clamp(5px,1.32vh,16px);color:#ffefc7}
+#welcome #go{height:clamp(52px,7.9vmin,72px);min-width:clamp(222px,32vmin,320px);position:relative;isolation:isolate;color:#2b2530;
+ font:700 clamp(23px,3.3vmin,32px)/1 Georgia,serif;letter-spacing:.015em;
+ background:linear-gradient(172deg,#fff3c5,#ffe6a5 48%,#edbc70);border:1px solid #fff5cc;border-radius:6px 27px;
+ box-shadow:inset 0 0 0 3px #ffecb2,inset 0 0 0 4px #a96b36,0 2px 0 1px #873f22,0 6px 17px #07112ca1;gap:.44em}
+#welcome #go svg{color:#852e2c;width:1em;height:1em}
+#welcome #go:before,#welcome #go:after{content:"";position:absolute;display:block;width:46px;height:12px;left:-60px;top:calc(50% - 6px);background:#ffdb92;clip-path:polygon(0 50%,77% 40%,88% 0,100% 50%,88% 100%,77% 60%)}
+#welcome #go:after{left:auto;right:-60px;transform:scaleX(-1)}
+#welcome #go:hover{filter:brightness(1.1);box-shadow:inset 0 0 0 3px #ffecb2,inset 0 0 0 4px #a96b36,0 2px 0 1px #873f22,0 0 27px #ffbc6675}
+.postOptions{display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-content:center;position:relative;gap:clamp(26px,5vmin,60px)}
+.postOptions:not(:has(button:not([hidden]))){display:none}
+.postOptions:after{content:"";position:absolute;left:calc(50% - 3px);width:6px;height:6px;transform:rotate(45deg);background:#f7c880}
+.postOptions button{display:flex;align-items:center;justify-content:center;gap:.55em;min-height:44px;pointer-events:auto;font:600 clamp(16px,2.33vmin,21px) Georgia,serif;color:#fff5d9;text-shadow:0 1px 4px #000,0 2px 12px #082038}
+.postOptions button:hover{color:#ffd688}
+.postOptions svg{color:#ffdb8c;width:1.21em;height:1.21em;stroke-width:1.7;filter:drop-shadow(0 1px 2px #142133)}
+#welcome #homeHint{margin:0;line-height:1.3;font-size:clamp(14px,1.73vmin,17px);font-weight:500;color:#c8d7e2}
+@media(max-aspect-ratio:13/10){
+ #arrival:after{background:linear-gradient(0deg,#071729ef 0%,#061829bb 15%,transparent 41%),linear-gradient(#071b338c,transparent 36%)}
+ #welcome h1{top:12%;left:50%;width:min(84%,53vh);transform:translateX(-50%)}
+ body[data-mode=home] header{justify-content:center}
+ body[data-mode=home] header nav{margin-left:auto}
+ #welcome .launch{bottom:max(6.5vh,env(safe-area-inset-bottom));gap:1.75vh}
+}
+@media(max-width:450px){
+ body[data-mode=home] #worldTitle{padding:0 9px;gap:4px;font-size:14px}
+ .postOptions button{gap:5px;font-size:clamp(14px,3.92vw,17px)}
+ #welcome #homeHint{font-size:14px;max-width:94vw}
+ #welcome #go{height:56px}
+ #welcome #go:before{width:29px;left:-37px}
+ #welcome #go:after{width:29px;right:-37px}
+}
+@media(max-height:570px){
+ #welcome .launch{bottom:max(2.2vh,env(safe-area-inset-bottom));gap:3px}
+ #welcome #go{height:45px;min-width:183px;font-size:21px}
+ .postOptions button{font-size:16px;min-height:40px}
+ #welcome #homeHint{display:none}
+ #arrival:after{background:linear-gradient(0deg,#041629f2,#081831bb 13%,transparent 38%)}
+}
+@media(min-aspect-ratio:1301/1000) and (max-height:570px){
+ #welcome h1{width:min(42vw,74vh)}
+ body[data-mode=home] header{gap:4px}
+ body[data-mode=home] header .tool{width:39px;min-height:39px}
+ body[data-mode=home] header #worldTitle{padding:0 9px;gap:4px;font-size:14px;min-height:39px}
+}
+@media(max-aspect-ratio:13/10) and (max-height:570px){
+ #welcome h1{top:16%;width:min(75vw,57vh)}
+}
+@media(max-width:365px){
+ .postOptions button{font-size:14px;gap:4px}
+ .postOptions svg{width:16px;height:16px}
+ .postOptions{gap:21px}
+ #welcome .launch{bottom:max(4vh,env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){#welcome,#welcome button{transition:none}}

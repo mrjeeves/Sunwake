@@ -1,0 +1,557 @@
+// A repeatable sheet of trailing heart-shaped leaves. Its transparent
+// gaps reveal the mineral underneath, even on a sheer overhang.
+function ivyAtlas(T){
+ const c=document.createElement('canvas'),size=640,r=random(213788);
+ const density=matchMedia('(pointer:coarse)').matches?1.2:1.8;
+ c.width=c.height=size*density;
+ const ctx=c.getContext('2d'),sprigs=[];
+ for(let i=0;i<9;i++){
+  const u=r()*size,v=r()*size,drift=(r()-.5)*64;
+  for(let k=-3;k<=3;k++){
+   const length=(.59+.77*r())*(303-48*abs(k)),phase=r()*TAU;
+   const x=u+k*21+r()*19,y=v+r()*74;
+   const strand=[];
+   for(let j=0;j<length;j+=7+6*r()){
+    const t=j/length;
+    strand.push([x+drift*t+13*sin(phase+t*6)+4*sin(phase+j*.065),y+j,
+     (.64+r()*.58)*(15.8-8*t),(.42+r()*.93)*(strand.length%2?-1:1),r()]);
+   }
+   sprigs.push(strand);
+  }
+ }
+ const hues=['#24445c','#226261','#408964','#84ae57','#d2d878'];
+ for(const shadow of [true,false])for(const strand of sprigs){
+  const [x,y]=strand[0];
+  for(const dx of [-size,0,size])for(const dy of [-size,0,size]){
+   if(x+dx< -90||x+dx>size+90||y+dy>size+30||strand.at(-1)[1]+dy< -30)continue;
+   ctx.setTransform(density,0,0,density,dx*density,dy*density);
+   ctx.beginPath();for(const [u,v] of strand)ctx.lineTo(u,v);
+   ctx.lineWidth=shadow?5:2;ctx.strokeStyle=shadow?'#123440':'#738f32';ctx.stroke();
+   for(const [u,v,h,a,t] of strand){
+    const tone=1+floor(t*2.5);
+    ctx.save();ctx.translate(u,v+(shadow?5:0));ctx.rotate(a);ctx.scale(h,h);
+    ctx.fillStyle=shadow?'#123f41':hues[tone];
+    ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-.52,-.38,-.78,.33,0,1.26);
+    ctx.bezierCurveTo(.33,.71,.94,-.15,.31,-.12);ctx.fill();
+    if(!shadow){
+     ctx.fillStyle=hues[tone+1];ctx.beginPath();ctx.moveTo(0,0);
+     ctx.bezierCurveTo(-.46,-.31,-.65,.14,-.04,.9);ctx.fill();
+     ctx.strokeStyle='rgba(255,236,124,.48)';ctx.lineWidth=.046;
+     ctx.beginPath();ctx.moveTo(0,.036);ctx.quadraticCurveTo(.079,.4,0,1.121);ctx.stroke();
+     if(t>.961){
+      ctx.fillStyle='#fff3ad';
+      for(let f=0;f<5;f++){
+       ctx.beginPath();ctx.ellipse(0,.2,.112,.204,0,0,TAU);ctx.fill();ctx.rotate(TAU/5);
+      }
+      ctx.fillStyle='#ff9750';ctx.beginPath();ctx.arc(0,0,.13,0,TAU);ctx.fill();
+     }
+    }
+    ctx.restore();
+   }
+  }
+ }
+ const sheet=new T.CanvasTexture(c);
+ sheet.wrapS=sheet.wrapT=T.RepeatWrapping;
+ sheet.anisotropy=4;
+ return sheet;
+}
+// A seamless plate of broken stone. Pack the height of the fractures,
+// softer drifts, fine grain and crevice mask into one mipmapped sample.
+// Baked once locally. All scales then follow world coordinates over a pass.
+function faultPlate(T){
+ const size=512,bytes=new Uint8Array(size*size*4);
+ function noise(u,v,mask){
+  const a=floor(u),b=floor(v),x=smooth(u-a),y=smooth(v-b);
+  return mix(mix(landHash(a&mask,b&mask),landHash((a+1)&mask,b&mask),x),
+             mix(landHash(a&mask,(b+1)&mask),landHash((a+1)&mask,(b+1)&mask),x),y);
+ }
+ for(let v=0,k=0;v<size;v++)for(let u=0;u<size;u++,k+=4){
+  const i=u/size,j=v/size;
+  const e=noise(i*4,j*4,3),w=noise(i*8+3,j*8,7);
+  const x=i+.074*(e-.5)+.019*(w-.5),y=j+.062*(w-.5)+.019*(e-.5);
+  const a=noise(8*x,8*y,7),b=noise(16*(x-y),16*(y+x),15);
+  const c=noise(x*32,y*32,31),d=noise(x*64,y*64,63),f=noise(x*128,y*128,127);
+  const vein=abs(.55*a+.23*b+.14*c+.08*d-.47);
+  const fracture=abs(.68*c+.32*d-.52);
+  const height=.6*a+.24*b+.16*c-.21*ramp(.058,0,vein)+.072*ramp(.118,.031,vein);
+  bytes[k]=round(255*clamp(height+.08*(f-.5)));
+  bytes[k+1]=round(255*(.36*w+.24*b+.23*c+.11*d+.06*f));
+  bytes[k+2]=round(255*(.44*d+.32*f+.24*landHash(u,v)));
+  bytes[k+3]=round(255*clamp(.72*ramp(.082,.007,vein)+.28*ramp(.039,0,fracture)));
+ }
+ const tex=new T.DataTexture(bytes,size,size,T.RGBAFormat);
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;
+ tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
+ return tex;
+}
+// Hand-shaped brush marks in a wrapping tile. The channels hold separate
+// masks for cool leaf shadows, blades in the sun and individual flowers.
+function pasturePaint(T){
+ const page=document.createElement('canvas'),n=page.width=page.height=512;
+ // A continuous mat underneath the vertical grass. Paint from the far
+ // side forward, replaying the first few rows below the tile so the
+ // overhanging tips cover the seam in exactly the same drawing order.
+ const c=page.getContext('2d');
+ c.fillStyle='#8c1000';c.fillRect(0,0,n,n);
+ const tones=['#d20500','#a61900','#763700','#4b5700','#2b7900','#10aa00','#08cf00','#03f500'];
+ for(let row=0;row<137;row++){
+  const r=random(37749+1993*(row%128));
+  const y=row*4,phase=y*TAU/n;
+  for(let i=0;i<128;i++){
+   const x=i*4+4*r(),a=x*TAU/n;
+   const wave=sin(3*a+2*phase+1.3*sin(4*phase-a))+.53*sin(7*a-3*phase);
+   const h=(12+7*r()+wave*4),lean=.53+.49*wave;
+   const v=clamp(round(3.4+wave*1.53+(r()-.5)*3.1),1,6);
+   const b=y+5*r();
+   for(let k=0;k<2;k++){
+    const l=h*(k?.68:1),tip=l*(lean+(r()-.5)*.74);
+    const w=k?1.5+1.7*r():3.3+1.4*r(),light=clamp(v+k-1,1,6);
+    const q=b+k*2,root=x+k*3;
+    const curl=tip*.31-1.5;
+    for(const dx of (root<26?[0,n]:root>n-44?[0,-n]:[0])){
+     const p=root+dx;
+     c.fillStyle=tones[light-1];c.beginPath();c.moveTo(p-w,q);
+     c.quadraticCurveTo(p-w+curl,q-l*.76,p+tip,q-l);
+     c.quadraticCurveTo(p+w+curl,q-l*.48,p+w,q);c.fill();
+     c.fillStyle=tones[light+1];c.beginPath();c.moveTo(p+.13*w,q-l*.21);
+     c.quadraticCurveTo(p+curl,q-l*.73,p+tip,q-l);
+     c.quadraticCurveTo(p+w+curl,q-l*.48,p+.85*w,q-l*.27);c.fill();
+    }
+   }
+  }
+ }
+ // Blue is free in this plate. Draw banks of blossom into it, strongest
+ // along a meandering crest with stray clusters catching the wind.
+ // Wrapped copies let the entire patch filter into the distant meadow.
+ const rand=random(26631);
+ c.globalCompositeOperation='lighter';
+ for(let j=0;j<39;j++){
+  const x=n*rand(),y=n*rand(),size=13+rand()*34,bend=rand()*11;
+  for(let k=0;k<38;k++){
+   const t=rand()*2-1,spread=(1-t*t)*14+3;
+   const X=(x+t*size+n)%n,Y=(y+bend*sin(3*t)+spread*(rand()-.5)+n)%n;
+   const r=(.88+1.64*rand())*(k%7?1:1.64),a=rand()*PI-.7;
+   c.fillStyle=k%4?'#0000d4':'#000086';
+   for(const u of (X<5?[X,X+n]:X>n-5?[X,X-n]:[X]))
+    for(const v of (Y<5?[Y,Y+n]:Y>n-5?[Y,Y-n]:[Y])){
+     c.beginPath();c.ellipse(u,v,r*1.63,r*.84,a,0,TAU);c.fill();
+    }
+  }
+ }
+ const t=new T.CanvasTexture(page);
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;
+ return t;
+}
+function reliefPaint(T,U,common){
+ // One byte per terrain vertex selects both of the near flowers' inks.
+ // Interpolate the pigments, never a region number, across a watershed.
+ const swatch=i=>({value:meadowInks.map(row=>new T.Color(row[i]))});
+ const fields=`
+  varying vec3 wp,N,stone,grass,climateW;
+  varying vec3 petalA,petalB;
+  uniform vec2 chartOffset;
+ `;
+ const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:{...U,apron:{value:0},lanes:{value:null},plate:{value:faultPlate(T)},pasture:{value:pasturePaint(T)},bloomA:swatch(1),bloomB:swatch(2)},
+  vertexShader:fields+`
+   uniform float apron;
+   attribute vec3 meadow,climate;
+   attribute float masonry,garden;
+   uniform vec3 bloomA[${meadowInks.length}],bloomB[${meadowInks.length}];
+   void main(){
+    wp=(modelMatrix*vec4(position,1.)).xyz;
+    float reach=distance(wp.xz,cameraPosition.xz)+apron;
+    wp.y-=masonry>1.5?1.35+49.*(1.-smoothstep(130.,178.,reach)):50.*smoothstep(162.,187.,reach);
+    N=normalize(mat3(modelMatrix)*normal);
+    stone=color;grass=meadow;climateW=climate;
+    petalA=bloomA[int(garden)];petalB=bloomB[int(garden)];
+    vec4 view=viewMatrix*vec4(wp,1.);
+    gl_Position=projectionMatrix*view;
+   }`,
+  fragmentShader:common+paintGLSL+fields+`
+   uniform sampler2D plate,pasture,lanes;
+   // Put the stonework in the ground material itself. No street overlays
+   // and no second surface that can intersect the hill at a grazing angle.
+   float court(vec2 p,vec2 extent,float edge){
+    vec2 d=abs(p)-extent;
+    return 1.-smoothstep(-edge,edge,max(d.x,d.y));
+   }
+   vec3 royalRoad(vec3 background,vec2 p,vec2 footprint,float noise,out float paving){
+    float x=abs(p.x),z=p.y;
+    float aa=max(.032,max(footprint.x,footprint.y));
+    float lane=court(p-vec2(0.,23.),vec2(8.35,94.),aa);
+    float square=court(p-vec2(0.,-23.),vec2(27.,16.),aa);
+    float market=court(p-vec2(-47.,46.),vec2(9.,38.),aa);
+    float crossStreet=court(p-vec2(0.,84.),vec2(86.,4.1),aa);
+    float yard=court(p-vec2(0.,-53.),vec2(14.5,18.5),aa);
+    float porch=court(vec2(x-26.5,z-45.),vec2(13.65,40.),aa);
+    porch=max(porch,court(vec2(x-77.,z-45.),vec2(7.4,40.),aa));
+    porch=max(porch,court(vec2(x-37.,z+38.),vec2(6.3,27.),aa));
+    float paths=max(max(lane,square),max(max(market,crossStreet),max(porch,yard)));
+    paving=paths*(1.-smoothstep(110.,117.,z));
+    if(paths<=0.)return background;
+    vec2 brick=p*vec2(.63,1.15);
+    brick.x+=.5*mod(floor(brick.y),2.);
+    float tint=fract(52.982*fract(dot(floor(brick),vec2(.06711,.00584))))-.5;
+    vec2 joints=.5-abs(fract(brick)-.5);
+    float detail=1.-smoothstep(.084,.44,aa);
+    float mortar=1.-smoothstep(.015,.035+aa,min(joints.x,joints.y));
+    vec3 stone=mix(vec3(.76,.531,.329),vec3(.832,.683,.54),max(lane,square));
+    stone*=1.+.15*noise+detail*(.17*tint-.28*mortar);
+    if(paintLoaded>.5){
+     vec3 flags=pigmentAt(15.,p*.145);
+     stone=mix(stone,flags*(.63+.58*stone),.83);
+    }
+    float verge=abs(x-6.26);
+    float trim=1.-smoothstep(.35-aa,.35+aa,verge);
+    vec3 braid=mix(vec3(.54,.17,.098),vec3(.96,.72,.3),smoothstep(.16,.24,verge));
+    stone=mix(stone,braid,lane*trim*(1.-square));
+    // A star mosaic set in the courtyard, and the scarlet runner inside.
+    vec2 rose=p-vec2(0.,-22.);
+    float r=length(rose),a=atan(rose.y,rose.x);
+    float ray=3.45+6.12*pow(abs(cos(4.*a)),5.);
+    vec3 dial=mix(vec3(.11,.245,.315),vec3(.97,.7,.25),1.-smoothstep(ray-aa,ray+aa,r));
+    if(r>9.91||r<1.88)dial=vec3(.92,.59,.199);
+    if(r>10.37)dial=vec3(.33,.156,.139);
+    stone=mix(stone,dial,1.-smoothstep(10.9-aa,10.9+aa,r));
+    float runner=court(p-vec2(0.,-53.),vec2(3.7,18.4),aa);
+    vec3 velvet=mix(vec3(.58,.041,.079),vec3(1.,.701,.252),smoothstep(3.05,3.25,x));
+    if(paintLoaded>.5&&runner>.0)velvet=pigmentAt(6.,vec2(.5+p.x/7.4,p.y/7.4));
+    return mix(background,mix(stone,velvet,runner),paths);
+   }
+   vec4 mineral(vec3 p,vec3 w){
+    return texture2D(plate,p.zy)*w.x+texture2D(plate,p.zx)*w.y+texture2D(plate,p.xy)*w.z;
+   }
+   // Screen derivatives give a world-space gradient with no UV seams.
+   vec3 surface(vec3 n,float height){
+    vec3 dx=dFdx(wp),dy=dFdy(wp);
+    vec3 u=cross(dy,n),v=cross(n,dx);
+    float det=dot(dx,u);
+    vec3 slope=(u*dFdx(height)+v*dFdy(height))*sign(det)/max(.0000001,abs(det));
+    return normalize(n-slope/max(1.,length(slope)*1.16));
+   }
+   void main(){
+    if(cameraPosition.y<0.&&wp.y<-.025)discard;
+    float dist=length(wp-cameraPosition),h=wp.y;
+    vec3 q=wp+vec3(chartOffset.x,0.,chartOffset.y);
+    vec3 base=normalize(N),w=base*base;
+    w*=w;w/=w.x+w.y+w.z;
+    vec3 light=normalize(sunDir+vec3(0.,.25,0.)),eye=normalize(cameraPosition-wp);
+    float desert=climateW.y;
+    float polar=1.-smoothstep(5.,17.,climateW.x);
+    vec3 spine=vec3(q.x+.41*q.y,q.y*.67-.14*q.x+.21*q.z,q.z-.34*q.y);
+    vec4 face=mineral(spine*.046,w);
+    vec4 chips=mineral((spine+vec3(-.41,.21,.55)*face.r)*.169,w);
+    vec4 grit=mineral(q*.718,w);
+    float filigree=chips.g*.69+grit.b*.31-.5;
+    float cracks=.72*face.a+.37*chips.a;
+    float dust=face.g-.5;
+    // Collect powder in the lee and in shallow cuts. Leave the steep
+    // faces exposed, even well above the snowline.
+    float breaks=(face.r-.5)*.34+.43*filigree-.085*cracks;
+    float up=base.y+breaks;
+    float lee=dot(base,light);
+    float line=h-climateW.x+11.*dust+4.*filigree-1.5*lee;
+    float cover=up-.825+.29*smoothstep(-4.,12.,line)-.066*lee+.06*polar;
+    float snow=smoothstep(-.055,.046,cover)*smoothstep(-3.,.45,line);
+    float upland=smoothstep(10.,26.,h);
+    float turf=smoothstep(.649,.857,up+.174*dust-.067*desert)
+     *(1.-upland*mix(.58,.11,smoothstep(.74,.91,base.y)*(1.-desert)*(1.-polar)));
+    float beach=(1.-smoothstep(.18,1.18,h-dust-.31*filigree))*smoothstep(.3,.87,base.y);
+    float facet=face.r*.562+chips.r*.206+grit.r*.046;
+    float relief=mix(facet,.057*face.g+.056*chips.g+.014*grit.b,turf);
+    relief=mix(relief,.12*face.g+.028*chips.g+.004*grit.r,snow);
+    // Tilted beds break into shelves, rather than striping the whole
+    // mountain. Use the same erosion field as the snow and the turf.
+    float cliff=(1.-smoothstep(.56,.84,base.y))*smoothstep(.26,1.89,h);
+    float strata=h*.276+.039*q.x-.061*q.z+.286*dust+.054*filigree+.48*face.r+.132*chips.b
+                   +.46*sin(.075*q.x+.059*q.z+.041*h);
+    float seam=fract(strata);
+    float softBed=1.-smoothstep(.071,.47,fwidth(strata));
+    float silt=cliff*softBed*smoothstep(.41,.64,face.g+.116*chips.r);
+    float band=(smoothstep(.12,.22,seam)-smoothstep(.22,.29,seam))*silt;
+    float shelf=(smoothstep(.24,.31,seam)-smoothstep(.32,.42,seam))*silt;
+    float runoff=n(q.xz*vec2(.51,.47)+.036*q.y+.061*chips.r);
+    float flutes=smoothstep(.54,.8,.8*runoff+.2*face.r)*cliff;
+    relief+=shelf*.024-band*.032-.109*flutes;
+    // Let the large planes of a fold keep their light when the finer
+    // grain has filtered out. This uses the same fractured rock field.
+    float skyline=smoothstep(29.,99.,dist);
+    float crag=skyline*(1.-snow)*smoothstep(1.,5.,h)*(1.-smoothstep(.43,.91,base.y));
+    relief+=crag*(.56*face.r+.18*chips.r-.29*cracks-.17*flutes);
+    vec3 normal=surface(base,relief*.315);
+    float facing=dot(normal,light);
+    // At grazing incidence the depth tap can fall on the same fold.
+    // Bias towards its geometric normal before gathering visibility.
+
+
+    float shade=mix(.92,occlusion(wp+base*.129+light*.079),smoothstep(-.15,.31,dot(base,light)));
+    float shadowCloud=texture2D(plate,(q.xz+q.y*vec2(.1,1.)+clock*vec2(.6,.14))*.0034).g;
+    float shaft=smoothstep(.276,.595,shadowCloud);
+    float direct=(1.-shade)*(.66+.34*shaft);
+    float sun=direct*pow(max(0.,.139+.861*facing),.774);
+    float fold=smoothstep(.24,.8,face.r);
+    vec3 rock=stone*(.83+.221*fold+.22*filigree-.235*cracks+.07*(grit.b-.5));
+    // Brush in a cool occluded lip and a warm mineral edge along the
+    // broken bedding. Reuse the same filtered fracture field as relief.
+    float bedding=cliff*smoothstep(.25,.73,face.g+.15*chips.r);
+    rock*=1.-.27*band-.19*flutes-.17*bedding*cracks;
+    rock+=vec3(.129,.101,.071)*(shelf+.43*bedding*smoothstep(.56,.71,chips.r));
+    rock+=vec3(.078,.066,.061)*smoothstep(.44,.63,chips.r)*smoothstep(.36,.76,face.g);
+    // Sandstone beds tilt with the folds and only surface in the desert.
+    if(desert>.001){
+     float stratum=texture2D(plate,vec2(q.x*.003+q.z*.005,h*.093+.082*face.g+.028*chips.b)).g;
+     rock*=1.+desert*(stratum-.5)*.87;
+     rock+=desert*vec3(.19,.089,.008)*smoothstep(.55,.7,stratum);
+    }
+    // Paint the land in overlapping swathes at three scales. The broad
+    // hue survives the last mip even where no individual stem is visible.
+    vec2 fieldUV=q.xz+vec2(.54,-.63)*q.y+vec2(2.52,-1.97)*dust;
+    float foldHue=n(fieldUV*.037+vec2(.41,.3));
+    float colony=n(fieldUV*.103+.16*chips.g);
+    float streak=n(vec2(fieldUV.x*.225+fieldUV.y*.094,fieldUV.y*.629+q.y*.54));
+    float sweep=.49*foldHue+.32*colony+.19*streak;
+    float season=smoothstep(.265,.701,sweep+.165*filigree);
+    vec3 darkSward=grass*vec3(.51,.703,.878)+vec3(.024,.079,.082);
+    vec3 brightSward=grass*vec3(1.087,1.043,.81)+vec3(.081,.058,.026);
+    vec3 field=mix(darkSward,brightSward,season)*(.91+.22*dust+.18*filigree);
+    // Hold the broad washes together from above. Preserve the warm
+    // orchard, lavender, desert and snow palettes as the climate changes.
+    float summer=smoothstep(-.075,.102,grass.g-grass.r)*smoothstep(.01,.17,grass.g-grass.b)
+                 *(1.-desert)*(1.-polar);
+    float swale=smoothstep(.3,.73,colony+.16*(streak-.5)+.12*dust);
+    vec3 pastureDye=mix(vec3(.113,.394,.302),vec3(.578,.762,.226),swale);
+    float contour=.5+.5*cos(q.x*.582-q.z*.235+q.y*1.241+1.6*colony);
+    field+=vec3(.046,.035,.024)*(contour-.5);
+    // Keep the broad strokes fixed to the survey grid. Blend projections
+    // on oblique cliffs, using a second scale in the lee of each crag.
+    if(paintLoaded>.5&&dist<226.){
+     float gate=1.-smoothstep(127.,226.,dist);
+     vec2 wobble=vec2(face.g-.51,face.r-.48)*.192;
+     if(turf<.985&&snow<.99){
+      // Two brush sizes follow the folded face. Break up the mirror
+      // axes with the shape of the rock, never with screen coordinates.
+      vec3 cut=q*vec3(.046,-.062,.046);
+      vec2 front=cut.xy+vec2(.37*cut.z,-.17*cut.z)+wobble*.39;
+      vec2 flank=cut.zy+vec2(-.47*cut.x,.12*cut.x)-wobble*.28;
+      vec3 ridges=mix(pigmentAt(18.,front),pigmentAt(18.,flank+.28),w.x+.37*w.y);
+      vec3 fleck=pigmentAt(18.,mix(cut.xy,cut.zy,w.x)*2.49+wobble);
+      vec3 ledges=mix(ridges,fleck,(.26+.33*foldHue)*(1.-smoothstep(25.,111.,dist)));
+      float honey=smoothstep(.526,.794,inkValue(ledges));
+      float overhang=1.-smoothstep(.27,.53,inkValue(ledges));
+      vec3 highland=patina(rock,ledges,.51,1.31)*.613+ledges*.424;
+      highland+=honey*vec3(.15,.079,.024)*(.39+.61*direct);
+      highland=mix(highland,highland*vec3(.81,.83,.98)+vec3(.042,.031,.094),overhang);
+      vec2 score=vec2(q.x*.73+q.z*.67,q.y+.13*q.z)*4.7;
+      float pencil=scumble(score,.64*face.g+.36*chips.r);
+      highland+=pencil*mix(vec3(-.117,-.103,-.071),vec3(.193,.15,.114),smoothstep(.34,.54,honey+.48*sun));
+      float scar=cliff*(.46*chips.a+.53*face.a+.48*face.r+.48*inkValue(ledges));
+      highland*=1.-.29*smoothstep(.66,.85,scar);
+      highland+=vec3(.183,.137,.073)*cliff*smoothstep(.52,.72,inkValue(fleck)+.19*filigree);
+      rock=mix(rock,highland,gate*(1.-.43*desert));
+     }
+     if(turf>.01&&beach<.99&&snow<.99){
+      // The big windrows read across the valley. Close to the ground,
+      // layer the fine drawing between the roots of the actual stems.
+      vec2 fieldST=q.xz+q.y*vec2(.21,-.16);
+      vec2 windrow=mat2(.93,.36,-.36,.93)*fieldST;
+      vec3 swathe=pigmentAt(20.,windrow*.041+wobble*.55);
+      vec3 petals=pigmentAt(20.,fieldST*.146+vec2(.23,.41)+wobble*.32);
+      vec3 leaves=mix(swathe,petals,.63*(1.-smoothstep(12.,57.,dist)));
+      vec3 living=patina(field,leaves,.55,1.39);
+      float fresh=(1.-polar)*(1.-desert);
+      float tip=smoothstep(.61,.85,inkValue(leaves));
+      field=mix(field,mix(living,leaves,.293*fresh)+tip*vec3(.094,.063,.027)*fresh,gate*(.35+.64*fresh));
+     }
+    }
+    // Cold wash at the bottom of the gullies and warm chipped edges
+    // exposed to the sky. Patches of vegetation follow the ledge line.
+    float downslope=smoothstep(.31,.73,runoff+.42*filigree);
+    float seep=cliff*(1.-smoothstep(1.5,11.,h))*(.24+.32*downslope);
+    rock*=1.-.084*band-.12*flutes;
+    rock=mix(rock,rock*vec3(.42,.618,.81)+vec3(.021,.051,.101),seep);
+    rock+=shelf*vec3(.069,.059,.041)*(.58+.42*direct);
+    float foothold=smoothstep(.47,.68,.36*face.r+.21*chips.g+.27*downslope+.54*shelf+.23*base.y+.2*filigree);
+    float lichen=cliff*foothold*(1.-polar)*(1.-desert);
+    vec3 moss=mix(darkSward*.7,brightSward*.86,smoothstep(.36,.88,up+.36*shelf));
+    if(paintLoaded>.5&&lichen>.008&&dist<122.){
+     vec2 run=vec2(.084*q.x+.063*q.z,-.097*q.y)+vec2(dust,filigree)*.054;
+     vec3 coverArt=pigmentAt(21.,run);
+     float garden=smoothstep(-.036,.062,coverArt.g-coverArt.b);
+     float growth=1.-smoothstep(64.,122.,dist);
+     lichen*=mix(1.,.26+.74*garden,growth);
+     moss=mix(moss,moss*.32+coverArt*.68,.89*growth);
+    }
+    rock=mix(rock,moss*(.96+.45*dust+.22*filigree),.87*lichen);
+    vec3 col=mix(rock,field,turf);
+    // Damp banks feather the shore into the water, with a thin line
+    // of light sand and broken patches of darker gravel above it.
+    float tidemark=h+.26*filigree+.27*dust;
+    float wetBeach=1.-smoothstep(.014,.54,tidemark);
+    vec3 sand=mix(vec3(.916,.743,.537),vec3(.55,.774,.818),polar);
+    sand=mix(sand,mix(vec3(.367,.365,.344),vec3(.336,.52,.469),chips.b),wetBeach);
+    sand+=.26*(grit.b-.5)+.25*(1.-smoothstep(.023,.096,abs(tidemark-.13)));
+    col=mix(col,sand,beach*.81);
+    // On a steep wall the beach mask disappears. Pick out wet slate,
+    // a broken salt rim and pockets of wrack with the existing rock maps.
+    if(h<2.2&&base.y<.8){
+     float spray=tidemark+.39*filigree+.35*dust+.14*chips.b;
+     float heel=(1.-smoothstep(.12,1.67,spray))*(1.-smoothstep(.39,.8,base.y));
+     float wrack=smoothstep(.35,.68,chips.g+.43*dust-.26*cracks)*(1.-polar);
+     vec3 slate=col*vec3(.56,.74,.88)+vec3(.018,.083,.09);
+     slate=mix(slate,vec3(.131,.316,.177)*(.61+.65*grit.r),wrack*.69);
+     float salt=(1.-smoothstep(.026,.141,abs(spray-.42)))*smoothstep(.28,.56,face.g);
+     col=mix(col,slate+salt*vec3(.19,.26,.21),heel);
+    }
+    vec2 town=q.xz-vec2(${wonderSurvey[0][0][0]}.0,-${wonderSurvey[0][0][1]}.0);
+    vec2 span=fwidth(town);
+    float paving=0.;
+    if(abs(town.x)<91.&&abs(town.y)<120.){
+     col=royalRoad(col,town,span,dust,paving);
+     // Smooth-cut stone carries the cast shadows but not the relief and
+     // speckled vegetation of the neighbouring meadow.
+     sun=mix(sun,direct*(.28+.72*max(0.,lee)),paving);
+    }
+    // Wear down to gravel between towns. Scatter the edge into the
+    // underlying biome and leave a grassy crown between the cart ruts.
+    vec4 lane=texture2D(lanes,(vec2(wp.x,-wp.z)+vec2(554.5,625.5))/vec2(1120.,1320.));
+    if(lane.r>.023&&h>0.&&paving<1.){
+     float stonework=lane.g,track=1.7*(1.-lane.r);
+     float grain=(grit.r-.5)*.64+filigree;
+     float wear=track+.26*filigree+.13*dust+.12*grain;
+     float aa=.04+min(.36,max(span.x,span.y)*.17);
+     float path=1.-smoothstep(.91-aa,1.06+aa,wear);
+     float rut=1.-smoothstep(.045,.13+aa,abs(track-.51+.084*filigree));
+     vec3 gravel=mix(vec3(.66,.412,.235),vec3(.81,.63,.437),.72-.53*lane.b+1.13*dust);
+     gravel+=.38*grain+.24*dust+.067*grit.g+.142*smoothstep(.62,.7,grit.b);
+     gravel*=1.-rut*.174;
+     float crown=(1.-smoothstep(.03,.34,track+.225*grain))*(.23+.21*lane.b);
+     gravel=mix(gravel,col,crown);
+     vec3 flags=vec3(.818,.658,.52);
+     if(paintLoaded>.5&&stonework>.01)flags=mix(flags,pigmentAt(15.,town*.145)*vec3(1.11,1.03,.94),.83);
+     vec3 pathColor=mix(gravel,flags,smoothstep(.04,.98,stonework+.32*grain));
+     pathColor=mix(pathColor,vec3(.78,.837,.926)+grain*.25,snow*(.24+.43*track-.16*rut));
+     col=mix(col,pathColor,path*(1.-paving));
+     paving=max(paving,path);
+     sun=mix(sun,direct*(.28+.72*max(0.,lee)),path*.76);
+    }
+    float ambient=.44+.56*base.y;
+    vec3 sky=mix(vec3(.47,.52,.78),vec3(.81,.86,1.02),ambient);
+    vec3 bounce=vec3(.044,.045,.068)*(.6+base.y);
+    vec3 key=vec3(1.,.806,.534)*sun;
+    float rim=pow(1.-max(dot(base,eye),0.),3.);
+    col=col*(sky*(.881-.23*shade)+key*.758)+bounce;
+    col+=vec3(.036,.019,.047)*shade;
+    // The ice has its own cool skylight and thin warm translucent edge.
+    float glint=pow(max(0.,dot(normal,normalize(eye+light))),17.)*direct;
+    vec3 ice=mix(vec3(.286,.40,.651),vec3(.747,.851,.996),
+       clamp(.54*base.y+.29*(1.-shade)+.18*lee+.23*dust+.12*filigree,0.,1.));
+    ice+=sun*vec3(.373,.21,.074)+.073*glint;
+    ice=min(ice,vec3(1.,.981,1.));
+    ice+=.057*(chips.g-.5)+.051*(grit.b-.5);
+    col=mix(col,ice,snow*(1.-paving*.88));
+    col+=vec3(.14,.161,.177)*rim*direct*(.32+.68*sun);
+    float summerBank=(1.-snow)*(1.-desert)*(1.-.94*polar);
+    float treeline=h+6.*(foldHue-.5)+3.*filigree;
+    float green=summerBank*(1.-smoothstep(23.,42.,treeline));
+    if(dist<73.&&green>.05&&base.y<.89){
+     col=ivyWall(col,q,base,green*(1.-smoothstep(41.,73.,dist)),sun);
+    }
+    // Cut banks of cool shadow, broken by warm light on the edges.
+    float spill=smoothstep(.04,.71,sun+.14*(chips.r-.5));
+    vec3 violet=col*vec3(.82,.91,1.09)+vec3(.028,.014,.053);
+    vec3 apricot=col*vec3(1.09,1.04,.94)+vec3(.039,.022,.002);
+    col=mix(col,mix(violet,apricot,spill),.76);
+    // Let the blush of the paper show through cool, shaded snow.
+    if(paintLoaded>.5&&snow>.03){
+     vec3 drift=pigmentAt(18.,q.xz*.031+q.y*vec2(.024,-.037));
+     col+=snow*(drift-vec3(.547,.516,.523))*vec3(.34,.293,.24)*(1.-.94*paving);
+    }
+    float ledge=(1.-turf)*(1.-snow)*smoothstep(.45,.58,face.b+.17*(chips.b-.5));
+    col+=vec3(.094,.066,.057)*ledge*sun;
+    float meadow=max(turf,smoothstep(.64,.9,base.y)*.93)*summerBank
+     *(1.-smoothstep(26.,42.,treeline))*(1.-beach)*(1.-paving);
+    float flowers=0.;
+    vec3 blossom=vec3(0.);
+    if(meadow>.005){
+     // Project a single woven surface over the whole slope, including
+     // the ground between stems. All three scales are fixed to the chart.
+     vec2 curl=vec2(.077*dust,.085*(colony-.5))+.017*vec2(1.,-.57)*q.y;
+     vec2 uv=mat2(.88,-.42,.42,.88)*q.xz;
+     float mid=smoothstep(10.,42.,dist),farField=smoothstep(45.,151.,dist);
+     vec2 grassUV=q.xz*vec2(.113,.083)+vec2(.061,.02)*sin(q.z*.33+q.x*.17);
+     vec2 blades=texture2D(pasture,grassUV+.51*curl).rg;
+     vec3 strokes=texture2D(pasture,uv*vec2(.049,.036)+curl).rgb;
+     vec3 hill=texture2D(pasture,vec2(.014,.012)*uv+.51*curl).rgb;
+     vec2 ink=mix(mix(blades,strokes.rg,.26+.69*mid),hill.rg,.14+.74*farField);
+     float ripple=.5+.5*sin(dot(q.xz,vec2(.58,.41))+2.8*(n(q.xz*.29)+.47*n(q.xz*.84))-clock*1.88);
+     float stand=smoothstep(.31,.75,.46*streak+.36*colony+.18*ripple+.16*dust);
+     vec3 leaf=mix(grass,pastureDye,.46*summer);
+     vec3 velvet=mix(leaf*vec3(.54,.79,.89),leaf*vec3(1.02,1.1,.78),stand);
+     vec3 bed=velvet*(.53+.59*sun+.18*filigree+.12*dust)+vec3(.034,.066,.103)*(1.-sun);
+     col=mix(col,bed,meadow*(.84-.17*mid));
+     float softness=(.54+.46*direct)*(1.+.36*mid);
+     float grain=(ink.g*(.74+.53*ripple)-.89*ink.r)*(.98+.39*farField);
+     col+=meadow*softness*(vec3(.255,.241,.103)*grain+vec3(.072,.074,.013)*stand);
+     col+=meadow*softness*mix(vec3(-.066,-.046,.019),vec3(.064,.046,-.023),swale);
+     // Pollen catches in streaks along the sunward ridge of a windrow.
+     col+=meadow*softness*vec3(.129,.091,.014)*season*spill*ripple*smoothstep(.28,.71,ink.g);
+     // Break the distant turf into clumps with cool hollows and a
+     // narrow sunward lip. Broad strokes remain legible across water.
+     float growth=.46*hill.g+.25*strokes.g+.23*colony+.24*streak-.14*hill.r;
+     float hollow=1.-smoothstep(.23,.48,growth);
+     float lip=smoothstep(.49,.69,growth);
+     col+=meadow*mid*((leaf*vec3(.21,.29,.08)+vec3(.087,.069,.024))*lip*(.56+.6*sun)
+             -col*vec3(.34,.28,.106)*hollow);
+     // The blue channel is filtered petal coverage. As individual stems
+     // disappear, let groups read as one dab on the wider brush plate.
+     // Sampling both fixed scales avoids crawling dots on a fast bank.
+     float drifts=smoothstep(26.,94.,dist);
+     float flecks=max(strokes.b*(1.-.61*farField),hill.b*drifts);
+     float bank=smoothstep(.36,.69,.6*colony+.22*streak+.18*foldHue);
+     float coverage=smoothstep(.034,.38-.22*farField,flecks);
+     flowers=meadow*coverage*(.54+.46*bank)*smoothstep(10.,31.,dist)*(1.-smoothstep(199.,304.,dist));
+     float dye=smoothstep(.38,.65,.44*streak+.32*foldHue+.24*hill.r);
+     blossom=mix(petalA,petalB,dye)*(.83+.59*sun)+vec3(.115,.097,.069);
+    }
+    // Damp pockets below the canopy track the seams in the rock.
+    // Reuse the erosion field and grain so this costs no new textures.
+    if(dist<265.&&green>.025){
+     float bed=smoothstep(.33,.81,base.y)*smoothstep(.39,.84,seep+.26*shelf+.23*(1.-sun));
+     float tuft=smoothstep(.31,.66,.39*colony+.28*streak+.33*filigree+.14*dust);
+     float cover=green*(1.-paving)*(1.-beach)*(1.-smoothstep(140.,265.,dist));
+     vec3 cushion=mix(vec3(.026,.162,.116),grass*vec3(.72,1.16,.69)+vec3(.11,.2,.037),tuft);
+     float matting=smoothstep(.39,.63,.32*colony+.24*face.g+.26*streak+.23*chips.g+.32*shelf);
+     float ledges=smoothstep(.18,.56,base.y+.17*up)*(1.-smoothstep(.65,.96,up))*(.24+.76*matting);
+     col=mix(col,cushion*(.62+.53*sun+.27*filigree),cover*min(.85,.61*bed+.53*lichen+.84*ledges));
+     col+=crag*cover*(vec3(.093,.081,.053)*shelf*(.4+sun)-col*(.19*flutes+.17*band+.15*cracks));
+    }
+    // In Bellsong the damp green bed follows even the steep stream banks.
+    vec2 dale=q.xz-vec2(-44.,-392.);
+    if(abs(dale.x)<31.&&abs(dale.y)<67.){
+     float t=-dale.y;
+     float u=dale.x-.101*t-2.46*sin(.181*t+.52)-1.53*sin(.079*t-1.1)-10.*smoothstep(40.,71.,t);
+     float weight=(1.-smoothstep(8.,16.,abs(u)))*smoothstep(-43.,-33.,t)*(1.-smoothstep(53.,66.,t));
+     float loam=fb(q.xz*4.72+q.y*.78);
+     vec3 moss=mix(vec3(.033,.147,.124),vec3(.48,.677,.168),smoothstep(.26,.94,loam+.17*filigree));
+     col=mix(col,moss*(.61+.62*sun),weight*.92*(1.-paving));
+    }
+    col=mix(col,blossom,flowers);
+    col*=climateW.z;
+    col+=vec3(.006,.112,.118)*exp(-max(0.,h)*.42)*(1.-base.y*.7);
+    col*=.68+.32*smoothstep(-.08,.52,h+filigree*.24);
+    col*=mix(vec3(1.),vec3(.45,.549,.819),night);
+
+    float toward=pow(max(0.,dot(-eye,sunDir)),10.);
+    float valley=exp(-max(0.,h)*.107)*smoothstep(14.,103.,dist);
+    float fog=1.-exp(-max(0.,dist-7.)*(.0049+.004*storm));
+    vec3 blue=mix(vec3(.341,.491,.781),vec3(.107,.196,.437),night);
+    vec3 haze=mix(blue,mist()+.092*solar(),min(1.,.14+.72*toward+.52*valley+.35*smoothstep(78.,239.,dist)));
+    col=mix(col,haze,min(1.,fog+.09*valley));
+    col+=solar()*toward*smoothstep(12.,97.,dist)*.14*(1.-night);
+    col=mix(col,mist(),smoothstep(212.,358.,dist));
+    col=mix(col,col*vec3(.706,.779,.994)+vec3(.044,.064,.129),storm*.652);
+    gl_FragColor=vec4(col,1.);
+   }`});
+ mat.defaultAttributeValues={...mat.defaultAttributeValues,masonry:[0],garden:[0]};
+ return mat;
+}

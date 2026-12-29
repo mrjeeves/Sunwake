@@ -1,0 +1,42 @@
+/* First in the file. All the timers here run even while the engine is in transit. */
+#sunwakeApp{display:contents}
+#sunwakeApp[inert]{visibility:hidden}
+#daybreak{
+ position:fixed;inset:0;z-index:10000;overflow:hidden;touch-action:none;
+ background:#091a32;
+ color:#fff3d5;text-align:center;font:600 clamp(15px,2vmin,18px)/1.4 system-ui,sans-serif;
+ transition:opacity .32s ease-out;
+}
+#daybreak .dispatch{position:absolute;top:50%;left:0;right:0;transform:translateY(-50%)}
+#daybreak .seal{position:relative;width:clamp(68px,11vmin,96px);aspect-ratio:1;margin:auto}
+#daybreak .seal svg{display:block;width:100%;height:100%;stroke:none;filter:drop-shadow(0 3px 7px #07203999)}
+#daybreak .seal i{
+ position:absolute;inset:0;border:1px solid #ffde923b;border-top-color:#ffedbc;border-right-color:#ffd47b;
+ border-radius:50%;animation:dawnIn .22s .23s both,dawnTurn 1.6s linear infinite;
+}
+#daybreak .seal i:after{content:"";position:absolute;top:50%;right:-3px;width:6px;height:6px;transform:rotate(45deg);background:#fff9cd;box-shadow:0 0 9px #ffcd6c}
+#daybreak .postmark{position:absolute;width:100%;top:100%;animation:dawnIn .32s .94s both;letter-spacing:.015em;text-shadow:0 1px 5px #03142a}
+#daybreak .thread{width:min(59vw,260px);height:2px;margin:clamp(13px,2.5vh,24px) auto 12px;background:#ffedbc40;position:relative}
+#daybreak .thread i{display:block;height:100%;background:linear-gradient(90deg,#c59050,#ffda86,#fff3c8);transform-origin:left;transform:scaleX(0);transition:transform .25s ease-out}
+#daybreak .thread i:not([style]){width:28%;background:linear-gradient(90deg,transparent,#ffe2a1,transparent);animation:dawnBeacon 1.45s ease-in-out infinite alternate}
+#daybreak .thread:before,#daybreak .thread:after{content:"";position:absolute;top:-2px;width:6px;height:6px;background:#ffd98f;transform:rotate(45deg)}
+#daybreak .thread:before{left:-3px}
+#daybreak .thread:after{right:-3px}
+#daybreak.ready{opacity:0;pointer-events:none}
+#daybreak.failed .seal i,#daybreak.failed .thread{display:none}
+#daybreak.failed .postmark{animation:none}
+#daybreak button:not([hidden]){display:block;margin:12px auto;padding:10px 28px;border:1px solid #ffdc99;border-radius:28px;background:#0a1c36;color:inherit;font:inherit}
+@keyframes dawnIn{from{opacity:0}to{opacity:1}}
+@keyframes dawnTurn{to{transform:rotate(1turn)}}
+@keyframes dawnBeacon{from{transform:translateX(0)}to{transform:translateX(257%)}}
+@media(max-height:420px){
+ #daybreak .dispatch{top:46%}
+ #daybreak .seal{width:min(62px,18vh)}
+ #daybreak .thread{margin:10px auto 8px}
+}
+@media(prefers-reduced-motion:reduce){
+ #daybreak,#daybreak .thread i{transition:none}
+ #daybreak .seal i,#daybreak .thread i:not([style]){animation:none}
+ #daybreak .seal i{border-color:#ffde9270}
+ #daybreak .postmark{animation-duration:0s}
+}

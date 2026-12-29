@@ -1,0 +1,74 @@
+/* The game medal follows the map's size control. It remains available on a scenic ride. */
+body:not(.bay) #activeGame{display:none}
+#activeGame{
+ pointer-events:auto;position:absolute;width:42px;height:42px;padding:2px;
+ top:calc(max(var(--pad),env(safe-area-inset-top)) + var(--map-size) - 2px);
+ right:calc(max(var(--pad),env(safe-area-inset-right)) + max(0px,(var(--map-size) - 74px) / 2) + 79px);
+ border-radius:50%;background:#141c39ce;border:0;box-shadow:0 2px 6px #0d153e66
+}
+body.twin #activeGame{right:calc(var(--right) + max(0px,(var(--map-size) - 74px) / 2) + 79px);top:calc(var(--lip) + var(--map-size) - 3px)}
+#activeGame canvas{width:100%;height:100%;display:block}
+#activeGame small{position:absolute;right:-2px;bottom:-2px;min-width:17px;border:1px solid #f4db8e98;border-radius:12px;padding:0 3px;background:#192040;color:#fff3bc;font:800 11px/16px system-ui}
+#activeGame.scenic canvas{filter:grayscale(1);opacity:.7}
+#panel:has(#keepRelax) #panelContent{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+#panel:has(#keepRelax) :is(#kicker,#heading){grid-column:1/-1}
+#panel:has(#keepRelax) #heading{font-size:clamp(23px,4.3vmin,29px);text-wrap:balance;margin:10px 0 20px}
+#panel:has(#keepRelax) :is(#details,#share){display:none}
+#panel:has(#keepRelax) :is(.primary,#keepRelax){width:100%;height:48px;min-width:0;margin:0;font-size:18px;border-radius:24px}
+#panel #keepRelax{background:#ffffff10;border:1px solid #ffe8bb88}
+#panel:has(#gameShelf){width:min(96vw,680px);overflow:hidden;background:radial-gradient(ellipse at 25% 0%,#33345a,#141b36 78%)}
+#panel:has(#gameShelf) #panelContent{padding:18px;max-height:93dvh;display:flex;flex-direction:column}
+#panel:has(#gameShelf) #details{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y}
+#panel:has(#gameShelf) #heading{font-size:clamp(25px,4.4vh,37px);margin:2px 0 11px}
+#panel:has(#gameShelf) .primary{margin:12px auto 0;min-width:min(220px,80%);height:46px;flex:none}
+#panel:has(#gameShelf) :is(#options,#share){display:none}
+#gameShelf{font:600 14px/1.35 system-ui;padding:3px;color:#eae7ff}
+#gameShelf button{font:inherit;touch-action:pan-y;color:#fff3d6;background:#10162ccc;border:1px solid #b3b8ed4f;box-shadow:none;letter-spacing:normal}
+#gameShelf button:is(:hover,:focus-visible){border-color:#ffe9ab;transform:none}
+#gameShelf .gameSwitch{display:flex;gap:8px;justify-content:center}
+#gameShelf .gameSwitch button{flex:1;max-width:214px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border-radius:28px}
+#gameShelf button[aria-checked=true]{background:#174947;color:#bfffee;border-color:#74eed8}
+#gameShelf .gameSwitch i{border-radius:12px;width:30px;border:1px solid currentColor;padding:2px;opacity:.85}
+#gameShelf .gameSwitch i:after{content:"";display:block;border-radius:50%;width:12px;height:12px;background:currentColor}
+#gameShelf .gameSwitch :is([aria-checked=true],[aria-pressed=true]) i:after{margin-left:auto}
+.gameStatus{margin:8px 0 12px;color:#c3c8ea;font-size:13px}
+#gameShelf .gameTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#gameShelf .gameTiles button{position:relative;padding:10px 3px 11px;display:flex;align-items:center;flex-direction:column;gap:2px;min-width:0;border-radius:15px;background:linear-gradient(120deg,#ffffff0d,#171932a8)}
+#gameShelf button[aria-pressed=true]{background:linear-gradient(130deg,#624252,#392e4b);border-color:#ffd587;color:#ffe3a0;box-shadow:inset 0 0 14px #ffae3821}
+#gameShelf .gameTiles button[aria-pressed=true]:after{content:"✓";position:absolute;top:3px;right:7px;font:800 13px/1.2 system-ui;color:#ffe09b}
+#gameShelf .gameTiles button[aria-current=true]{box-shadow:inset 0 0 0 2px #ffe29a,inset 0 0 18px #ffb23e45}
+.gameTiles canvas{width:clamp(34px,5.8vh,46px);height:auto}
+.gameTiles small{font-size:12px;color:var(--ink);white-space:pre}
+.gameTiles i{height:3px;position:absolute;bottom:5px;left:15%;right:15%;border-radius:4px;background:linear-gradient(to right,var(--ink) var(--fill),#a9b4db35 var(--fill))}
+#gameShelf .gameRecord{margin-top:11px;padding:11px 6px 1px;border-top:1px solid #ffe3ae45}
+.gameRecord strong{font-size:16px;color:#fff0c0}
+.gameRecord small{display:block;color:#ace7df;margin:2px 0 6px}
+.gameRecord .pursuit{color:#ffdb88;margin:4px 0}
+.gameRecord footer{font-size:12px;color:#c8c9e8}
+@media(max-width:540px){
+ #panel:has(#gameShelf) #panelContent{padding:12px 8px}
+ #gameShelf .gameTiles{grid-template-columns:repeat(3,1fr);gap:5px}
+ #gameShelf .gameTiles button{font-size:clamp(10px,3.2vw,13px);padding:6px 0 10px}
+ #gameShelf{font-size:13px}
+ .gameStatus{margin:6px 0;font-size:12px}
+ .gameTiles canvas{width:34px}
+ .gameTiles small{font-size:11px}
+}
+@media(max-height:610px){
+ #panel:has(#gameShelf) #kicker{display:none}
+ #panel:has(#gameShelf) #panelContent{padding:6px 10px}
+ #panel:has(#gameShelf) #heading{font-size:22px;margin-bottom:2px}
+ #panel:has(#gameShelf) .primary{margin-top:4px;height:40px}
+ #gameShelf .gameTiles button{display:grid;grid-template-columns:auto 1fr;gap:0;font-size:12px;padding:5px 3px 10px}
+ .gameTiles canvas{grid-row:1/3;width:30px}
+ #gameShelf .gameTiles button[aria-pressed=true]:after{top:auto;bottom:7px;right:5px;font-size:10px}
+}
+@media(min-width:650px) and (max-height:520px){
+ #panel:has(#gameShelf){width:min(97vw,890px)}
+ #gameShelf{display:grid;grid-template-columns:2.1fr 1fr;gap:8px;align-items:center;font-size:13px}
+ #gameShelf .gameStatus{margin:0}
+ #gameShelf .gameTiles{gap:5px}
+ #gameShelf .gameRecord{margin:0;padding:0 5px;border:none}
+ #gameShelf .gameRecord strong{font-size:14px}
+ #gameShelf .gameRecord footer{font-size:11px}
+}
