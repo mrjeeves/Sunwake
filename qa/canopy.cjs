@@ -142,21 +142,29 @@ function rig(){
   if(painted!==ink.length/4||strokes<painted*.12||strokes>painted*.88)throw Error('Missing pasture underpaint or blade contrast');
   if(coverage.some(n=>n<12||n>69))throw Error('Check leaf detail '+coverage);
   const seeds=new Map();
-  let tips=0;
-  for(const name of ['grass0','grass2','fineGrass']){
+  let tips=0,midTips=0;
+  const midColumns=new Set();
+  for(const name of ['grass0','grass1','grass2','fineGrass']){
    const geo=scene.getObjectByName('Garden '+name).geometry;
    const a=geo.attributes.bend,uv=geo.attributes.position,cells=new Set();
    for(let i=0;i<a.count;i++){
     if(name!=='grass0'){
      if(a.getW(i)<=0)throw Error('Card in the close grass');
-     if(uv.getZ(i)===1&&a.getY(i)!==0)throw Error('Blunt blade');
      if(uv.getZ(i)===1){
       const key=uv.getX(i)+'/'+uv.getY(i);
       const angle=a.getX(i),clover=angle>8;
-      const root=seeds.get(key)??{name,clover,angles:new Set()};
-      if(root.name!==name||root.angles.has(angle)||root.clover!==clover)
+      if(clover){
+       if(a.getY(i)>0)continue;
+       if(a.getY(i)>=0||i+1>=a.count||a.getY(i+1)!==-a.getY(i)||uv.getZ(i+1)!==1||a.getX(i+1)!==angle)
+        throw Error('Pinched clover tip');
+       if(name==='grass1')midColumns.add(Math.floor(uv.getX(i)*4));
+      }else if(a.getY(i)!==0)throw Error('Blunt blade');
+      if(!(uv.getZ(i-1)>0&&uv.getZ(i-1)<1))throw Error('Missing blade bend');
+      const root=seeds.get(key)??{name,clover,range:a.getW(i),angles:new Set()};
+      if(root.name!==name||root.angles.has(angle)||root.clover!==clover||root.range!==a.getW(i))
        throw Error('Duplicated blade or split rosette between grass levels');
-      root.angles.add(angle);seeds.set(key,root);tips++;
+      root.angles.add(angle);seeds.set(key,root);
+      if(name==='grass1')midTips++;else tips++;
      }
     }else if(a.getZ(i)<1)continue;
     if(name==='grass0'&&a.getW(i)>=0)throw Error('Invalid short grass stamp');
@@ -164,14 +172,17 @@ function rig(){
    }
    if(cells.size<12)throw Error('Underplanting too sparse '+name+' '+cells.size);
   }
-  const budget=matchMedia('(pointer:coarse)').matches?353:545;
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  const budget=mobile?353:545;
   if(tips!==budget)throw Error('Grass and clover exceeded budget or lost blades');
-  let rosettes=0;
-  for(const {clover,angles} of seeds.values()){
+  if(midTips!==(mobile?36:54))throw Error('Middle grass budget changed');
+  if(midColumns.size<3)throw Error('Clover roots lined up in rows');
+  let rosettes=0,midRosettes=0;
+  for(const {name,clover,angles} of seeds.values()){
    if(angles.size!==(clover?3:1))throw Error('Incomplete clover or overlapping blades');
-   if(clover)rosettes++;
+   if(clover){if(name==='grass1')midRosettes++;else rosettes++}
   }
-  if(rosettes!==Math.floor((budget+10)/13))throw Error('Missing ground cover');
+  if(rosettes!==Math.floor((budget+10)/13)||midRosettes!==Math.floor((midTips+4)/7))throw Error('Missing ground cover');
   const banks=scene.getObjectByName('Garden drifts');
   const prints=banks.material.uniforms.comb.value.image;
   const pigment=prints.getContext('2d').getImageData(0,0,prints.width,prints.height).data;

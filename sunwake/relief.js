@@ -92,38 +92,35 @@ function faultPlate(T){
 // masks for cool leaf shadows, blades in the sun and individual flowers.
 function pasturePaint(T){
  const page=document.createElement('canvas'),n=page.width=page.height=512;
- // A continuous mat underneath the vertical grass. Paint from the far
- // side forward, replaying the first few rows below the tile so the
- // overhanging tips cover the seam in exactly the same drawing order.
+ // Round overlapping leaves hide the soil between stems. Turn a little
+ // fan around each root, following the local eddy rather than scan lines.
  const c=page.getContext('2d');
- c.fillStyle='#8c1000';c.fillRect(0,0,n,n);
+ c.fillStyle='#594a00';c.fillRect(0,0,n,n);
  const tones=['#d20500','#a61900','#763700','#4b5700','#2b7900','#10aa00','#08cf00','#03f500'];
- for(let row=0;row<137;row++){
-  const r=random(37749+1993*(row%128));
-  const y=row*4,phase=y*TAU/n;
-  for(let i=0;i<128;i++){
-   const x=i*4+4*r(),a=x*TAU/n;
-   const wave=sin(3*a+2*phase+1.3*sin(4*phase-a))+.53*sin(7*a-3*phase);
-   const h=(12+7*r()+wave*4),lean=.53+.49*wave;
-   const v=clamp(round(3.4+wave*1.53+(r()-.5)*3.1),1,6);
-   const b=y+5*r();
-   for(let k=0;k<2;k++){
-    const l=h*(k?.68:1),tip=l*(lean+(r()-.5)*.74);
-    const w=k?1.5+1.7*r():3.3+1.4*r(),light=clamp(v+k-1,1,6);
-    const q=b+k*2,root=x+k*3;
-    const curl=tip*.31-1.5;
-    for(const dx of (root<26?[0,n]:root>n-44?[0,-n]:[0])){
-     const p=root+dx;
-     c.fillStyle=tones[light-1];c.beginPath();c.moveTo(p-w,q);
-     c.quadraticCurveTo(p-w+curl,q-l*.76,p+tip,q-l);
-     c.quadraticCurveTo(p+w+curl,q-l*.48,p+w,q);c.fill();
-     c.fillStyle=tones[light+1];c.beginPath();c.moveTo(p+.13*w,q-l*.21);
-     c.quadraticCurveTo(p+curl,q-l*.73,p+tip,q-l);
-     c.quadraticCurveTo(p+w+curl,q-l*.48,p+.85*w,q-l*.27);c.fill();
-    }
+ const r=random(37749);
+ const wrap=x=>x<24?[x,x+n]:x>n-24?[x,x-n]:[x];
+ for(let i=0;i<7400;i++){
+  const x=n*r(),y=n*r(),a=x*TAU/n,b=y*TAU/n;
+  const wave=sin(3*a+2*b+1.3*sin(4*b-a))+.53*sin(7*a-3*b);
+  const angle=1.4*wave+sin(8*b+5*a)+2.2*(r()-.5);
+  const size=8+9*r(),tone=3.2+1.28*wave+2*(r()-.5);
+  for(let k=-1;k<=1;k++){
+   const turn=angle+k*(.56+.79*r()),u=cos(turn),v=sin(turn);
+   const h=size*(.66+.52*r()),w=2.6+3.8*r(),curl=(r()-.5)*w;
+   const light=clamp(round(tone+1.9*r()-.78),1,6);
+   // Replay the identical stroke across both seams, including corners.
+   for(const X of wrap(x))for(const Y of wrap(y)){
+    c.setTransform(u,v,-v,u,X,Y);
+    c.fillStyle=tones[light-1];c.beginPath();c.moveTo(0,0);
+    c.quadraticCurveTo(curl-w,-h*.64,0,-h);
+    c.quadraticCurveTo(curl+w,-h*.59,0,0);c.fill();
+    c.fillStyle=tones[light+1];c.beginPath();c.moveTo(0,-h*.16);
+    c.quadraticCurveTo(curl,-h*.69,0,-h);
+    c.quadraticCurveTo(curl+w,-h*.59,0,-h*.16);c.fill();
    }
   }
  }
+ c.resetTransform();
  // Blue is free in this plate. Draw banks of blossom into it, strongest
  // along a meandering crest with stray clusters catching the wind.
  // Wrapped copies let the entire patch filter into the distant meadow.
@@ -487,11 +484,11 @@ function reliefPaint(T,U,common){
      vec2 curl=vec2(.077*dust,.085*(colony-.5))+.017*vec2(1.,-.57)*q.y;
      vec2 uv=mat2(.88,-.42,.42,.88)*q.xz;
      float mid=smoothstep(10.,42.,dist),farField=smoothstep(45.,151.,dist);
-     vec2 grassUV=q.xz*vec2(.113,.083)+vec2(.061,.02)*sin(q.z*.33+q.x*.17);
-     vec2 blades=texture2D(pasture,grassUV+.51*curl).rg;
+     vec2 grassUV=q.xz*.168+vec2(.037,.02)*sin(q.z*.33+q.x*.17);
+     vec2 blades=texture2D(pasture,grassUV+.24*curl).rg;
      vec3 strokes=texture2D(pasture,uv*vec2(.049,.036)+curl).rgb;
      vec3 hill=texture2D(pasture,vec2(.014,.012)*uv+.51*curl).rgb;
-     vec2 ink=mix(mix(blades,strokes.rg,.26+.69*mid),hill.rg,.14+.74*farField);
+     vec2 ink=mix(mix(blades,strokes.rg,.18+.77*mid),hill.rg,.05+.09*mid+.74*farField);
      float ripple=.5+.5*sin(dot(q.xz,vec2(.58,.41))+2.8*(n(q.xz*.29)+.47*n(q.xz*.84))-clock*1.88);
      float stand=smoothstep(.31,.75,.46*streak+.36*colony+.18*ripple+.16*dust);
      vec3 leaf=mix(grass,pastureDye,.46*summer);
