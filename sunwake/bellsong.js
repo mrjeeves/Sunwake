@@ -581,11 +581,11 @@ function* growBellsong(T,sky,scene,camera){
 
  // No grass cards. Each stem has its own root, taper, bow and azimuth.
  // Project that root on the same four triangles the pilot collides with.
- const grassMat=material(`
-  uniform sampler2D lanes;
+ const grassMat=material(grassBend+`
   attribute vec4 place,spread,dye;
   attribute vec3 habit;
   varying vec3 colour,P;
+  varying vec2 lip;
   void main(){
    vec2 u=fract(position.xy+place.z*vec2(17.433,8.311));
    vec4 a=spread;
@@ -604,8 +604,8 @@ function* growBellsong(T,sky,scene,camera){
    float tuft=smoothstep(.37,.95,field);
    float edge=1.-smoothstep(.72*place.w,place.w,d);
    if(dye.w>0.){
-    float wear=texture2D(lanes,(vec2(root.x,-root.y)+vec2(554.5,625.5))/vec2(1120.,1320.)).a;
-    edge*=1.-smoothstep(.28,.67,wear);
+    edge*=roadsideGrowth(root,field,born,false);
+    if(edge<.038+.18*habit.z){gl_Position=vec4(0.,0.,2.,1.);return;}
    }
    float len=(.125+.214*born+.184*tuft)*edge*smoothstep(-.105,.147,y-wet);
    float v=abs(position.z),side=sign(position.z);
@@ -616,24 +616,30 @@ function* growBellsong(T,sky,scene,camera){
    vec2 tip=bend*(.18+.68*habit.z)+vec2(.29+.27*wind,.06*wind);
    float wide=(.009+.009*habit.z)*dye.z*min(1.,edge*1.43);
    vec2 across=vec2(-bend.y,bend.x)*wide*(1.-v*.96)*side;
-   vec2 xz=root+len*tip*v*(.39+.61*v)+across;
-   P=vec3(xz.x,y-.018+len*v*(1.23-.24*v-.27*v*dot(tip,tip)),xz.y);
+   vec3 arc=arcAt(tip,v,.549);
+   vec2 xz=root+len*arc.xy+across;
+   P=vec3(xz.x,y-.018+len*arc.z,xz.y);
+   lip=vec2(side*(1.-v),v);
    float sun=1.-occlusion(vec3(root.x,y+.11,root.y));
    float rim=pow(max(0.,dot(normalize(P-cameraPosition),sunDir)),3.);
    vec3 cold=vec3(.028,.196,.145);
    vec3 gold=mix(vec3(.244,.616,.171),vec3(.768,.883,.175),tuft);
    vec3 glow=mix(vec3(.046,.389,.32),gold,.43+.57*sun);
-   vec3 albedo=mix(cold,glow,(.19+.86*v)*(.56+.53*born+.26*field));
+   vec3 albedo=mix(cold,glow,(.31+.73*v)*(.56+.53*born+.26*field));
    albedo+=vec3(.244,.177,.034)*v*v*sun*(.8+rim+.35*wind);
    albedo*=1.+side*.096*(1.-v);
    colour=airWash(albedo,P);
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
   }`,`
   varying vec3 colour,P;
+  varying vec2 lip;
   void main(){
-   if(hidesPilot(P,gl_FragCoord.xy))discard;
-   gl_FragColor=vec4(colour,.2);
+   float u=lip.x/max(.04,1.-lip.y);
+   float coverage=clamp(.5+(.93-abs(u))/max(.01,fwidth(u)),0.,1.);
+   if(coverage<.09||hidesPilot(P,gl_FragCoord.xy))discard;
+   gl_FragColor=vec4(colour,coverage);
   }`);
+ softenGrass(T,grassMat);
  for(const [count,reach,width] of (tiny?[[497,6.7,1.34],[172,15,1.83],[85,34,2.45]]:[[872,7.9,1],[321,18,1.53],[113,45,2.12]])){
   const p=[],habit=[],ix=[],rng=random(7837+count);
   for(let i=0;i<count;i++){
@@ -664,7 +670,7 @@ function* growBellsong(T,sky,scene,camera){
    if(!bellsongPlot(x+1,393+t))continue;
    const plot=new Float32Array([x,z,0,0,ground(x,z),ground(x+2,z),ground(x,z-2),ground(x+2,z-2),
     a-ramp(4,8,abs(x+44-u))*9,b-ramp(4,8,abs(x+44-v))*9,0,0,...beds.map(b=>b.rng())]);
-   plot[11]=verge.get(roadKey(x+1,393+t))?.clear?1:0;
+   plot[11]=verge.has(roadKey(x+1,393+t))?1:0;
    if(max(plot[4],plot[5],plot[6],plot[7])>min(plot[8],plot[9])-.105)plots.push(plot);
   }
  }

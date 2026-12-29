@@ -102,17 +102,24 @@ function laneAtlas(T,id){
  // are normalized by local width so the same brush works on the Royal Road.
  const W=1120,H=1320,mask=new Uint8Array(W*H*4);
  scanLanes(id,1,(x,s,d,w,y,stone,deck,drive)=>{
-  if(d>w*1.68)return;
-  const k=4*(x+554+W*(s+625)),strength=round(255-150*d/w);
-  // Decks mask the undergrowth as well, without painting gravel below.
-  mask[k+3]=max(mask[k+3],round(255*clamp((w+2-d)*.44)));
-  if(deck)return;
+  // Store metres from the edge independently of road width. The verge
+  // extends past the gravel even on a narrow drive or beneath a deck.
+  const k=4*(x+554+W*(s+625));
+  mask[k+3]=max(mask[k+3],round(255*clamp((w+3.5-d)*.25)));
+  if(deck||d>w*1.68)return;
+  const strength=round(255-150*d/w);
   if(strength<=mask[k])return;
   mask[k]=strength;mask[k+1]=round(stone*2.55);mask[k+2]=drive?230:w<3?135:0;
  });
  const t=new T.DataTexture(mask,W,H,T.RGBAFormat);
  t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;
  return t;
+}
+// Larger flowers and shrubs use the centre of their actual planting spot.
+// The shader samples the same channel with linear filtering for every root.
+function laneWear(sheet,x,z){
+ const {data,width,height}=sheet.image,i=round(x)+554,j=round(-z)+625;
+ return i<0||j<0||i>=width||j>=height?0:data[(j*width+i)*4+3]/255;
 }
 // Trace the actual bridge landings as one line at any chart zoom.
 function paintLanternTrail(index,x,s,zoom,radar=false){

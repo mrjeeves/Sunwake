@@ -194,10 +194,17 @@ function highlands(T,sky,group,id){
    if(h<.09||h>40||railway.railBed(X,S)<h+11)continue;
    // Leave the streets, bridge throats and the opening sightline clear.
    const o=zoneAt(X,S);
+   let roadside=false,cleared=false;
    if(o){
     const R=waters[o.id],lx=X-o.x+6,ls=S-o.s+35;
     if(!o.id&&bellsongPlot(lx+1,ls+1))continue;
-    if(onRoad(o.id,lx,ls)||inWonder(R,lx,ls)||R.falls.some(([x,s])=>abs(x-lx)<12&&abs(s-ls)<14))continue;
+    const lane=roadBed(o.id).get(roadKey(lx,ls));
+    // Keep the surveyed setbacks for trees, building pads and abutments.
+    // In mixed meadow/road cells let individual shoots meet the track.
+    cleared=!!lane?.clear;
+    roadside=lane?.bridge!==undefined&&lane.rank<7.5;
+    if(cleared&&(!roadside||lane.rank<-2.83))continue;
+    if(inWonder(R,lx,ls)||R.falls.some(([x,s])=>abs(x-lx)<12&&abs(s-ls)<14))continue;
     if(R.sources.some(p=>{
      const dx=lx-p.x,ds=ls-p.s;
      if(abs(dx)>58||abs(ds)>58)return false;
@@ -235,9 +242,10 @@ function highlands(T,sky,group,id){
     // Each patch keeps all four terrain heights. A vertex is rooted on
     // exactly the same folded surface used for the ground and collisions.
     const power=(id===2?.42:id===9?.93:sandstone?.59:id===3?1.16:id===6?1.08:1)*(.98+.248*flow+.12*jitter)*ramp(4.1,1.87,tileSlope);
-    seedBank.push(x,-s,m,power*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
+    // Sign bit flags a possible shoulder without growing the instance buffer.
+    seedBank.push(x,-s,m,(roadside?-power:power)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
    }
-   if(h>32||m<.16)continue;
+   if(cleared||h>32||m<.16)continue;
    // The scatter point can be two units nearer the viaduct than the
    // tile origin. Reserve space for the full crown along tall piers.
    if(railway.trackside(X+dx*stride,S+ds*stride)?.d<6.2)continue;

@@ -13,6 +13,7 @@ node qa/offline.cjs
 node qa/streets.cjs
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
+node qa/wren-bank.cjs verge
 node qa/canopy.cjs
 node qa/canopy.cjs review phone
 node qa/bay-title.cjs
@@ -23,6 +24,8 @@ node qa/fleet-resume.cjs
 Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across the whole world. The phone profile emulates touch, viewport and pixel ratio on the local GPU. The resume test simulates AMS transport and save transfer. Check real devices separately.
 
 The joinery check exercises the four cupboard finishes, then captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat it at the phone viewport.
+
+The verge check measures blade segment lengths through a gust on the GPU, checks the road mask in Marigold and captures both meadow shaders. It also accepts `MOBILE=1`.
 
 ## Prepare the AMS release
 

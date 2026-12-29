@@ -5,6 +5,56 @@ function rig(){
  window.requestAnimationFrame=f=>f===tick?0:raf(f);
  sound=false;resize();draw();
  window.ready=Promise.all(booksOfPaint.map(img=>img.decode()));
+ window.checkVerge=()=>{
+  const {geometry,material}=world.scene.getObjectByName('Garden grass2');
+  const sheet=material.uniforms.lanes.value;
+  const wear=Array.from({length:10},(_,i)=>laneWear(sheet,109+i,-351));
+  let shoulders=0;
+  for(let i=0;i<geometry.instanceCount;i++)if(geometry.attributes.root.getW(i)<0)shoulders++;
+  return {wear,shoulders};
+ };
+ // Exercise the actual wind function across a gust. A fixed camera
+ // alone can't distinguish a bend from a change of blade length.
+ window.checkBend=()=>{
+  const gl=document.createElement('canvas').getContext('webgl2');
+  const program=gl.createProgram();
+  function shader(type,src){
+   const s=gl.createShader(type);
+   gl.shaderSource(s,'#version 300 es\nprecision highp float;\n#define texture2D texture\n'+src);
+   gl.compileShader(s);
+   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+   gl.attachShader(program,s);gl.deleteShader(s);
+  }
+  shader(gl.VERTEX_SHADER,grassBend+`
+   out vec3 p;
+   void main(){
+    float t=float(gl_VertexID/3)*.1;
+    int i=gl_VertexID%3;
+    p=arcAt(vec2(sin(t),cos(t*.7)),i==0?0.:i==1?.54:1.,.54);
+    gl_Position=vec4(p,1.);
+   }`);
+  shader(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(1.);}');
+  gl.transformFeedbackVaryings(program,['p'],gl.INTERLEAVED_ATTRIBS);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const points=new Float32Array(9*64),buffer=gl.createBuffer();
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ);
+  gl.enable(gl.RASTERIZER_DISCARD);
+  gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS,0,points.length/3);
+  gl.endTransformFeedback();
+  gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,points);
+  gl.deleteBuffer(buffer);gl.deleteProgram(program);
+  if(gl.getError())throw Error('Wind readback failed');
+  let err=0;
+  for(let i=0;i<points.length;i+=9){
+   const [x,y,z,u,v,w,a,b,c]=points.subarray(i,i+9);
+   err=Math.max(err,Math.hypot(x,y,z),Math.abs(Math.hypot(u,v,w)-.54),Math.abs(Math.hypot(a-u,b-v,c-w)-.46));
+  }
+  return {err,swing:Math.abs(points[6]-points[16*9+6])};
+ };
  window.checkJoinery=()=>{
   const designs=new Set(),T=window.THREE;
   for(const seed of [0,1,2,3]){
@@ -43,6 +93,11 @@ function rig(){
   for(let i=0;i<24;i++)e.chart.update(e);
   for(let i=0;i<4;i++)draw();
   const {renderer,scene}=world,info=renderer.info;
+  // Production spreads the wood over several frames as we approach.
+  if(id===0&&bellsongPlot(x,s)){
+   for(let i=0;i<160&&!scene.getObjectByName('Bellsong Wood');i++)draw();
+   if(!scene.getObjectByName('Bellsong grass')?.geometry.instanceCount)throw Error('Missing Bellsong grass');
+  }
   info.autoReset=false;info.reset();draw();
   const tri=info.render.triangles,calls=info.render.calls;
   info.autoReset=true;
@@ -67,9 +122,16 @@ function rig(){
   await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}*{transition:none!important}'});
   fs.mkdirSync('output',{recursive:true});
   // Survey coordinates, height above local terrain, bearing, dip, time and zone.
-  const joinery=process.argv[2]==='joinery';
+  const joinery=process.argv[2]==='joinery',verge=process.argv[2]==='verge';
   if(joinery)assert.equal(await p.evaluate(()=>checkJoinery()),4);
-  const views=process.env.POSES?JSON.parse(process.env.POSES):joinery?[
+  if(verge){
+   const {err,swing}=await p.evaluate(()=>checkBend());
+   assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
+  }
+  const views=process.env.POSES?JSON.parse(process.env.POSES):verge?[
+   [114,349,1.33,18,.31,.18,6],[116,362,2.5,17,.8,.17,6],
+   [109,361,2.9,221,.64,.154,6],[112,360,5,22,1.14,.15,6],[-43,395,2.6,8,.32,.16,0]
+  ]:joinery?[
    // Sunflower Bank in daylight and at night, then both faces of the Blue Basket.
    [316,-284,3,96,.24,.132,6],[318,-284,2.4,106,.14,.84,6],
    [109.64,390.87,2.5,-134,.12,.132,6],[109.64,390.87,2.5,44,.12,.132,6]
@@ -84,14 +146,20 @@ function rig(){
    const result=await p.evaluate(a=>bank(a),pose);
    console.log(JSON.stringify(result));
    assert.deepEqual(errors,[]);assert(!result.gl&&result.tri>10000);
-   if(!process.env.POSES&&!joinery){
+   if(!process.env.POSES&&verge&&i===0){
+    const {wear,shoulders}=await p.evaluate(()=>checkVerge());
+    assert(shoulders&&result.grass&&result.fine,'Missing individual verge blades');
+    assert(wear[0]===1&&wear.at(-1)===0&&wear.filter(v=>v>0&&v<1).length>=3&&
+     wear.every((v,j)=>!j||v<=wear[j-1]),'Missing gradual transition along the Blue Basket approach '+wear);
+   }
+   if(!process.env.POSES&&!joinery&&!verge){
     if(i<5)assert(result.shrubs>0&&result.shoots>0,'Missing bank detail');
     else{
      assert(result.grass&&result.flowers,'Missing meadow or flowers');
      if(pose[2]<7)assert(result.fine,'Missing close grass');
     }
    }
-   const prefix=joinery&&mobile?'joinery-touch':process.argv[2]||'bank';
+   const prefix=(joinery||verge)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
    await p.screenshot({path:'output/'+prefix+'-'+i+'.jpg',quality:95});
   }
  }finally{await browser.close()}
