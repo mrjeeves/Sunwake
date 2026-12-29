@@ -414,7 +414,7 @@ function streetPlan(X,Y,k,e,radar=false){
  }
  c.lineCap=c.lineJoin='round';
  for(const {path,kind,length} of streetDirectory(region).roads){
-  if(kind==='road'||kind==='trail'||kind==='drive'||kind==='bridge')continue;
+  if(kind==='road'||kind==='trail'||kind==='bridge')continue;
   if(kind==='station'&&!layers.rail&&(radar||!layers.streets))continue;
   if(radar&&(k<.3&&kind!=='station'||hypot(e.x-path[0][0],e.s-path[0][1])>64/k+length))continue;
   if(kind==='dock'&&k<1)continue;

@@ -528,6 +528,9 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
   family.sites=yield* exploreSites(coast,chartSea(T,family));
   for(const mark of trailLandmarks(T,light,coast,family.sites)){family.gardens.push(mark);yield}
   coast.landmarkClearings.push(...landings);
+  // Leave sightlines to the enamel blades. Ground flowers can still
+  // grow around the foot of the post.
+  for(const {x,s} of streetDirectory(coast).posts)coast.landmarkClearings.push({x,s,radius:4.5});
   coast.landingClearings=landings;
   for(const plot of lanternBanks(T,light,coast,family.sites)){family.gardens.push(plot);yield}
   for(const a of coast.hollows){

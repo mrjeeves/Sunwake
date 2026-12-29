@@ -12,20 +12,6 @@ const postNames=[
  'Glass River Road|Bellmouth Way|Pearl Road|Otter Crossing|Watercress Walk|Heron Path|Seafoam Trail|Pebble Steps',
  'Azure Road|Skygate Rise|Dove Road|Feather Trail|Updraft Walk|Skylark Path|Cloudbreak Way'
 ].map(s=>s.split('|'));
-// Even two branches of the same shop get different addresses. The short
-// lanes are in lot order, with names drawn from local trades and plants.
-const holdingNames=[
- 'Teapot Lane|Sea Holly Drive|Larkspur Drive|Kettle Lane|Briar End|Gull Close|Foxglove Lane|Orchard Drive|Primrose Row',
- 'Copperleaf Drive|Baker’s Lane|Russet Close|Beech Row|Kettle Bend|Applewood Drive|Hazel Court|Foxglove Hill|Acorn Close|Wren Drive|Swallow Lane',
- 'Outfitter’s Row|Snowberry Lane|Pine Close',
- 'Kingfisher Drive|Fishmarket Row|Alder End|Sedge Lane|Steam Lane',
- 'Spice Lane|Persimmon Row|Plum Close',
- 'Velvet Drive|Bookbinder’s Row|Inkcap Close|Fern Hollow|Copper Pot Lane',
- 'Honey Hall Drive|Farmshop Lane|Clover End|Finch Close|Teacup Lane|Peach Drive|Dahlia Row|Foxglove Rise|Poppy Close|Wren Hill|Swallow Field|Sorrel End|Linen Row|Basket Lane|Lavender Drive',
- 'Moonrise Drive|Stargazer Lane|Violet Row|Comet Close|Kettle Court|Pear Blossom Drive|Iris End|Foxglove Row|Lily Close',
- 'Otter Drive|Chandler’s Lane|Minnow Close|Watermint Row|Kettle Wharf|Crabapple Drive|Ivy End|Foxglove Bank|Brook Close',
- 'Woolmarket Lane|Lark Close|Dove Row|Cloud Drive|Kettle Rise|Heather End'
-].map(s=>s.split('|'));
 const crossingNames=[
  'Gullwing|Swallowtail|Beacon','Ember|Russet','Winter','Firefly','Silkworm|Vermilion',
  'Echo','Wild Honey|Sunbeam','Moonbeam','Pearl|Ripple','Cloud|Dovetail'
@@ -45,8 +31,8 @@ function streetDirectory(r){
   for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i],dx=b[0]-a[0],ds=b[1]-a[1],len=hypot(dx,ds);
    if(len<.01)continue;
-   const seg={road,a,b,dx,ds,len,at:road.length};
-   if(path===road.path){road.segments.push(seg);road.length+=len}
+   const seg={road,a,b,dx,ds,len,at:null};
+   if(path===road?.path){seg.at=road.length;road.segments.push(seg);road.length+=len}
    const pad=max(a[3],b[3])+1.5;
    for(let x=floor((min(a[0],b[0])-pad)/24);x<=floor((max(a[0],b[0])+pad)/24);x++)
     for(let s=floor((min(a[1],b[1])-pad)/24);s<=floor((max(a[1],b[1])+pad)/24);s++){
@@ -63,10 +49,11 @@ function streetDirectory(r){
   return road;
  }
  plan.paths.forEach((path,i)=>add(postNames[id][i],path.trail?'trail':'road',path));
- plan.lots.forEach(([x,s,y,,kind,X,S,Y],i)=>{
+ // Private approaches reserve clearance, but have no public street address.
+ for(const [x,s,y,,kind,X,S,Y] of plan.lots){
   const w=kind==='estate'?2.34:1.58;
-  add(holdingNames[id][i],'drive',[[X,S,Y,w],[x,s,y,w]]);
- });
+  index(null,[[X,S,Y,w],[x,s,y,w]]);
+ }
  if(!id){
   const [X,S]=wonderSurvey[0][0];
   function capital(name,x,z,u,v,w){
@@ -94,12 +81,16 @@ function streetDirectory(r){
    for(let z=-53;z<=53;z++)path.push(d?
     point(d*quayLine(t,d,z),z,2.41+.55*cos(.39*z+t.phase)):
     point(streetBend(t,z),z,townScale*streetHalf(z)));
-   const road=add(name,d?'quay':'town',path);
+   // The incoming road can continue to the first real turn in town.
+   // Keep the middle block and each approach separately addressable.
+   const north=53-25,south=53+25;
+   const blocks=d?[add(name,'quay',path)]:[path.slice(0,north+1),path.slice(north,south+1),path.slice(south)].map(p=>add(name,'town',p));
    for(const lot of t.lots)if(!d||lot.d===d){
     const {fromX,endX,endZ}=porchApproach(t,lot);
-    index(road,[point(fromX,endZ,2.13),point(endX,endZ,2.13,y+lot.y*townScale)]);
+    const parent=blocks[d||endZ<-25?0:endZ>25?2:1];
+    index(parent,[point(fromX,endZ,2.13),point(endX,endZ,2.13,y+lot.y*townScale)]);
    }
-   if(d)for(const z of [-9,8])index(road,[point(d*4.32,z,2.31),point(d*quayLine(t,d,z),z,2.31)]);
+   if(d)for(const z of [-9,8])index(blocks[0],[point(d*4.32,z,2.31),point(d*quayLine(t,d,z),z,2.31)]);
   }
   const stem=t.name.split(' ')[0];
   for(const z of [-25,25]){
@@ -127,7 +118,9 @@ function streetDirectory(r){
    ||({0:'Beacon',1:'Mill',3:'Tern',4:'Wick',5:'Petal',7:'Sloop',9:'Tide',11:'Kestrel',15:'Lantern'})[i];
   add(place+({dock:' Pier',bridge:' Causeway',lookout:' Overlook'})[kind],'dock',path);
  });
- return r.streetDirectory={roads,cells};
+ const dir={roads,cells};
+ dir.posts=streetPosts(dir,r);
+ return r.streetDirectory=dir;
 }
 function streetPoint(road,f){
  const d=road.length*clamp(f);
@@ -141,9 +134,10 @@ function streetBelow(dir,x,s,y,previous,pin){
  if(!near)return;
  let best,score=Infinity;
  for(const {a,b,dx,ds,len,road} of near){
+  if(!road)continue;
   const u=x-a[0],v=s-a[1],t=clamp((u*dx+v*ds)/(len*len));
   const w=mix(a[3],b[3],t),d2=(u-t*dx)**2+(v-t*ds)**2;
-  const held=road===previous;
+  const held=road.name===previous?.name;
   if(d2>(w+(held?1.25:.35))**2||y<mix(a[2],b[2],t)-.48)continue;
   // Keep the through street across a junction, but allow a deliberate turn.
   const rank=d2/(w*w)-(held?1.2:0);
@@ -155,51 +149,161 @@ function streetBelow(dir,x,s,y,previous,pin){
  return best;
 }
 
-// One enamel atlas and one batch of timber per active region. Both sides
-// of a marker read left to right, including on the return trip.
-function streetFurniture(T,sky,r){
- const dir=streetDirectory(r),group=new T.Group(),b=facets(T),used=[];
- const boards=signPainter(T,group,6,Math.ceil(dir.roads.length/6),.75);
- for(const road of dir.roads){
-  const {kind,length}=road;
-  const quayside=['quay','dock','bridge','station','pier'].includes(kind)||road.overWater;
-  const large=kind==='road'||kind==='crown'||kind==='town';
-  const w=large?5.55:kind==='dock'?2.46:3.92;
-  const dye=quayside?'#16536a':kind==='trail'||kind==='walk'?'#396143':'#10534e';
-  const n=length>390?3:length>105?2:1;
-  const inset=min(.23,15/length);
-  for(let i=0;i<n;i++){
-   const f=n===1?(kind==='drive'?.33:.44):mix(inset,1-inset,i/(n-1));
-   // Prefer a clear verge near a junction. Try both sides, then step
-   // along the route to miss other lanes, steep banks and nearby signs.
-   let best=null;
-   for(const step of [0,1,-1,2,-2,3,-3]){
-    const t=clamp(f+step*min(5/length,.08),.12,.88);
-    const p=streetPoint(road,t);
-    const deck=quayside||p.deck;
-    for(const side of [i%2?-1:1,i%2?1:-1]){
-     const offset=side*(p.w+(deck?-.16:.24));
-     const x=p.x+p.ds*offset,s=p.s-p.dx*offset;
-     const base=deck||kind==='walk'?p.y:localGround(r.id,x,s);
-     const crossing=streetBelow(dir,x,s,base+.7);
-     const near=used.some(a=>(x-a.x)**2+(s-a.s)**2<54);
-     const score=abs(step)*.37+abs(base-p.y)+(crossing&&crossing!==road?8:0)+(near?10:0)+(p.deck?4:0);
-     if(!best||score<best.score)best={x,s,base,score,angle:atan2(-p.dx,p.ds)};
-    }
-    if(best.score<.45)break;
-   }
-   const {x,s,base,angle}=best;
-   used.push(best);
-   const h=signHalfHeight(w),y=base+1.67+w*.34;
-   const at=u=>[x+cos(angle)*u,y,-s-sin(angle)*u];
-   const wood='#4f3034',brass='#efb55e';
-   b.drum(x,base-.32,-s,.117,.085,y-base+.32,wood,7);
-   b.drum(x,base-.12,-s,.185,.144,.44,'#224449',8);
-   b.drum(x,y-h-.16,-s,.14,.14,.16,brass,8);
-   b.drum(x,y+h,-s,.154,.044,.22,brass,8);
-   for(const d of [-1,1])timber(b,at(0),at(d*(w*.5+.035)),.22,wood,2*h+.07);
-   boards.sign(road.name,x,y,-s,w,angle,dye,.123);
+// Resolve the public network once per region. Only real, at-grade choices
+// get a post. Porches, driveways and raised walks still block placement.
+function streetJunctions({roads,cells}){
+ const land=roads.filter(r=>!r.overWater&&['road','trail','walk','town','crown'].includes(r.kind));
+ const nodes=[];
+ function meet(a,u,b,v){
+  const x=a.a[0]+a.dx*u,s=a.a[1]+a.ds*u,y=mix(a.a[2],a.b[2],u);
+  if(abs(y-mix(b.a[2],b.b[2],v))>.65)return;
+  let node=nodes.find(p=>(x-p.x)**2+(s-p.s)**2<2.25&&abs(y-p.y)<.65);
+  if(!node)nodes.push(node={x,s,y,links:new Map()});
+  node.links.set(a.road,a.at+u*a.len);
+  node.links.set(b.road,b.at+v*b.len);
+ }
+ const ground=new Set(land);
+ for(const nearby of cells.values()){
+  const row=nearby.filter(q=>q.at!==null&&ground.has(q.road)&&!q.a[5]);
+  for(let i=0;i<row.length;i++)for(let j=0;j<i;j++){
+   const a=row[i],b=row[j];
+   if(a.road===b.road)continue;
+   const det=a.dx*b.ds-b.dx*a.ds;
+   if(abs(det)<.0001)continue;
+   const x=b.a[0]-a.a[0],s=b.a[1]-a.a[1];
+   const u=(x*b.ds-s*b.dx)/det,v=(x*a.ds-s*a.dx)/det;
+   if(u>=0&&u<=1&&v>=0&&v<=1)meet(a,u,b,v);
   }
+ }
+ // Surveyed trail ends are rounded. The capital's side lanes also stop
+ // at the curb, a little short of the other street's centre line.
+ for(const road of land)for(const t of [0,1]){
+  const a=t?road.segments.at(-1):road.segments[0],[x,s]=t?a.b:a.a;
+  if(a.a[5])continue;
+  for(const b of cells.get(floor(x/24)+1024*floor(s/24))){
+   if(b.at===null||!ground.has(b.road)||road===b.road||b.a[5])continue;
+   const dx=x-b.a[0],ds=s-b.a[1],v=clamp((dx*b.dx+ds*b.ds)/(b.len*b.len));
+   const snap=road.kind==='crown'&&v>0&&v<1?2.1:.35;
+   if(hypot(dx-v*b.dx,ds-v*b.ds)<snap)meet(b,v,a,t);
+  }
+ }
+ const names=new Map(roads.map(road=>[road,road]));
+ for(const node of nodes){
+  const arms=node.arms=[];
+  for(const [road,d] of node.links)for(const side of [-1,1]){
+   const run=min(6,side<0?d:road.length-d);
+   if(run<1.5)continue;
+   const p=streetPoint(road,(d+side*run)/road.length);
+   const angle=atan2(p.s-node.s,p.x-node.x);
+   arms.push({road,angle,w:p.w,dx:cos(angle),ds:sin(angle)});
+  }
+  // Two exits make a bend, even when they came from different surveys.
+  // Survey order puts the main road ahead of trails and town approaches.
+  if(arms.length===2){
+   const [a,b]=arms.map(q=>names.get(q.road));
+   if(a===b)continue;
+   const first=roads.indexOf(a)<roads.indexOf(b)?a:b;
+   for(const [part,main] of names)if(main===a||main===b)names.set(part,first);
+  }
+ }
+ for(const [part,main] of names)part.name=main.name;
+ return nodes.filter(n=>n.arms.length>=3);
+}
+function streetPosts(dir,r){
+ const posts=[],{id}=r;
+ const capital=id?[]:crownLots();
+ function openSite(x,s){
+  if(nearRail(r,x,s,5)||postRoads[id].lots.some(([X,S])=>hypot(x-X,s-S)<12))return false;
+  if(!id){
+   const [X,S]=wonderSurvey[0][0];
+   if(capital.some(l=>abs(x-X-l.x)<l.w/2+3&&abs(s-S+l.z)<l.depth/2+3))return false;
+  }
+  for(const t of r.towns){
+   const u=((x-t.x)*t.cs-(s-t.s)*t.sn)/townScale,z=(-(x-t.x)*t.sn-(s-t.s)*t.cs)/townScale;
+   if(abs(u)>30||abs(z)>62)continue;
+   for(const l of t.lots){
+    const dx=u-l.x,dz=z-l.z,c=cos(l.angle),n=sin(l.angle);
+    if(abs(dx*c+dz*n)<l.depth/2+1.65&&abs(dz*c-dx*n)<l.width/2+1.65)return false;
+   }
+  }
+  return true;
+ }
+ function clear(x,s,margin){
+  for(const {a,b,dx,ds,len,road} of dir.cells.get(floor(x/24)+1024*floor(s/24))||[]){
+   const u=x-a[0],v=s-a[1],t=clamp((u*dx+v*ds)/(len*len));
+   const gap=road?.kind==='town'||road?.kind==='station'?max(margin,1.2):margin;
+   if((u-t*dx)**2+(v-t*ds)**2<(mix(a[3],b[3],t)+gap)**2)return false;
+  }
+  return true;
+ }
+ for(const node of streetJunctions(dir)){
+  // The capital fork already has a hand-built, illuminated fingerpost.
+  if(!id&&hypot(node.x-crownForkSite.x,node.s-crownForkSite.s)<14)continue;
+  const arms=node.arms.sort((a,b)=>a.angle-b.angle);
+  const plates=[];
+  for(const {road,angle} of arms){
+   const through=plates.find(p=>p.name===road.name);
+   if(through){through.tip=0;continue}
+   const path=road.kind==='trail'||road.kind==='walk';
+   plates.push({name:road.name,angle,w:clamp(2.3+road.name.length*.107,3.42,4.55),path,tip:.46});
+  }
+  if(plates.length<2)continue;
+  plates.sort((a,b)=>Number(b.path)-Number(a.path));
+  // Intersect the two offset verges in each open corner. Check the
+  // whole board against the approaches and skip cramped sites entirely.
+  let best;
+  for(let i=0;i<arms.length;i++){
+   const a=arms[i],b=arms[(i+1)%arms.length];
+   const cross=a.dx*b.ds-a.ds*b.dx,dot=a.dx*b.dx+a.ds*b.ds;
+   if(cross<.52)continue;
+   for(const gap of [2.62,3.48]){
+    const across=a.w+gap,along=(b.w+gap+across*dot)/cross;
+    if(hypot(across,along)>12)continue;
+    const x=node.x+a.dx*along-a.ds*across,s=node.s+a.ds*along+a.dx*across;
+    if(!clear(x,s,1.45)||posts.some(p=>(x-p.x)**2+(s-p.s)**2<100))continue;
+    if(plates.some(({angle,w,tip})=>[-w*.5,w*.5+tip].some(u=>!clear(x+u*cos(angle),s+u*sin(angle),.48))))continue;
+    if(!openSite(x,s))continue;
+    const base=localGround(id,x,s),slope=abs(base-node.y);
+    if(base<.35||slope>1.35)continue;
+    const score=slope+abs(dot)*.65+gap*.18;
+    if(!best||score<best.score)best={x,s,base,plates,score};
+   }
+  }
+  if(best)posts.push(best);
+ }
+ return posts;
+}
+
+// A single post per decision, with double-sided blades parallel to the
+// streets they name. Keep all the timber and enamel in two draw calls.
+function streetFurniture(T,sky,r){
+ const {posts}=streetDirectory(r),group=new T.Group();
+ if(!posts.length)return group;
+ const count=posts.reduce((n,p)=>n+p.plates.length,0),b=facets(T);
+ const boards=signPainter(T,group,min(6,count),Math.ceil(count/6),.75);
+ const wood='#4f3034',brass='#efb55e';
+ for(const {x,s,base,plates} of posts){
+  let sill=base+2.23;
+  b.drum(x,base-.12,-s,.185,.144,.44,'#224449',8);
+  for(const {name,angle,w,path,tip} of plates){
+   const h=signHalfHeight(w),y=sill+h;
+   const c=cos(angle),n=sin(angle),end=w*.5+.035;
+   const at=(u,v=0,z=0)=>[x+c*u+n*z,y+v,-s-n*u+c*z];
+   b.drum(x,sill-.13,-s,.14,.14,.13,brass,8);
+   for(const d of [-1,1])timber(b,at(0),at(d*end),.22,wood,2*h+.07,!tip||d<0);
+   // Only point along a branch. A continuous street has two square ends.
+   if(tip)for(const d of [-1,1]){
+    const z=d*.11,v=d*(h+.035);
+    b.tri(at(end,-v,z),at(end+tip,0,z),at(end,v,z),wood);
+    b.tri(at(end+.04,-v*.73,z*1.08),at(end+tip*.83,0,z*1.08),at(end+.04,v*.73,z*1.08),brass);
+    b.quad(at(end,v,z),at(end+tip,0,z),at(end+tip,0,-z),at(end,v,-z),wood);
+   }
+   boards.sign(name,x,y,-s,w,angle,path?'#396143':'#10534e',.123);
+   sill=y+h+.34;
+  }
+  const top=sill-.34;
+  b.drum(x,base-.32,-s,.106,.077,top-base+.32,wood,7);
+  b.drum(x,top,-s,.154,.044,.22,brass,8);
  }
  group.add(b.mesh(sky.rock));boards.finish();
  return group;
@@ -232,10 +336,10 @@ function namedStreetPin(road,p){
 }
 function traceStreet(active){
  if(active?.kind!=='waypoint')return;
- const road=streetDirectory(region).roads.find(q=>q.name===active.name);
- if(!road)return;
+ const parts=streetDirectory(region).roads.filter(q=>q.name===active.name);
+ if(!parts.length)return;
  c.beginPath();
- for(const [x,s] of road.path)c.lineTo(chartX(x),chartY(s));
+ for(const road of parts)road.path.forEach(([x,s],i)=>c[i?'lineTo':'moveTo'](chartX(x),chartY(s)));
  stroke('#114542',13);stroke('#61f9c8',7);
 }
 // Street labels reserve space alongside the existing place pins. Anchor
@@ -243,9 +347,10 @@ function traceStreet(active){
 function paintStreetNames(v,occupied,free){
  const {roads}=streetDirectory(region);
  c.font='bold 32px Georgia';c.textAlign='center';c.textBaseline='middle';
- const levels={road:1,crown:1,town:1,quay:1,trail:2,bridge:2,station:2,walk:4,pier:4,drive:4,dock:8};
+ const levels={road:1,crown:1,town:1,quay:1,trail:2,bridge:2,station:2,walk:4,pier:4,dock:8};
+ const labelled=new Set();
  for(const road of roads){
-  if(localScale<levels[road.kind])continue;
+  if(localScale<levels[road.kind]||labelled.has(road.name))continue;
   const r=c.measureText(road.name).width/2+18;
   const steps=Math.ceil(road.length*mapScale/92);
   for(let j=0;j<=steps;j++){
@@ -261,6 +366,7 @@ function paintStreetNames(v,occupied,free){
    circle(X,Y,6,'#fff1be','#104545',3);
    c.beginPath();c.roundRect(x-r,y-23,r*2,46,7);fill('#104642f5');stroke('#fbdb9f',2.5);
    c.fillStyle='#fff5d9';c.fillText(road.name,x,y);
+   labelled.add(road.name);
    const a=namedStreetPin(road,p);
    v.names.push({a,x,y,r,h:25});occupied.push({x,y,r},{x:X,y:Y,r:6});
    break;

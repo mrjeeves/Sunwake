@@ -345,9 +345,10 @@ function wrenPost(T,sky){
  const boat=spin[0][0];boat.scale.setScalar(2.82);boat.rotation.y=PI/2;
  return root;
 }
+const crownForkSite={x:373,s:344.48};
 function crownFork(T,sky){
  const group=new T.Group(),b=facets(T),light=facets(T),text=signPainter(T,group,1,2);
- const x=373,s=344.48;
+ const {x,s}=crownForkSite;
  group.position.set(x,localGround(0,x,s),-s);group.rotation.y=PI;
  b.drum(0,-1.73,0,1.12,.76,2.44,'#935d4e',8);
  b.drum(0,.7,0,.33,.21,6.74,'#552e38',8);
@@ -375,7 +376,7 @@ function countryLanes(T,sky,scene){
   root.clear();sites=[];
   root.add(streetFurniture(T,sky,region));
   const plan=postRoads[id];
-  if(!id)sites.push({x:373,s:344,reach:176,build:()=>crownFork(T,sky)});
+  if(!id)sites.push({...crownForkSite,reach:176,build:()=>crownFork(T,sky)});
   if(!id)sites.push({x:-22,s:-130,reach:155,build:()=>wrenPost(T,sky)});
   for(const [i,[x,s]] of plan.lots.entries())sites.push({x,s,reach:193,build:()=>roadsideLot(T,sky,id,i)});
   for(const path of plan.paths)for(let i=0;i<path.length-1;i++)if(path[i][5]){

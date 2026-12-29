@@ -10,6 +10,7 @@ Use Node.js 22 or newer. Only the browser tests need Playwright and installed Ch
 node sunwake/build.cjs
 npm install --no-save --package-lock=false playwright
 node qa/offline.cjs
+node qa/streets.cjs
 node qa/wren-bank.cjs
 node qa/canopy.cjs
 node qa/canopy.cjs review phone
