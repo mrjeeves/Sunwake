@@ -191,19 +191,31 @@ function highlands(T,sky,group,id){
     centres.push(k);
     faces.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
    }
-   if(h<.09||h>40||railway.railBed(X,S)<h+11)continue;
+   if(h<.09||h>40)continue;
+   // Trains need a clear canopy. The low meadow can still grow under
+   // trestles and along the cutting, away from the ballast and portals.
+   const trackClear=railway.railBed(X,S)<h+11;
+   if(trackClear){
+    const track=railway.trackside(X+1,S+1);
+    if(track&&(track.tunnel||track.d<3.25&&track.y-max(h,east,north,far)<3.72))continue;
+   }
    // Leave the streets, bridge throats and the opening sightline clear.
    const o=zoneAt(X,S);
    let roadside=false,cleared=false;
    if(o){
     const R=waters[o.id],lx=X-o.x+6,ls=S-o.s+35;
     if(!o.id&&bellsongPlot(lx+1,ls+1))continue;
-    const lane=roadBed(o.id).get(roadKey(lx,ls));
+    const key=roadKey(lx,ls),lane=roadBed(o.id).get(key);
     // Keep the surveyed setbacks for trees, building pads and abutments.
     // In mixed meadow/road cells let individual shoots meet the track.
     cleared=!!lane?.clear;
     roadside=lane?.bridge!==undefined&&lane.rank<7.5;
     if(cleared&&(!roadside||lane.rank<-2.83))continue;
+    const walk=stationMargins(o.id).get(key);
+    if(walk!==undefined){
+     roadside=true;
+     if(walk<4.8)cleared=true;
+    }
     if(inWonder(R,lx,ls)||R.falls.some(([x,s])=>abs(x-lx)<12&&abs(s-ls)<14))continue;
     if(R.sources.some(p=>{
      const dx=lx-p.x,ds=ls-p.s;
@@ -217,7 +229,22 @@ function highlands(T,sky,group,id){
     if(R.towns.some(a=>{
      if(abs(lx-a.x)>128||abs(ls-a.s)>128)return false;
      const X=((lx-a.x)*a.cs-(ls-a.s)*a.sn)/townScale,Z=(-(lx-a.x)*a.sn-(ls-a.s)*a.cs)/townScale;
-     return abs(X)<15&&abs(Z)<54||a.walk?.some(p=>(X-p.x)**2+(Z-p.z)**2<5.76)||a.lots.some(o=>(X-o.x)**2+(Z-o.z)**2<36);
+     const reserved=abs(X)<15&&abs(Z)<54||a.lots.some(o=>(X-o.x)**2+(Z-o.z)**2<36);
+     if(!reserved||walk===undefined||!a.ground)return reserved;
+     // Between the walk and the backs of shops, use the actual plinths
+     // and stairs. Keep the broad setback for tree crowns and quays.
+     cleared=true;
+     const u=X+(a.cs-a.sn)/townScale,v=Z-(a.sn+a.cs)/townScale;
+     if(abs(u)<7.5||abs(v)<7||abs(abs(v)-25)<2.5)return true;
+     return a.lots.some(lot=>{
+      const dx=u-lot.x,dz=v-lot.z;
+      if(abs(dz)>8)return false;
+      const {endX,endZ,fromX}=porchApproach(a,lot);
+      if(abs(v-endZ)<1.91&&u>min(fromX,endX)-1&&u<max(fromX,endX)+1)return true;
+      const c=cos(lot.angle),s=sin(lot.angle);
+      // The lane atlas trims roots in cells straddling a foundation.
+      return abs(dx*c+dz*s)<lot.depth*.5+.54&&abs(dz*c-dx*s)<lot.width*.5+.44;
+     });
     }))continue;
     if(lanternSurvey(R).bed.get(roadKey(lx,ls))?.clear||
       R.spans.some(([a,b])=>abs(lx-a)<14&&abs(ls-b)<14))continue;
@@ -245,7 +272,7 @@ function highlands(T,sky,group,id){
     // Sign bit flags a possible shoulder without growing the instance buffer.
     seedBank.push(x,-s,m,(roadside?-power:power)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
    }
-   if(cleared||h>32||m<.16)continue;
+   if(cleared||trackClear||h>32||m<.16)continue;
    // The scatter point can be two units nearer the viaduct than the
    // tile origin. Reserve space for the full crown along tall piers.
    if(railway.trackside(X+dx*stride,S+ds*stride)?.d<6.2)continue;

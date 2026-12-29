@@ -230,7 +230,9 @@ function* buildTown(T,sky,r,t,index){
    trim.masonry(0);
   }else{
    walls.masonry(38);walls.box(d*depth*.5,-2-lot.y,0,depth+1.09,2+lot.y+y-.07,width+.81,stone);walls.masonry(0);
+   trim.masonry(19);
    trim.box(d*depth*.5,floorY,0,depth+1.26,.31,width+1,deck);
+   trim.masonry(0);
   }
   // Stagger the guest floors. Streets and all playable shop floors stay level.
   const corner=abs(z)>16||lot.y>1;

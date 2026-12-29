@@ -57,6 +57,22 @@ function rig(){
  };
  window.checkJoinery=()=>{
   const designs=new Set(),T=window.THREE;
+  // Each pier face has two side triangles and a planar cap. The last
+  // face must reach one full turn without switching projection axes.
+  const supports=facets(T);
+  supports.masonry(38);
+  supports.drum(318,-1,-284,1.785,1.296,8,'#83717a',10);
+  supports.post(316,0,-284,.31,.19,3,'#784444',7);
+  const pier=supports.mesh(null).geometry,uv=pier.attributes.bevel;
+  for(const [start,n] of [[0,10],[90,7]])for(let j=0;j<n;j++){
+   const base=start+9*j;
+   for(const [k,side] of [0,0,1,1,0,1].entries()){
+    const idx=4*(base+k);
+    if(!uv.normalized||uv.array[idx]!==Math.round(255*(j+side)/n)||!uv.array[idx+1])throw Error('Stretched column');
+   }
+   if(uv.getY(base+6))throw Error('Wrapped cap');
+  }
+  pier.dispose();
   for(const seed of [0,1,2,3]){
    const b=facets(T,true),shop=shopPieces(b,seed,'#934328');
    for(const side of [-1,1]){
@@ -134,6 +150,7 @@ function rig(){
   ]:joinery?[
    // Sunflower Bank in daylight and at night, then both faces of the Blue Basket.
    [316,-284,3,96,.24,.132,6],[318,-284,2.4,106,.14,.84,6],
+   [320,-285,3.6,97,.485,.14,6],[328,-284,2.61,145,.18,.164,6],
    [109.64,390.87,2.5,-134,.12,.132,6],[109.64,390.87,2.5,44,.12,.132,6]
   ]:[
    [-21,-96,7.04,197,.315],[-21,-99,1.57,197,.305],[-22,-101,1.4,197,.36],
@@ -146,6 +163,8 @@ function rig(){
    const result=await p.evaluate(a=>bank(a),pose);
    console.log(JSON.stringify(result));
    assert.deepEqual(errors,[]);assert(!result.gl&&result.tri>10000);
+   if(!process.env.POSES&&joinery&&(i===2||i===3))
+    assert(result.grass&&result.fine&&result.flowers,'Bare station banks');
    if(!process.env.POSES&&verge&&i===0){
     const {wear,shoulders}=await p.evaluate(()=>checkVerge());
     assert(shoulders&&result.grass&&result.fine,'Missing individual verge blades');

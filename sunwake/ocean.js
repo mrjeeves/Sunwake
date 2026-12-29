@@ -749,6 +749,12 @@ function seaLight(T,camera){
     if(masonry>9.5||masonry==1.||masonry==4.||masonry==3.){
      vec3 a=abs(normal);
      masonryCoord.xy=a.y>.71?position.xz:vec2(a.x>a.z?position.z:position.x,-position.y);
+     // A turned post stores its bearing and repeat count in the two
+     // face bytes. Boxes keep their bevel widths and planar coordinates.
+     if((masonry==19.||masonry==38.||masonry==39.)&&bevel.y>0.&&max(bevel.z,bevel.w)==0.){
+      float u=bevel.x*(255.*bevel.y);
+      masonryCoord.xy=masonry==19.?vec2(-position.y,u/.53):vec2(u/.224,-position.y);
+     }
     }
     if(masonry==9.)masonryCoord.xy=vec2(position.x+.81*position.z,position.y);
     vec3 toSun=sunDir;

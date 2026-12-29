@@ -2,9 +2,22 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 function audit(){
  function check(ok,why){if(!ok)throw Error(why)}
- let count=0,privatePaths=0;
+ let count=0,privatePaths=0,walks=0;
  for(const r of waters){
   const dir=streetDirectory(r),nodes=streetJunctions(dir);
+  const mask=laneAtlas(window.THREE,r.id),margins=stationMargins(r.id);
+  for(const call of localCalls(r.id)){
+   const {points,edges}=stationWalk(call);
+   for(const [i,p] of points.entries()){
+    check(margins.has(roadKey(p.x,-p.z)),'Missing walk clearance at '+call.name);
+    for(const side of [-1.4,0,1.4]){
+     const [x,,z]=edges[i](side);
+     check(laneWear(mask,x,z)>.85,'Planting on '+call.name+' deck at '+i);
+    }
+   }
+   walks++;
+  }
+  mask.dispose();
   check(dir.posts.length>0,'No junctions in '+r.name);
   const segments=new Set();
   for(const entries of dir.cells.values())for(const seg of entries)segments.add(seg);
@@ -71,7 +84,7 @@ function audit(){
  c.moveTo=()=>moves++;c.lineTo=()=>lines++;
  traceStreet(streetPin(110,335));
  check(moves===2&&lines>postRoads[6].paths[3].length,'Street trace should extend into town without a connecting chord');
- return {regions:waters.length,posts:count,privatePaths};
+ return {regions:waters.length,posts:count,privatePaths,walks};
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});

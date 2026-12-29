@@ -28,8 +28,20 @@ function postSection(id,send){
   send([X,S,Y,k,0,0],[x,s,y,k,type==='estate'?84:15,0],true);
  }
 }
-function scanLanes(id,step,plot){
- postSection(id,(a,b,drive,trail)=>{
+// The boardwalk has its own grade and may span water. Borrow just its
+// footprint, with clearance for the posts on either side of the planks.
+function walkSection(id,send){
+ for(const call of localCalls(id)){
+  let last;
+  for(const p of stationWalk(call).points){
+   const next=[p.x,-p.z,p.y,2.04,0,1];
+   if(last)send(last,next,false);
+   last=next;
+  }
+ }
+}
+function scanLanes(id,step,plot,survey=postSection){
+ survey(id,(a,b,drive,trail)=>{
   const [x,s,y,w,c,bridge]=a,[X,S,Y,W,C]=b,dx=X-x,ds=S-s,L=dx*dx+ds*ds;
   if(L<.01)return;
   const R=max(w,W)+(step===2?9:4);
@@ -43,6 +55,19 @@ function scanLanes(id,step,plot){
  });
 }
 const roadKey=(i,j)=>round(i*.5)+1024*round((j-1)*.5);
+// Independent of roadBed, which is itself a source of deck heights.
+// Include cells whose far corner reaches the planted verge.
+function stationMargins(id){
+ const survey=postRoads[id];
+ if(survey.margins)return survey.margins;
+ const margins=new Map();
+ scanLanes(id,2,(x,s,d,w)=>{
+  if(d>w+5.5)return;
+  const key=roadKey(x,s);
+  if(d<(margins.get(key)??Infinity))margins.set(key,d);
+ },walkSection);
+ return survey.margins=margins;
+}
 function roadBed(id){
  const survey=postRoads[id];
  if(survey.bed)return survey.bed;
@@ -111,6 +136,29 @@ function laneAtlas(T,id){
   if(strength<=mask[k])return;
   mask[k]=strength;mask[k+1]=round(stone*2.55);mask[k+2]=drive?230:w<3?135:0;
  });
+ function reserve(x,s,edge,verge){
+  if(edge>=verge||x< -554||x>=W-554||s< -625||s>=H-625)return;
+  const k=4*(x+554+W*(s+625))+3;
+  mask[k]=max(mask[k],round(255*clamp(1-edge/verge)));
+ }
+ scanLanes(id,1,(x,s,d,w)=>reserve(x,s,d-w,1.47),walkSection);
+ // Paint the other edge of narrow beds against the actual rotated
+ // foundations. The same lookup keeps flowers out of the shop floor.
+ const margins=stationMargins(id);
+ for(const town of waters[id].towns){
+  if(!town.ground||!town.walk)continue;
+  for(const lot of town.lots){
+   const at=townWorld(town,lot.x,lot.z),angle=lot.angle+town.angle;
+   const c=cos(angle),s=sin(angle);
+   const A=townScale*(lot.depth*.5+.65),B=townScale*(lot.width*.5+.55);
+   const radius=hypot(A,B)+1.5;
+   for(let j=floor(at.s-radius);j<=at.s+radius;j++)for(let i=floor(at.x-radius);i<=at.x+radius;i++){
+    if(!margins.has(roadKey(i,j)))continue;
+    const dx=i-at.x,dz=at.s-j;
+    reserve(i,j,max(abs(dx*c+dz*s)-A,abs(dz*c-dx*s)-B),1.02);
+   }
+  }
+ }
  const t=new T.DataTexture(mask,W,H,T.RGBAFormat);
  t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;
  return t;

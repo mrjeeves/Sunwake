@@ -151,6 +151,11 @@ function stationLane(T,sky,call,track){
    if(i%4!==1||i===entrance)continue;
    const h=max(.58,p.y-p.land+.68);
    b.post(...q(x,-h),.31,.19,h+1.14,wood,7);
+   // A flared socket beneath the glass, with a narrow ferrule above
+   // the rail. Both stay in the walkway's existing material batch.
+   const band=.219+.12*(1.14-.245)/(h+1.14);
+   b.brass(...q(x,.245),band,band-.005,.069,brass,7);
+   b.hood(...q(x,.94),.207,.347,.204,jade,7);
    b.glass(...q(x,1.14),.31,.31,.61,cream,7);
    b.ember(...q(x,1.44),3.71,1.24,call.id);
    b.hood(...q(x,1.75),.49,.09,.38,jade,7);
@@ -187,7 +192,7 @@ function stationLane(T,sky,call,track){
   b.glass(...at(2.68*d,5.92),.211,.24,.36,cream,8);
   b.ember(...at(2.68*d,6.1),2.21,.73,call.id);
   b.hood(...at(2.68*d,6.28),.3,.07,.22,blue,8);
-  b.stone(...at(2.68*d,6.47),.076,.16,brass);
+   b.masonry(89);b.stone(...at(2.68*d,6.47),.076,.16,brass);b.masonry(0);
   for(let i=0;i<9;i++){
    const tip=j=>at(d*j*.29,5.93+.54*(1-j/9)**2);
    timber(b,tip(i),tip(i+1),.17,blue,.128);

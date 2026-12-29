@@ -674,9 +674,12 @@ function townPlatform(T,sky,call){
   for(const z of [-1.73,-4.45]){
    const pt=railFrame(call,d*4*call.side,-z*call.side);
    const base=min(-1,groundAt(pt.x,pt.s)-p.y-1);
-   b.drum(d*4,base,z,.46,.29,-base,'#684549',8);
+   b.post(d*4,base,z,.46,.29,-base,'#684549',8);
+   b.masonry(38);
    b.drum(d*4,base,z,.59,.56,1.44,'#847078',8);
+   b.masonry(19);
    timber(b,[d*4,-2.87,z],[d*1.8,-.42,z],.23,'#9c5743');
+   b.masonry(0);
   }
  }
  const m=b.mesh(sky.rock),local=localPosition(call);
@@ -848,9 +851,9 @@ function makeRailway(T,scene,sky){
     if(railSpan)railSpan.column(0,0,1.49,base-y-.86,-.86);
     b.masonry(38);
     b.drum(x,base,z,1.785,1.296,max(.5,y-base),vault?'#b58b82':'#83717a',10);
-    b.masonry(0);
     b.drum(x,y-1.3,z,1.208,1.608,.74,edge,8);
-    b.drum(x,y-.56,z,1.69,1.62,.52,iron,8);
+    b.masonry(0);
+    b.brass(x,y-.56,z,1.69,1.62,.52,iron,8);
     // A downlight on the visible face of each stone pier picks out the arch.
     if(vault)for(const side of [-1,1]){
      const [a,h,c]=at(mid,-2.47,side*1.56);
@@ -860,7 +863,9 @@ function makeRailway(T,scene,sky){
     }
     for(const sign of [-1,1]){
      if(!vault&&!spansRoad(railway.at(mid+sign*4.8))){
+      b.masonry(19);
       timber(b,at(mid,max(base-axis.y+.21,-4.1)),at(mid+sign*4.8,-.79),.38,wood,.55);
+      b.masonry(0);
      }
      const [X,Y,Z]=at(mid,-.35,1.34*sign);
      b.brass(X,Y,Z,.082,.065,1.15,iron,5);

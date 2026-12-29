@@ -92,6 +92,7 @@ function facets(T,soft=false,packed=soft){
   quad(a,b,c,d,tint);
  }
  function drum(x,y,z,r,top,height,col,count=9,dx=0,dz=0,stretch=1){
+  const start=used/3;
   let rim=rimAngles.get(count);
   if(!rim){
    rim=Array.from({length:count+1},(_,i)=>[cos(TAU*i/count),sin(TAU*i/count)]);
@@ -106,6 +107,21 @@ function facets(T,soft=false,packed=soft){
    if(r)tri(a,e,b,col,1-(wall===9?.006:.022)*(i%3));
    if(top){tri(b,e,d,col);if(wall!==9)tri(cap,d,e,col)}
    a=b;e=d;
+  }
+  // Rounded posts share lighting normals. Projecting the grain by
+  // dominant normal would switch axes inside a triangle. Wrap a whole
+  // number of courses around the sides and leave the cap planar.
+  if(r&&top&&count>=7&&(wall===38||wall===39||wall===19)){
+   const turns=clamp(round(PI*(r+top)*(1+stretch)*.5*(wall===19?.53:.224)),1,255);
+   bevel??=new Uint8Array(vertices.length/3*4);
+   for(let i=0;i<count;i++){
+    const a=round(255*i/count),b=round(255*(i+1)/count);
+    for(let j=0;j<6;j++){
+     const at=(start+9*i+j)*4;
+     bevel[at]=j<2||j===4?a:b;
+     bevel[at+1]=turns;
+    }
+   }
   }
  }
  // Turn a painted sleeve around the drum. Each face owns its two ends
