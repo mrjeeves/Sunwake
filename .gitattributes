@@ -1,0 +1,6 @@
+*.amsapp binary
+*.jpg binary
+*.png binary
+*.md text eol=lf
+*.json text eol=lf
+*.mjs text eol=lf
