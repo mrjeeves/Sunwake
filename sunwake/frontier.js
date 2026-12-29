@@ -43,12 +43,12 @@ function rimLights(T,sky,group,id){
  function floatAt(x,s){
   const z=-s,ground=max(0,localGround(id,x,s)),y=ground>0?ground+1.68:0;
   if(ground>0)b.drum(x,ground-1,z,.14,.088,2.75,'#803e31',6);
-  b.drum(x,y-.14,z,.26,.38,.31,'#804450',8);
-  b.drum(x,y+.17,z,.38,.35,.084,'#ffc24d',8);
-  b.drum(x,y+.25,z,.29,.17,.16,'#9e363b',8);
-  b.drum(x,y+.41,z,.126,.128,.42,'#ffe181',8);
-  b.drum(x,y+.83,z,.25,.043,.22,'#fa7241',8);
-  b.drum(x,y+1.05,z,.049,0,.19,'#ffe182',6);
+  b.post(x,y-.14,z,.26,.38,.31,'#804450',8);
+  b.brass(x,y+.17,z,.38,.35,.084,'#ffc24d',8);
+  b.brass(x,y+.25,z,.29,.17,.16,'#9e363b',8);
+  b.glass(x,y+.41,z,.126,.128,.42,'#ffe181',8);
+  b.hood(x,y+.83,z,.25,.043,.22,'#fa7241',8);
+  b.brass(x,y+1.05,z,.049,0,.19,'#ffe182',6);
  }
  const a=w-rimRadius,bay=h-rimRadius;
  for(const i of [-1,1]){

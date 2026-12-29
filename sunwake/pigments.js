@@ -8,7 +8,7 @@ const booksOfPaint=pigmentData.map(data=>{
 });
 function pigmentLibrary(T){
  const mobile=matchMedia('(pointer:coarse)').matches;
- const side=mobile?256:384,layers=26;
+ const side=mobile?256:384,layers=27;
  function array(pixels,w){
   const t=new T.DataTexture2DArray(pixels,w,w,layers);
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;
@@ -42,12 +42,70 @@ function pigmentLibrary(T){
    brush.drawImage(image,(i&1)*w+3,((i>>1)&1)*h+3,w-6,h-6,0,0,side,side);
    data.set(brush.getImageData(0,0,side,side).data,(18+i)*side*side*4);
   }
+  // Four cabinet leaves share one layer. Start with our actual planks,
+  // then stain and gild them once, at the resolution of this device.
+  cabinetPanels(brush,side,booksOfPaint[1]);
+  data.set(brush.getImageData(0,0,side,side).data,26*side*side*4);
   page.width=page.height=1;
   paintBook.value.dispose();paintBook.value=array(data,side);paintLoaded.value=1;
  }
  if(booksOfPaint.every(image=>image.complete&&image.naturalWidth))install();
  else Promise.all(booksOfPaint.map(im=>im.decode())).then(install).catch(()=>{});
  return {paintBook,paintLoaded,cirrus};
+}
+function cabinetPanels(g,side,planks){
+ const gold='#e7b568',shade='#261221',unit=side/320;
+ for(let i=0;i<4;i++){
+  g.save();
+  g.translate((i%2+.5)*side/2,(floor(i/2)+.5)*side/2);
+  g.scale(unit,unit);
+  const wood=planks.height/9;
+  if(i)g.rotate(PI/2);
+  g.drawImage(planks,3,i?4:4*wood+4,planks.width-6,wood-8,-80,-80,160,160);
+  if(i)g.rotate(-PI/2);
+  g.fillStyle=['#0d554540','#50221b68','#761e29ad','#1a3656d9'][i];
+  g.fillRect(-80,-80,160,160);
+  // Cut a rebate with a lit lower edge and a shadow under the rail.
+  const bevel=g.createLinearGradient(0,-80,0,80);
+  for(const [t,c] of [[0,'#16071acf'],[.19,'#2109213b'],[.81,'#f69a3e12'],[1,'#290f1a96']])bevel.addColorStop(t,c);
+  g.fillStyle=bevel;g.fillRect(-80,-80,160,160);
+  g.lineJoin='round';
+  for(const [inset,width,color] of [[5,5,shade],[9,2,'#ffc56e96'],[15,6,'#271421a8'],[16,1.6,gold]]){
+   const a=80-inset,c=i===1?1:15;
+   g.beginPath();g.moveTo(-a+c,-a);
+   for(let j=0;j<4;j++){
+    g.lineTo(a-c,-a);g.quadraticCurveTo(a-c,-a+c,a,-a+c);
+    g.rotate(PI/2);
+   }
+   g.closePath();g.lineWidth=width;g.strokeStyle=color;g.stroke();
+  }
+  // Sunwake's little compass flowers, wheat and moon phases.
+  g.fillStyle=gold;g.strokeStyle=gold;g.lineWidth=1.65;
+  function star(x,y,k){
+   g.beginPath();g.moveTo(x,y-k);g.lineTo(x+k*.39,y);
+   g.lineTo(x,y+k);g.lineTo(x-k*.39,y);g.fill();
+  }
+  if(i===3){
+   g.beginPath();g.arc(0,0,28,-1.25,1.25,true);
+   g.bezierCurveTo(-18,15,-18,-15,8.82,-26.57);g.fill();
+   star(19,-3,14);star(33,12,5);star(-34,-23,6);
+  }else if(i===2){
+   for(let k=0;k<10;k++){
+    g.beginPath();g.ellipse(0,-18,3.4,k%2?8:11,0,0,TAU);g.fill();g.rotate(TAU/10);
+   }
+   g.beginPath();g.arc(0,0,5,0,TAU);g.fill();
+  }else if(!i){
+   for(const d of [-1,1]){
+    g.save();g.scale(d,1);g.beginPath();g.moveTo(-5,34);g.quadraticCurveTo(31,11,27,-20);g.stroke();
+    for(let j=0;j<5;j++){
+     g.beginPath();g.ellipse(14+3*j+7*sin(j*.76)+(j%2?5:-5),17-9*j,3,9,j%2?.91:-.54,0,TAU);g.fill();
+    }
+    g.restore();
+   }
+   star(0,-13,17);
+  }
+  g.restore();
+ }
 }
 // Source strips are packed top to bottom. A material key travels with a
 // triangle, while UVs use the two existing normalized edge-coordinate bytes.

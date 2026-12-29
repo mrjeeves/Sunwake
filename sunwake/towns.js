@@ -30,10 +30,10 @@ function* buildTown(T,sky,r,t,index){
  function beam(a,b,w,col=wood){timber(trim,a,b,w,col)}
  function lantern(x,h,z,s){
   lights.ember(x,h+.17*s,z,s*7.2,1.04,r.id,1);
-  trim.drum(x,h+s*.8,z,s*.43,s*.43,s*.34,wood,6);
-  lights.drum(x,h,z,s*.67,s,s*.42,glaze,8);
-  lights.drum(x,h+s*.42,z,s,s*.67,s*.5,awning,8);
-  trim.drum(x,h-s*.18,z,s*.43,s*.53,s*.21,wood,6);
+  trim.hood(x,h+s*.8,z,s*.43,s*.43,s*.34,wood,6);
+  lights.glass(x,h,z,s*.67,s,s*.42,glaze,8,0,0.46);
+  lights.glass(x,h+s*.42,z,s,s*.67,s*.5,awning,8,0.46,1);
+  trim.brass(x,h-s*.18,z,s*.43,s*.53,s*.21,wood,6);
  }
  const named=t.lots[0],fascia=shopFront(hallHeight-.09,min(4.1,named.width-.4),.25,.21);
  const standard=shopFront(hallHeight+.17,0,.36,.287);
@@ -66,9 +66,9 @@ function* buildTown(T,sky,r,t,index){
   beam(arm(0,rail),arm(1.69,rail),.108);
   // A little hooded lantern on the projecting shop bracket. The lamp
   // and its pool follow the lot rotation, including angled canal shops.
-  trim.drum(...arm(1.67,rail-.12),.167,.092,.154,wood,8);
-  lights.drum(...arm(1.67,rail-.398),.098,.138,.278,glaze,8);
-  trim.drum(...arm(1.67,rail-.45),.123,.108,.056,wood,8);
+  trim.hood(...arm(1.67,rail-.12),.167,.092,.154,wood,8);
+  lights.glass(...arm(1.67,rail-.398),.098,.138,.278,glaze,8);
+  trim.brass(...arm(1.67,rail-.45),.123,.108,.056,wood,8);
   lights.ember(...arm(1.67,rail-.263),3.86,.93,r.id,style==='moon'||shop===2?1:0);
   beam(arm(.03,rail-.58),arm(.53,rail),.082);
   for(const a of [.76,1.36])beam(arm(a,rail),arm(a,cap-.037),.037,glaze);
@@ -437,10 +437,10 @@ function* buildTown(T,sky,r,t,index){
    const x=water?s*(quayLine(t,s,z)+.88):streetBend(t,z)+s*(streetHalf(z)+.21);
    if(!clearWalk(x,z))continue;
    const h=y+(water?1.63:2.27),a=(j+s+r.id)%3===0?1:0;
-   trim.drum(x,y-.26,z,.091,.064,h-y+.26,wood,8);
-   trim.drum(x,h-.19,z,.157,.261,.137,wood,8);
-   lights.drum(x,h-.053,z,.188,.221,.409,glaze,10);
-   trim.drum(x,h+.356,z,.319,.043,.239,a?awning:second,9);
+   trim.post(x,y-.26,z,.091,.064,h-y+.26,wood,8);
+   trim.brass(x,h-.19,z,.157,.261,.137,wood,8);
+   lights.glass(x,h-.053,z,.188,.221,.409,glaze,10);
+   trim.hood(x,h+.356,z,.319,.043,.239,a?awning:second,9);
    lights.ember(x,h+.12,z,4.32,1.22,r.id,a);
   }
  }
@@ -458,10 +458,10 @@ function* buildTown(T,sky,r,t,index){
      if(!festive||i%3===1){
       const [x,h,v]=a;
       ribbons.ember(x,h-.46,v,2.56,.94,r.id,i%2);
-      ribbons.drum(x,h-.24,v,.036,.036,.24,wood,4);
-      ribbons.drum(x,h-.72,v,.18,.28,.22,i%2?awning:glaze,10);
-      ribbons.drum(x,h-.5,v,.28,.17,.28,i%2?awning:glaze,10);
-      ribbons.drum(x,h-.81,v,.067,.136,.1,paper,6);
+      ribbons.brass(x,h-.24,v,.036,.036,.24,wood,4);
+      ribbons.glass(x,h-.72,v,.18,.28,.22,i%2?awning:glaze,10,0,0.44);
+      ribbons.glass(x,h-.5,v,.28,.17,.28,i%2?awning:glaze,10,0.44,1);
+      ribbons.brass(x,h-.81,v,.067,.136,.1,paper,6);
      }
     }else{
      const shade=[awning,paper,second,roof][i%4];

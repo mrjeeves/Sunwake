@@ -854,8 +854,8 @@ function makeRailway(T,scene,sky){
     // A downlight on the visible face of each stone pier picks out the arch.
     if(vault)for(const side of [-1,1]){
      const [a,h,c]=at(mid,-2.47,side*1.56);
-     b.drum(a,h,c,.17,.265,.46,'#ffde82',8);
-     b.drum(a,h+.46,c,.32,.213,.19,iron,8);
+     b.glass(a,h,c,.17,.265,.46,'#ffde82',8);
+     b.hood(a,h+.46,c,.32,.213,.19,iron,8);
      b.ember(a,h+.18,c,5.32,.91,region.id);
     }
     for(const sign of [-1,1]){
@@ -863,8 +863,8 @@ function makeRailway(T,scene,sky){
       timber(b,at(mid,max(base-axis.y+.21,-4.1)),at(mid+sign*4.8,-.79),.38,wood,.55);
      }
      const [X,Y,Z]=at(mid,-.35,1.34*sign);
-     b.drum(X,Y,Z,.082,.065,1.15,iron,5);
-     b.stone(X,Y+1.14,Z,.14,.32,'#fff4a3');
+     b.brass(X,Y,Z,.082,.065,1.15,iron,5);
+     b.glass(X,Y+1.14,Z,.123,.141,.31,'#fff4a3',6);
      b.ember(X,Y+1.29,Z,4.72,1.24,region.id);
      b.drum(X,Y+1.39,Z,.214,.017,.19,brass,6);
     }

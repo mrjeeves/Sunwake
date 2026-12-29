@@ -5,6 +5,33 @@ function rig(){
  window.requestAnimationFrame=f=>f===tick?0:raf(f);
  sound=false;resize();draw();
  window.ready=Promise.all(booksOfPaint.map(img=>img.decode()));
+ window.checkJoinery=()=>{
+  const designs=new Set(),T=window.THREE;
+  for(const seed of [0,1,2,3]){
+   const b=facets(T,true),shop=shopPieces(b,seed,'#934328');
+   for(const side of [-1,1]){
+    shop.bureau(side*2,0,0,1.22,1.63,6.2,1);
+    shop.bureau(side*4,0,0,1.04,1.18,3.85,2);
+    shop.bureau(side*6,0,0,.86,1.28,1.02,3);
+   }
+   goods(b,b,2,1.63,0,1,0,1);
+   shop.lamp(0,2.9,0,4,6);
+   b.masonry(19);
+   b.glass(0,1,0,.2,.28,.4,'#fff0ac',8);
+   b.box(0,0,0,1,1,1,'#664422');
+   const geo=b.mesh(null).geometry,{masonry,bevel,position}=geo.attributes;
+   if(!position.array.every(Number.isFinite)||position.count!==bevel.count||
+    masonry.count!==position.count||masonry.getX(masonry.count-1)!==19)throw Error('Invalid fixture batch');
+   if(masonry.array.includes(21))throw Error('Repeated drawer sheet');
+   for(const kind of [22,46,86,87,89])if(!masonry.array.includes(kind))throw Error('Missing finish '+kind);
+   for(let i=0;i<masonry.count;i++)if(masonry.getX(i)===46){
+    const [u,v]=bevel.array.subarray(4*i,4*i+2);
+    designs.add((u>=128?1:0)+(v>=128?2:0));
+   }
+   geo.dispose();
+  }
+  return designs.size;
+ };
  window.bank=([x,s,alt,deg,dip,night=.132,id=0])=>{
   if(!g.bay||region.id!==id)bayStart(true,id);
   controls.reset();
@@ -40,7 +67,13 @@ function rig(){
   await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}*{transition:none!important}'});
   fs.mkdirSync('output',{recursive:true});
   // Survey coordinates, height above local terrain, bearing, dip, time and zone.
-  const views=process.env.POSES?JSON.parse(process.env.POSES):[
+  const joinery=process.argv[2]==='joinery';
+  if(joinery)assert.equal(await p.evaluate(()=>checkJoinery()),4);
+  const views=process.env.POSES?JSON.parse(process.env.POSES):joinery?[
+   // Sunflower Bank in daylight and at night, then both faces of the Blue Basket.
+   [316,-284,3,96,.24,.132,6],[318,-284,2.4,106,.14,.84,6],
+   [109.64,390.87,2.5,-134,.12,.132,6],[109.64,390.87,2.5,44,.12,.132,6]
+  ]:[
    [-21,-96,7.04,197,.315],[-21,-99,1.57,197,.305],[-22,-101,1.4,197,.36],
    [-21,-96,5.25,197,.23],[-21,-96,7.04,197,.315,.84],
    // Low over Whalesong, then cross the sunlit ridge in Marigold.
@@ -51,14 +84,15 @@ function rig(){
    const result=await p.evaluate(a=>bank(a),pose);
    console.log(JSON.stringify(result));
    assert.deepEqual(errors,[]);assert(!result.gl&&result.tri>10000);
-   if(!process.env.POSES){
+   if(!process.env.POSES&&!joinery){
     if(i<5)assert(result.shrubs>0&&result.shoots>0,'Missing bank detail');
     else{
      assert(result.grass&&result.flowers,'Missing meadow or flowers');
      if(pose[2]<7)assert(result.fine,'Missing close grass');
     }
    }
-   await p.screenshot({path:'output/'+(process.argv[2]||'bank')+'-'+i+'.jpg',quality:95});
+   const prefix=joinery&&mobile?'joinery-touch':process.argv[2]||'bank';
+   await p.screenshot({path:'output/'+prefix+'-'+i+'.jpg',quality:95});
   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

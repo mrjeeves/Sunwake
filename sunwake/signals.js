@@ -121,10 +121,10 @@ function signalStation(T,sky,r,site,g,H,rnd){
  }
  function lamp(x,y,z,scale){
   const s=scale;
-  drum(x,y,z,.16*s,.23*s,.09*s,ink,8);
-  b.masonry(17);drum(x,y+.09*s,z,.155*s,.21*s,.34*s,'#ffe08a',8);b.masonry(0);
-  drum(x,y+.43*s,z,.263*s,.064*s,.175*s,copper,8);
-  drum(x,y+.6*s,z,.068*s,.034*s,.09*s,gold,6);
+  b.brass(x,y,z,.16*s,.23*s,.09*s,ink,8);
+  b.glass(x,y+.09*s,z,.155*s,.21*s,.34*s,'#ffe08a',8);
+  b.hood(x,y+.43*s,z,.263*s,.064*s,.175*s,copper,8);
+  b.brass(x,y+.6*s,z,.068*s,.034*s,.09*s,gold,6);
   b.ember(x,y+.29*s,z+.19*s,s*1.78,.9);
  }
  signalBank(b,grove,r,g,sea,rnd,shell,lamp);

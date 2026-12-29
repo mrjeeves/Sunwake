@@ -240,9 +240,9 @@ function tenement(b,trim,lit,plants,spec){
      const u=span*sign,V=R*.66;
      block(u,V,.066*h,.043*h,.035*h,.16*h,oak);
      const foot=pt(u,V-.149*h,.126*h);
-     trim.drum(...pt(u,V-.182*h,.126*h),.018*h,.055*h,.034*h,oak,6);
-     lit.drum(...foot,.044*h,.062*h,.126*h,colour(lantern[glaze]),8);
-     trim.drum(...pt(u,V-.023*h,.126*h),.076*h,.029*h,.049*h,oak,8);
+     trim.brass(...pt(u,V-.182*h,.126*h),.018*h,.055*h,.034*h,oak,6);
+     lit.glass(...foot,.044*h,.062*h,.126*h,colour(lantern[glaze]),8);
+     trim.hood(...pt(u,V-.023*h,.126*h),.076*h,.029*h,.049*h,oak,8);
      lit.ember(...pt(u,V-.084*h,.134*h),1.05*h,1.02,id,glaze);
     }
    }
@@ -274,11 +274,11 @@ function tenement(b,trim,lit,plants,spec){
    if(inn)for(const s of [-1,1]){
     const zz=z+s*(B-1.84),xx=x+.19*h;
     lit.ember(xx,p+.59*R,zz,1.55*h,1.2,id,glaze);
-    trim.drum(xx,p+.54*R,zz,.044,.044,.46*R+.01*h,oak,5);
-    lit.drum(xx,p+.48*R,zz,.326,.128,.172*R,linen,10);
+    trim.post(xx,p+.54*R,zz,.044,.044,.46*R+.01*h,oak,5);
+    lit.glass(xx,p+.48*R,zz,.326,.128,.172*R,linen,10);
    }
-   trim.drum(X,p+.63*R,Z,h*.012,h*.012,.37*R+.01*h,oak,5);
-   lit.drum(X,p+.56*R,Z,h*.104,h*.051,.105*R,colour(lantern[glaze]),10);
+   trim.post(X,p+.63*R,Z,h*.012,h*.012,.37*R+.01*h,oak,5);
+   lit.glass(X,p+.56*R,Z,h*.104,h*.051,.105*R,colour(lantern[glaze]),10);
    lit.stone(X,p+.526*R,Z,h*.059,.067*R,'#fff5b7',7);
    lit.ember(X,p+.56*R,Z,1.42*h,occupied?1.03:.7,id,glaze);
   }
@@ -298,7 +298,14 @@ function tenement(b,trim,lit,plants,spec){
    const top=seat?.259:.246;
    trim.box(X,p+.21*h,Z,W*1.05,(top-.21)*h,L*1.04,seat?shade:brass);
    trim.masonry(0);
-   trim.inlay(point(-.505,.206,-.48),point(-.505,.206,.48),point(-.505,.013,.48),point(-.505,.013,-.48),seat?1:room%3===2?2:3);
+   if(!seat&&room%3===2){
+    for(const k of [-1,0]){
+     const pt=(u,v)=>point(-.505,v,(u+k)*.48);
+     cabinetDoor(trim,pt(0,.206),pt(1,.206),pt(1,.013),pt(0,.013),(room>>4)&3);
+     trim.brass(...pt(k?.89:.11,.109),.065,.057,.091,brass,7);
+    }
+   }else if(!seat)trim.inlay(point(-.505,.206,-.48),point(-.505,.206,.48),point(-.505,.013,.48),point(-.505,.013,-.48),3,0,0,1,.491);
+   else trim.inlay(point(-.505,.206,-.48),point(-.505,.206,.48),point(-.505,.013,.48),point(-.505,.013,-.48),9,0,0,1,.33);
    if(seat){
     trim.box(...point(0,top,.443),W,.186*h,L*.118,bed?oak:shade);
     trim.inlay(point(-.5,.261,-.49),point(.5,.261,-.49),point(.5,.261,.37),point(-.5,.261,.37),bed?6:4);

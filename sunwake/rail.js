@@ -578,7 +578,7 @@ function passengerCoach(car,j){
   box(43,d*2.413,2.686,0,.158,.053,1.033,ink);
   car.ember(d*2.081,2.461,0,.74,.59,0);
  }
- // Walnut end vestibules, inset mail drawers and two different libraries.
+ // Walnut end vestibules, inset locker fronts and two different libraries.
  for(const d of [-1,1]){
   const end=(u,y,t)=>[d*t,y,d*u];
   const passage=d===(j===1?-1:1);
@@ -589,8 +589,8 @@ function passengerCoach(car,j){
    const a=s*.568;
    for(let n=0;n<3;n++){
     const y=1.036+n*.498;
-    const k=n===0?1:(j===1)===(s===d)?2:3;
-    applique(end,k,a-.138,a+.138,y,y+.486,2.124,s===1?.334:0,0,s===1?1:.666,1);
+    const k=n===0?13:(j===1)===(s===d)?2:3;
+    applique(end,k,a-.138,a+.138,y,y+.486,2.124,s===1?.334:0,0,s===1?1:.666,k===2?.665:1);
     box(41,d*2.119,y-.008,a,.025,.014,.285,gold);
    }
   }
@@ -663,7 +663,7 @@ function passengerCoach(car,j){
     if(j===1&&d>0){writingNook();continue}
     rounded(46,x,1.015,d*.469,.564,.208,.472,.045,ruby);
     box(41,x,1.148,d*.232,.557,.017,.015,gold);
-    applique(face,1,x-.256,x+.256,1.02,1.132,.227,0,0,1,.33);
+    applique(face,13,x-.256,x+.256,1.02,1.132,.227,0,0,1,.33);
     continue;
    }
    // Shallow projecting desks remain below the sill flight envelope.
@@ -681,7 +681,7 @@ function passengerCoach(car,j){
    rounded(47,x-.04,1.318,d*.535,.174,.081,.49,.032,ruby,true);
    rounded(41,x,1.398,d*.534,.078,.016,.463,.006,gold);
    box(41,x,1.128,d*.273,.581,.022,.025,gold);
-   applique(face,1,x-.263,x+.263,1.031,1.119,.272,0,0,1,.312);
+   applique(face,13,x-.263,x+.263,1.031,1.119,.272,0,0,1,.312);
    box(40,x,2.388,d*.578,.64,.028,.294,oak);
    box(41,x,2.392,d*.427,.662,.025,.017,gold);
    const bag=n===d?7:j===1?2:3;
@@ -881,10 +881,10 @@ function* coastLine(T,light,g,b,grove,r,station){
   const x=j*.843;
   b.box(x,14.745,1.871,.121,.48,.132,coal);
   if(j%3===0){
-   b.drum(x,14.735,1.876,.08,.066,.893,coal,6);
-   b.stone(x,15.599,1.876,.158,.361,glass);
+   b.post(x,14.735,1.876,.08,.066,.893,coal,6);
+   b.glass(x,15.599,1.876,.135,.154,.337,glass,6);
    b.ember(x,15.77,1.9,3.49,1.16);
-   b.drum(x,15.93,1.876,.206,.025,.171,coal,6);
+   b.hood(x,15.93,1.876,.206,.025,.171,coal,6);
   }
   if(sin(j*.451)>.039){
    grove.bush(x,14.672,2.211,.767+.463*r());grove.flowers(x,14.74,2.366,.624);
@@ -896,13 +896,13 @@ function* coastLine(T,light,g,b,grove,r,station){
 
 function railLantern(b,center,k,id){
  const [x,y,z]=center;
- const part=(h,r,s,l,c)=>b.drum(x,y+h*k,z,r*k,s*k,l*k,c,k<.8?4:8);
+ const part=(h,r,s,l,c,make=b.brass)=>make(x,y+h*k,z,r*k,s*k,l*k,c,k<.8?4:8);
  b.masonry(0);
  part(-.41,0,.17,.14,'#ac6435');
  part(-.27,.225,.198,.066,'#413445');
- part(-.204,.156,.184,.425,'#ffeb99');
+ part(-.204,.156,.184,.425,'#ffeb99',b.glass);
  part(.221,.208,.232,.053,'#f2ae52');
- part(.274,.27,.079,.156,'#254751');
+ part(.274,.27,.079,.156,'#254751',b.hood);
  part(.43,.07,0,.095,'#ffca6c');
  for(let i=0;i<4;i++){
   const a=(i+.5)*PI/2;
@@ -1023,9 +1023,9 @@ function railwayPortal(b,grove,r,d,mouth,end,y,station){
   railLantern(b,at(hook,y+1.87,sign*(w-.14)),.64,id);
   // Narrow stone pilasters and a lamp on the outer return.
   b.box(d*(mouth+.253),base,sign*3.801,.623,top-base-.039,.339,'#774557');
-  b.box(d*(mouth+.311),base+2.917,sign*4.01,.321,.599,.199,'#ffe38b');
+  b.glass(d*(mouth+.311),base+2.917,sign*4.106,.132,.179,.571,'#ffe38b',6);
   b.ember(d*(mouth+.311),base+3.206,sign*4.18,4.5,1.23);
-  b.box(d*(mouth+.311),base+3.478,sign*4.016,.461,.118,.331,inside);
+  b.hood(d*(mouth+.311),base+3.478,sign*4.106,.247,.09,.143,inside,6);
  }
  const A=(h,z)=>at(mouth,y+h,z*d),B=(h,z)=>at(back,y+h,z*d);
  railVault(b,A,B,w,2.418,16,0,1);
@@ -1186,13 +1186,16 @@ function postalPlatform(b,id,local=false){
  block(0,2.96,-3,10.25,.089,4.05,wood);
  for(let i=-4;i<=4;i++){
   const z=-1.64;
-  b.drum(x+i,2.65+y,z,.028,.027,.36,wood,5);
+  b.post(x+i,2.65+y,z,.028,.027,.36,wood,5);
   b.ember(x+i,2.47+y,z,i%2?2.43:3.61,i%2?.72:.86,id,i===0?1:0);
-  b.stone(x+i,2.31+y,z,.157,.347,i%2?brass:paint,8);
+  b.glass(x+i,2.31+y,z,.128,.157,.343,i%2?brass:paint,8);
   if(i&&abs(i)<4){
    block(i,.06,-3.81,.89,.42,.86,wood);
    block(i,.49,-3.81,.93,.082,.907,roof);
-   b.inlay(pt(i-.386,.465,-3.371),pt(i+.386,.465,-3.371),pt(i+.386,.09,-3.371),pt(i-.386,.09,-3.371),1,0,0,1,.664);
+   for(const j of [-1,0]){
+    const p=(u,v)=>pt(i+(j+u)*.386,v,-3.371);
+    cabinetDoor(b,p(0,.465),p(1,.465),p(1,.09),p(0,.09),id%4);
+   }
    for(let j=0;j<abs(i);j++){
     const h=.574+j*.275;
     block(i,h,-3.8,.59,.27,.49,(i+j)%2?paint:'#cb783f');

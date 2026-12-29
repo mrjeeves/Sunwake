@@ -382,10 +382,10 @@ function sunGlobe(b,x,y,z,r,h,col,n=12){
 }
 function harbourLamp(b,x,y,z,s,ink='#3d3342'){
  const brass='#de963b';
- b.drum(x,y-.39*s,z,.14*s,.21*s,.12*s,ink,8);
- b.masonry(17);b.drum(x,y-.27*s,z,.174*s,.203*s,.48*s,'#ffe196',8);b.masonry(0);
- b.drum(x,y+.21*s,z,.273*s,.087*s,.164*s,ink,8);
- b.drum(x,y+.347*s,z,.074*s,.048*s,.09*s,brass,8);
+ b.brass(x,y-.39*s,z,.14*s,.21*s,.12*s,ink,8);
+ b.glass(x,y-.27*s,z,.174*s,.203*s,.48*s,'#ffe196',8);
+ b.hood(x,y+.21*s,z,.273*s,.087*s,.164*s,ink,8);
+ b.brass(x,y+.347*s,z,.074*s,.048*s,.09*s,brass,8);
  b.ember(x,y,z,s*2.83,.93);
 }
 // The island mooring, moving post balloons and festival share one pattern.

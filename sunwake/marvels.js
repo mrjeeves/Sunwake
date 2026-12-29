@@ -53,9 +53,9 @@ function skyGalleon(K,x,y,z,s,moored=false){
   }
  }
  function lantern(b,X,Y,Z,r){
-  const layer=(h,R,H,c)=>b.drum(X,Y+h*r,Z,r*R,r*R,r*H,c,8);
+  const layer=(h,R,H,c)=>b.brass(X,Y+h*r,Z,r*R,r*R,r*H,c,8);
   layer(-.06,.197,.105,gold);
-  b.masonry(17);layer(-.438,.155,.38,'#ffce72');b.masonry(0);
+  b.glass(X,Y-.438*r,Z,.155*r,.155*r,.38*r,'#ffce72',8);
   layer(-.498,.17,.069,ink);layer(-.6,.055,.107,gold);
  }
  // Curved fan tail, with two swept canvas vanes either side of the stern.
@@ -633,12 +633,10 @@ function songBones({b,lit,id,j,trees,r,beam,brass,metal}){
    const h=y-1.98-.24*cos(i);
    beam([x,y,z],[x,h+.32,z],.045,brass);
    b.drum(x,h+.29,z,.35,.08,.22,metal,10);
-   b.drum(x,h+.23,z,.36,.36,.068,brass,10);
-   lit.masonry(17);
-   lit.drum(x,h-.32,z,.081,.31,.45,frost?'#b9ecff':'#ffdd95',12);
-   lit.drum(x,h+.13,z,.31,.24,.13,'#fff1c0',12);
-   lit.masonry(0);
-   b.drum(x,h-.4,z,.05,.125,.12,brass,8);
+   b.brass(x,h+.23,z,.36,.36,.068,brass,10);
+   lit.glass(x,h-.32,z,.081,.31,.45,frost?'#b9ecff':'#ffdd95',12,0,0.78);
+   lit.glass(x,h+.13,z,.31,.24,.13,'#fff1c0',12,0.78,1);
+   b.brass(x,h-.4,z,.05,.125,.12,brass,8);
    lit.ember(x,h,z,4.38,.86,id,frost?1:0);
   }
  }

@@ -108,6 +108,33 @@ function facets(T,soft=false,packed=soft){
    a=b;e=d;
   }
  }
+ // Turn a painted sleeve around the drum. Each face owns its two ends
+ // so the pattern meets itself at the seam, even after a town is rotated.
+ function turned(kind,x,y,z,r,top,h,col,count=8,v=0,V=1){
+  let j=used/3*4;
+  const previous=wall;
+  wall=kind;drum(x,y,z,r,top,h,col,count);wall=previous;
+  bevel??=new Uint8Array(vertices.length/3*4);
+  // The rim radii let the shader undo taper across each triangle diagonal.
+  const panels=kind===87||count%2||count<8?count:count/2;
+  const uv=(u,t)=>{
+   bevel[j]=round(255*u);bevel[j+1]=round(255*t);
+   bevel[j+2]=round(255*(t===v?r:top)/max(r,top));bevel[j+3]=panels;
+   j+=4;
+  };
+  for(let i=0;i<count;i++){
+   const u=i/count,U=(i+1)/count;
+   if(r){uv(u,v);uv(u,V);uv(U,v)}
+   if(top){
+    uv(U,v);uv(u,V);uv(U,V);
+    uv((u+U)*.5,V);uv(U,V);uv(u,V);
+   }
+  }
+ }
+ function fitting(kind,...args){
+  const previous=wall;
+  wall=kind;drum(...args);wall=previous;
+ }
  // For architectural boxes, encode local distances to the four edges
  // in four normalised bytes. No extra vertices or bevels on the far LOD.
  function chamfer(i,w,h,r){
@@ -235,7 +262,9 @@ function facets(T,soft=false,packed=soft){
   const previous=wall;
   wall=9;drum(...args);wall=previous;
  }
- return {shell,polish,bank,ember,wash,tri,quad,inlay,box,drum,limb,stone,mesh,masonry,plot,panel};
+ return {shell,polish,bank,ember,wash,tri,quad,inlay,box,drum,limb,stone,mesh,masonry,plot,panel,
+  post:(...p)=>fitting(19,...p),brass:(...p)=>fitting(89,...p),satin:(...p)=>fitting(90,...p),
+  glass:(...p)=>turned(86,...p),hood:(...p)=>turned(87,...p),ceramic:(...p)=>turned(88,...p)};
 }
 // Broken boulders with a tilted cap, a worn edge and asymmetrical foot.
 function crag(b,x,y,z,r,h,color,rnd){

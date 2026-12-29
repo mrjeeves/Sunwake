@@ -37,9 +37,9 @@ function cityWorks(T,sky,id,j){
  const gem=(x,y,z,s,col=sun)=>goldleaf.stone(x,y-s*.77,z,s,s*1.54,col,8);
  function lamp(x,y,z,s=1){
   goldleaf.ember(x,y+.46*s,z,s*7.1,1.03,id,z<0?1:0);
-  b.drum(x,y-.06*s,z,.45*s,.44*s,.16*s,ink,8);
-  goldleaf.drum(x,y+.1*s,z,.5*s,.54*s,.81*s,light,8);
-  b.drum(x,y+.91*s,z,.62*s,.18*s,.42*s,hue,8);
+  b.brass(x,y-.06*s,z,.45*s,.44*s,.16*s,ink,8);
+  goldleaf.glass(x,y+.1*s,z,.5*s,.54*s,.81*s,light,8);
+  b.hood(x,y+.91*s,z,.62*s,.18*s,.42*s,hue,8);
   gem(x,y+1.38*s,z,.17*s);
  }
  function bush(x,y,z,w,petal=false){

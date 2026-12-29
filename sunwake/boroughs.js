@@ -137,6 +137,7 @@ function stationLane(T,sky,call,track){
  for(let i=1;i<edges.length;i++){
   const a=edges[i-1],q=edges[i],p=points[i];
   pierBoards(b,q(-1.84),q(1.84),a(1.84),a(-1.84),i*17,3);
+  b.masonry(19);
   if(i===edges.length-1)b.quad(q(-1.84),q(-1.84,-.48),q(1.84,-.48),q(1.84),wood);
   for(const d of [-1,1]){
    const x=d*1.84;
@@ -149,12 +150,13 @@ function stationLane(T,sky,call,track){
    if(i===edges.length-1)b.quad(q(u,.21),q(u),q(v),q(v,.21),wood);
    if(i%4!==1||i===entrance)continue;
    const h=max(.58,p.y-p.land+.68);
-   b.drum(...q(x,-h),.31,.19,h+1.14,wood,7);
-   b.drum(...q(x,1.14),.31,.31,.61,cream,7);
+   b.post(...q(x,-h),.31,.19,h+1.14,wood,7);
+   b.glass(...q(x,1.14),.31,.31,.61,cream,7);
    b.ember(...q(x,1.44),3.71,1.24,call.id);
-   b.drum(...q(x,1.75),.49,.09,.38,jade,7);
-   b.stone(...q(x,2.11),.114,.22,brass);
+   b.hood(...q(x,1.75),.49,.09,.38,jade,7);
+   b.masonry(89);b.stone(...q(x,2.11),.114,.22,brass);b.masonry(19);
   }
+  b.masonry(0);
  }
  // A single gateway straddles the actual platform walk, including on a
  // canal. The two feet replace rail posts. Both painted faces stay clear.
@@ -178,13 +180,13 @@ function stationLane(T,sky,call,track){
  plank('Station',3.96,3.45,'#843241');
  for(const d of [-1,1]){
   const x=1.84*d;
-  b.drum(...at(x,-.39),.139,.112,4.92,blue,12);
-  for(const y of [.21,.86,2.93,4.32])b.drum(...at(x,y),.181,.177,.117,brass,10);
+  b.post(...at(x,-.39),.139,.112,4.92,blue,12);
+  for(const y of [.21,.86,2.93,4.32])b.brass(...at(x,y),.181,.177,.117,brass,10);
   timber(b,at(x,3.2),at(2.92*d,4.58),.127,black);
   timber(b,at(1.15*d,4.29),at(1.15*d,4.61),.055,brass);
-  b.drum(...at(2.68*d,5.92),.211,.24,.36,cream,8);
+  b.glass(...at(2.68*d,5.92),.211,.24,.36,cream,8);
   b.ember(...at(2.68*d,6.1),2.21,.73,call.id);
-  b.drum(...at(2.68*d,6.28),.3,.07,.22,blue,8);
+  b.hood(...at(2.68*d,6.28),.3,.07,.22,blue,8);
   b.stone(...at(2.68*d,6.47),.076,.16,brass);
   for(let i=0;i<9;i++){
    const tip=j=>at(d*j*.29,5.93+.54*(1-j/9)**2);

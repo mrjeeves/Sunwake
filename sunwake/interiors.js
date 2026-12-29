@@ -36,14 +36,18 @@ function shopInterior(shop,id,lot,slot,family){
 // A small collection of joinery and stock. Use the hand-painted plates
 // for detail inside a silhouette (the spines, address tabs and marquetry).
 // Shelves, turned pottery, food, book covers and lamp shades have depth.
+function cabinetDoor(batch,a,b,c,d,style){
+ const u=(style&1)*.5+.005,v=(style>>1)*.5+.005;
+ batch.inlay(a,b,c,d,26,u,v,u+.49,v+.49);
+}
 function shopPieces(b,seed,accent){
  const r=random(seed),brass='#e5a449',cream='#ffeac4',ink='#442338',wood='#713633',jade='#116263';
  const dyes=[accent,jade,'#a73f3b','#36547b','#d38342',cream];
  const dye=()=>dyes[floor(r()*dyes.length)];
- function box(x,y,z,w,h,l,col,mat=0){
+ function box(x,y,z,w,h,l,col,mat=col===brass?89:col===ink||col===wood?19:90){
   b.masonry(mat);b.box(x,y,z,w,h,l,col,'both');b.masonry(0);
  }
- const disk=(x,y,z,a,c,h,col,n=10)=>b.drum(x,y,z,a,c,h,col,n);
+ const disk=(x,y,z,a,c,h,col,n=10)=>(col===brass?b.brass:col===ink||col===wood?b.post:b.satin)(x,y,z,a,c,h,col,n);
  function front(x,y,z,w,h,plate,u=0,v=0,U=1,V=1){
   const p=(i,j)=>[x,y+h*j,z+w*i*Math.sign(x)];
   b.inlay(p(-.5,1),p(.5,1),p(.5,0),p(-.5,0),plate,u,v,U,V);
@@ -52,22 +56,59 @@ function shopPieces(b,seed,accent){
   const p=(i,j)=>[x+w*i,y,z+l*j];
   b.inlay(p(-.5,-.5),p(.5,-.5),p(.5,.5),p(-.5,.5),plate,0,0,1,1,tint);
  }
- function bureau(x,y,z,w,h,l,plate){
-  const sign=Math.sign(x);
-  box(x,y,z,w-.12,h-.12,l-.11,wood,19);
-  box(x,y,z,w,.12,l,ink,19);
-  box(x,y+h-.16,z,w+.045,.046,l+.06,brass);
-  box(x,y+h-.114,z,w+.09,.114,l+.1,'#ba673b',19);
-  const n=max(1,round(l/(h*1.12)));
-  for(let i=0;i<n;i++){
-   const Z=z-l*.5+(i+.5)*l/n;
-   const layer=n>=3&&i===(n>>1)&&n%2&&plate!==3?0:plate;
-   front(x-sign*(w*.5-.045),y+.128,Z,l/n-.13,h-.302,layer);
+ let piece=0;
+ function bureau(x,y,z,w,h,l,stock){
+  // Keep the work surface, back and toe kick inside the surveyed footprint.
+  // A separate sequence keeps the stock and keeper's route deterministic.
+  const sign=Math.sign(x),F=x-sign*w*.5;
+  const style=(seed+piece++*3)&3;
+  const stain=['#185458','#7a3921','#783235','#293e58'][style];
+  const H=h-.34,L=l-.14;
+  box(x+sign*.082,y+.094,z,w-.22,h-.26,l-.09,wood);
+  box(x,y,z,w-.044,.136,l,ink);
+  box(x,y+.122,z,w-.01,.061,l-.026,stain,19);
+  box(x,y+h-.168,z,w+.022,.061,l+.034,stain,19);
+  box(x,y+h-.119,z,w+.039,.031,l+.056,brass);
+  box(x,y+h-.088,z,w+.09,.088,l+.1,'#b97247',19);
+  const bays=max(1,round(L/(1.83*H)));
+  const span=L/bays,base=y+.18;
+  const dresser=stock===1&&(style===1||style===2);
+  for(let i=0;i<=bays;i++){
+   const Z=z-L*.5+span*i;
+   box(F+sign*.073,base,Z,.177,H,.121,stain,19);
+   box(F+sign*.069,base+H-.096,Z,.201,.073,.136,brass);
   }
-  for(let i=0;i<=n;i++){
-   const Z=z+l*(i/n-.5);
-   box(x-sign*(w*.5-.044),y+.11,Z,.124,h-.26,.114,ink,19);
-   for(const H of [y+.16,y+h-.29])box(x-sign*(w*.5-.046),H,Z,.15,.052,.134,brass);
+  for(let i=0;i<bays;i++){
+   const Z=z-L*.5+span*(i+.5),width=span-.115;
+   const middle=bays%2&&i===(bays>>1);
+   if(stock!==1&&(middle||bays%2===0&&i===(bays>>1)-1)){
+    // Recess a single shelf of mail or bindings between solid doors.
+    const books=stock===3;
+    front(F+sign*.181,base,Z,width,H,stock,0,0,books?1:.665,books?.485:.333);
+    box(F+sign*.08,base,Z,.23,.064,width,wood);
+    box(F-sign*.023,base+.06,Z,.035,.026,width,brass);
+    continue;
+   }
+   if(middle&&bays>=3){
+    front(F+sign*.064,base,Z,width,H,0);
+    continue;
+   }
+   const height=dresser?H*.7:H;
+   if(dresser){
+    box(F+sign*.094,base+height,Z,.21,H-height,width,wood);
+    front(F-sign*.016,base+height+.018,Z,width-.042,H-height-.036,9,.1,.012,.9,.151);
+    box(F-sign*.042,base+height+(H-height)*.44,Z,.081,.05,min(.32,width*.41),brass);
+   }
+   const n=width<1.13?1:2;
+   for(let j=0;j<n;j++){
+    const len=width/n,mid=Z+len*(j-(n-1)*.5);
+    box(F+sign*.112,base,mid,.147,height,len-.013,ink);
+    const pt=(u,v)=>[F+sign*.029,base+v,mid+sign*u*(len-.032)];
+    cabinetDoor(b,pt(-.5,height-.013),pt(.5,height-.013),pt(.5,.012),pt(-.5,.012),style);
+    const pull=mid+(j?-1:1)*(len*.5-.123);
+    box(F+sign*.022,base+height*.52,pull,.035,.159,.074,'#9d632f',89);
+    b.brass(F-sign*.012,base+height*.564,pull,.056,.048,.067,brass,7);
+   }
   }
  }
  function books(x,y,z,w,l,n){
@@ -94,27 +135,33 @@ function shopPieces(b,seed,accent){
   disk(x,y+h+.028,z,.101*k,.074*k,.065*k,brass,8);
  }
  function pot(x,y,z,k,c=dye()){
-  disk(x,y,z,.196*k,.283*k,.36*k,c);
-  disk(x,y+.36*k,z,.283*k,.16*k,.17*k,c);
+  b.ceramic(x,y,z,.196*k,.283*k,.36*k,c,10,0,.68);
+  b.ceramic(x,y+.36*k,z,.283*k,.16*k,.17*k,c,10,.68,1);
   disk(x,y+.53*k,z,.172*k,.181*k,.061*k,brass);
-  disk(x,y+.591*k,z,.174*k,.049*k,.081*k,c);
+  b.ceramic(x,y+.591*k,z,.174*k,.049*k,.081*k,c);
   disk(x,y+.073*k,z,.225*k,.237*k,.041*k,brass);
  }
  function flowers(x,y,z,k){
-  disk(x,y,z,.155*k,.245*k,.292*k,jade);
-  disk(x,y+.292*k,z,.245*k,.12*k,.29*k,accent);
+  b.ceramic(x,y,z,.155*k,.245*k,.292*k,jade,10,0,.5);
+  b.ceramic(x,y+.292*k,z,.245*k,.12*k,.29*k,accent,10,.5,1);
   disk(x,y+.582*k,z,.14*k,.164*k,.074*k,brass);
   const at=(u,v,w)=>[x+k*u,y+k*v,z+k*w];
   for(let i=0;i<7;i++){
    const a=i*2.4,X=.33*cos(a),Z=.36*sin(a),h=.94+.42*r();
    const p=at(X,h,Z);
    timber(b,at(0,.64,0),p,k*.026,'#487751');
-   b.tri(at(0,.65,0),at(Z*1.23,.821,-X*.98),at(X*.5,.84,Z*.5),'#71a745');
+   const root=at(0,.65,0),mid=at(Z*.79,.778,-X*.7),tip=at(Z*1.49,.901+.085*sin(5*a),-X*1.32);
+   for(const d of [-1,1]){
+    const edge=at(Z*.76+X*.29*d,.749,-X*.69+Z*.29*d);
+    b.quad(root,mid,tip,edge,d<0?'#74a849':'#458055');
+   }
    const col=[cream,'#ff9688','#ffc151'][i%3];
-   for(let j=0;j<5;j++){
-    const t=j*TAU/5;
-    b.quad(p,at(X+.096*cos(t-.67),h+.026,Z+.096*sin(t-.67)),
-     at(X+.172*cos(t),h+.058+.105*cos(t),Z+.172*sin(t)),at(X+.096*cos(t+.67),h+.026,Z+.096*sin(t+.67)),col);
+   for(let j=0;j<6;j++){
+    const t=j*TAU/6+a;
+    const petal=(u,r,v)=>at(X+r*cos(t+u),h+v-r*.58*cos(t+u),Z+r*sin(t+u));
+    const left=petal(-.59,.107,.032),right=petal(.59,.107,.032);
+    b.tri(p,left,right,col,.81);
+    b.quad(left,petal(-.26,.166,.075),petal(.26,.166,.075),right,col);
    }
    disk(...p,.055*k,.043*k,.074*k,brass,5);
   }
@@ -124,25 +171,27 @@ function shopPieces(b,seed,accent){
   for(const d of [-1,1])box(x+d*.443*k,y+.063,z,.054*k,.106,.87*k,brass);
   for(let j=0;j<4;j++){
    const X=x+(j%2-.5)*.414*k,Z=z+((j>>1)-.5)*.405*k;
-   disk(X,y+.074,Z,.174*k,.2*k,.12*k,'#bd5b28',10);
-   disk(X,y+.074+.12*k,Z,.2*k,.162*k,.083*k,'#d67b33',10);
-   disk(X,y+.074+.203*k,Z,.162*k,.088*k,.043*k,'#ffc363',10);
+   b.masonry(91);
+   b.drum(X,y+.074,Z,.174*k,.2*k,.12*k,'#bd5b28',10);
+   b.drum(X,y+.074+.12*k,Z,.2*k,.162*k,.083*k,'#d67b33',10);
+   b.drum(X,y+.074+.203*k,Z,.162*k,.088*k,.043*k,'#ffc363',10);
+   b.masonry(0);
    for(const d of [-1,1])box(X+.049*k*d,y+.074+.244*k,Z,.02*k,.013*k,.112*k,cream);
   }
  }
  function cup(x,y,z,k){
-  disk(x,y,z,.19*k,.238*k,.051*k,cream);
-  disk(x,y+.05*k,z,.089*k,.146*k,.182*k,cream);
+  b.ceramic(x,y,z,.19*k,.238*k,.051*k,cream);
+  b.ceramic(x,y+.05*k,z,.089*k,.146*k,.182*k,cream);
   disk(x,y+.232*k,z,.149*k,.15*k,.016*k,brass);
   disk(x,y+.248*k,z,.129*k,.132*k,.004*k,wood);
   disk(x+.155*k,y+.096*k,z,.04*k,.063*k,.099*k,cream,6);
  }
  function lamp(x,y,z,top,id){
   disk(x,y+.12,z,.026,.026,top-y-.12,ink,6);
-  disk(x,y+.22,z,.39,.135,.224,accent);
+  b.hood(x,y+.22,z,.39,.135,.224,accent,10);
   disk(x,y+.192,z,.392,.398,.035,brass);
-  disk(x,y-.255,z,.248,.305,.447,'#ffe39a');
-  disk(x,y-.31,z,.282,.272,.058,ink);
+  b.glass(x,y-.255,z,.248,.305,.447,'#ffe39a',10);
+  b.brass(x,y-.31,z,.282,.272,.058,ink);
   disk(x,y-.423,z,.024,.109,.116,brass);
   b.ember(x,y-.061,z,4.58,1.04,id);
  }
@@ -186,9 +235,10 @@ function furnishShop(T,sky,shop){
  function tier(x,y,z,s){
   disk(x,y,z,.265*s,.089*s,.15*s,accent);
   disk(x,y+.15*s,z,.069*s,.16*s,.31*s,brass);
-  disk(x,y+.46*s,z,.39*s,.48*s,.096*s,cream,16);
+  b.ceramic(x,y+.46*s,z,.39*s,.48*s,.096*s,cream,16);
   disk(x,y+.556*s,z,.48*s,.475*s,.031*s,brass,16);
-  disk(x,y+.587*s,z,.325*s,.293*s,.28*s,'#ce6241',16);
+  b.masonry(91);b.drum(x,y+.587*s,z,.325*s,.293*s,.28*s,'#ce6241',16);b.masonry(0);
+  disk(x,y+.717*s,z,.319*s,.318*s,.025*s,cream,16);
   disk(x,y+.867*s,z,.311*s,.269*s,.083*s,cream,16);
   for(let j=0;j<5;j++){
    const a=j*TAU/5;

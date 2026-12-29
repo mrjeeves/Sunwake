@@ -331,11 +331,11 @@ function buildHollow(T,sky,r,a){
   const y=h-len;
   lamps.ember(x,y-.36*size,z,size*5.34,1.21,r.id,1);
   rod([x,h,z],[x,y,z],.038);
-  detail.drum(x,y-.05,z,.21*size,.15*size,.13,ink,8);
-  lamps.drum(x,y-.32*size,z,.29*size,.17*size,.3*size,white,9);
-  lamps.drum(x,y-.6*size,z,.16*size,.29*size,.28*size,gold,9);
-  detail.drum(x,y-.66*size,z,.12*size,.17*size,.083,accent,8);
-  lamps.drum(x,y-.96*size,z,.034,.02,.31*size,gold,6);
+  detail.hood(x,y-.05,z,.21*size,.15*size,.13,ink,8);
+  lamps.glass(x,y-.32*size,z,.29*size,.17*size,.3*size,white,9,0.48,1);
+  lamps.glass(x,y-.6*size,z,.16*size,.29*size,.28*size,gold,9,0,0.48);
+  detail.brass(x,y-.66*size,z,.12*size,.17*size,.083,accent,8);
+  lamps.brass(x,y-.96*size,z,.034,.02,.31*size,gold,6);
  }
  function roofs(z,y,w,l,col){
   for(const sign of [-1,1]){
@@ -358,7 +358,7 @@ function buildHollow(T,sky,r,a){
   for(let j=-5;j<=5;j++){
    const z=3.2*j,x=side*(style==='kiln'?3.81:3.5+.013*z*z);
    b.drum(x,-2,z,.45,.31,2.66,slate,7);
-   detail.drum(x,.61,z,.34,.35,.09,accent);
+   detail.brass(x,.61,z,.34,.35,.09,accent);
    lamps.ember(x,.8,z,3.34,.68,r.id);
    lamps.stone(x,.697,z,.21,.32,white,7);
    if(j%2)grove.flowers(x+.32*side,.55,z,.72);
@@ -461,7 +461,7 @@ function buildHollow(T,sky,r,a){
   detail.drum(0,9.29,0,6.56,6.66,.49,ink,20);
   for(let j=0;j<16;j++){
    const t=j*TAU/16,x=5.5*cos(t),z=5.5*sin(t);
-   detail.drum(x,9.7,z,.63,.61,2,accent,9);lamps.drum(x,10,z,.65,.631,1.08,white,9);
+   detail.drum(x,9.7,z,.63,.61,2,accent,9);lamps.glass(x,10,z,.65,.631,1.08,white,9);
    detail.drum(x,11.56,z,1.3,.14,1.47,j%3?jade:ink,8);
   }
  }else if(style==='gate'){

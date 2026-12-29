@@ -184,12 +184,12 @@ function lanternStair(b,id,{rows,site}){
    b.drum(u,base,v,.226,.142,y-base+1.13,wood,8);
    if(y-base>2.45){
     timber(b,edge(p,x,-2.06),edge(p,-.1*side,-.54),.167,wood);
-    b.drum(u,y-2.22,v,.228,.215,.13,gold,8);
+    b.brass(u,y-2.22,v,.228,.215,.13,gold,8);
    }
-   b.drum(u,y+1.08,v,.191,.19,.106,gold,8);
+   b.brass(u,y+1.08,v,.191,.19,.106,gold,8);
    if(!p.landing)continue;
-   b.drum(u,y+1.186,v,.224,.282,.43,milk,8);
-   b.drum(u,y+1.616,v,.384,.086,.24,slate,8);
+   b.glass(u,y+1.186,v,.224,.282,.43,milk,8);
+   b.hood(u,y+1.616,v,.384,.086,.24,slate,8);
    b.stone(u,y+1.845,v,.081,.153,gold);
    b.ember(u,y+1.42,v,4.9,1.12,id);
   }

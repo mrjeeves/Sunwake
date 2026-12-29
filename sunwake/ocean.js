@@ -745,6 +745,7 @@ function seaLight(T,camera){
     else wp.y-=50.*smoothstep(162.,187.,reach);`:''}
     vec3 norm=normalize(mat3(modelMatrix)*normal);
     roundover=bevel;paintKind=masonry;positionW=wp.xyz;normalW=norm;masonryCoord=vec3(${unlit?"position.xz":"position.xy"},masonry>1.5?0.:masonry);
+    if(masonry>85.5&&masonry<88.5)roundover.x*=bevel.z;
     if(masonry>9.5||masonry==1.||masonry==4.||masonry==3.){
      vec3 a=abs(normal);
      masonryCoord.xy=a.y>.71?position.xz:vec2(a.x>a.z?position.z:position.x,-position.y);
@@ -766,7 +767,7 @@ function seaLight(T,camera){
     if(${unlit?'true':'false'})a=color*(.79+.203*up)+.066*sunlit*solar()+.066*backlight*solar();
     float dist=length(cameraPosition-wp.xyz);
 
-    colour=a;
+    colour=masonry==86.?color:a;
     ${alpine?'vec4 view=viewMatrix*wp;':'vec4 view=modelViewMatrix*vec4(local,1.);'}
     gl_Position=projectionMatrix*view;
    }`,fragmentShader:common+paintGLSL+finishGLSL+`
@@ -781,6 +782,10 @@ function seaLight(T,camera){
      if(${unlit?'true':'false'}){
       float paper=n(masonryCoord.xy*98.)-.5;
       col+=paper*.029;
+      if(abs(paintKind-19.)<.5&&d<64.&&paintLoaded>.5){
+       vec3 oak=pigmentAt(24.,masonryCoord.xy*vec2(.32,.53));
+       col=mix(col,patina(col,oak,.45,1.26),1.-smoothstep(18.,64.,d));
+      }
       col*=mix(vec3(1.),vec3(.764,.838,.982),occlusion(positionW));
       float crease=smoothstep(.87,1.,abs(normalW.y));
       col+=solar()*.038*crease;
@@ -895,7 +900,7 @@ function seaLight(T,camera){
        float finishId=floor(paintKind+.5);
        float gate=1.-smoothstep(81.,151.,d);
        vec2 uv=masonryCoord.xy;
-       if(finishId>19.5&&finishId<37.5){
+       if((finishId>19.5&&finishId<37.5)||finishId==46.){
         vec3 printColor=pigmentAt(finishId==30.?23.:finishId-20.,roundover.xy);
         col=printColor*(.27+.98*col);
        }else if(finishId==81.){
@@ -1022,7 +1027,7 @@ function seaLight(T,camera){
       // pencil flecks into 2x2 squares. Sculpt rock from the slow wash
       // beneath the paint. Keep its slope in world space at every zoom.
       bool rock=airborne||abs(paintKind-3.)<.5||abs(paintKind-10.)<.5;
-      vec3 bevelN=rollEdge(N,positionW,roundover,1.-smoothstep(48.,112.,d));
+      vec3 bevelN=rollEdge(N,positionW,paintKind>85.5&&paintKind<88.5?vec4(0.):roundover,1.-smoothstep(48.,112.,d));
       vec3 B;
       if(rock){
        vec3 relief=vec3(grains-.5,1.7*(strata-.5),ore-.5);
@@ -1314,6 +1319,62 @@ function seaLight(T,camera){
        ao=max(ao,(1.-smoothstep(1.95,2.82,along))*(1.-smoothstep(.66,1.39,across)));
       }
       col*=mix(vec3(1.),vec3(.46,.45,.63),ao*(1.-smoothstep(33.,57.,d)));
+     }
+     // Fixtures use the same finishes in the daylight and luminous batches.
+     // Only the panes transmit light. Keep the leading visible at night.
+     if(paintKind>85.5&&paintKind<91.5){
+      float kind=floor(paintKind+.5);
+      vec2 st=roundover.xy;
+      if(kind<88.5)st.x/=max(.001,roundover.z);
+      float nearby=1.-smoothstep(18.,64.,d);
+      if(kind==86.)col=colour*vec3(.95,.856,.676)+.088*night;
+      if(d<64.){
+       vec3 N=normalize(normalW),eye=normalize(cameraPosition-positionW);
+       float shine=pow(max(0.,dot(N,normalize(eye+vec3(.4,.92,.31)))),14.);
+       vec3 gold=vec3(.925,.612,.217)*(.79+.22*N.y-.21*night)+.32*shine;
+       vec2 p=kind<88.5?st*vec2(3.,.72):masonryCoord.xy*1.42;
+       vec3 grain=pigmentAt(22.,p);
+       float wash=inkValue(grain)-.71;
+       vec3 finish=col;
+       if(kind<88.5){
+        float pane=st.x*floor(roundover.w*255.+.5);
+        vec2 q=abs(vec2(fract(pane),st.y)-.5);
+        float aa=clamp(.54*fwidth(pane),.006,.21);
+        float dv=clamp(.54*fwidth(st.y),.005,.18);
+        float hoop=smoothstep(.415-dv,.415+dv,q.y);
+        float bead=1.-smoothstep(.013,.018+dv,abs(q.y-.369));
+        float rib=smoothstep(.461-aa,.461+aa,q.x);
+        float fine=1.-smoothstep(.04,.18,max(aa,dv));
+        if(kind==86.){
+         float fire=1.-smoothstep(.02,.52,length(vec2(q.x*.63,q.y)));
+         vec3 paper=colour*mix(vec3(.89,.641,.409),vec3(.838,.838,.97),smoothstep(.05,.32,colour.b-colour.r));
+         paper+=fire*vec3(.161,.197,.214)+.081*night;
+         paper*=.974+.94*wash+.028*cos(94.25*st.y)*fine;
+         float star=1.-smoothstep(.144-aa,.161+aa,max(q.x*.72,q.y)+2.3*min(q.x*.72,q.y));
+         finish=mix(paper,gold*.84,(star*.88+bead*.91)*fine);
+         finish=mix(finish,vec3(.204,.112,.131)+.15*gold,max(hoop,rib));
+         finish=mix(finish,gold,(1.-smoothstep(.01,.019+dv,abs(q.y-.456)))*fine);
+        }else if(kind==87.){
+         finish=col*(.74+.49*st.y+.97*wash)+vec3(.075,.108,.105)*shine;
+         finish=mix(finish,gold,max(hoop,rib*.78*fine));
+         finish*=1.-.44*bead*fine;
+        }else{
+         finish=col*(.94+1.07*wash)+.31*shine;
+         float lozenge=abs(q.y+.72*q.x-.24);
+         float fillet=1.-smoothstep(.015,.032+aa,lozenge);
+         float petal=1.-smoothstep(.062,.088+aa,max(q.x*.6,q.y)+1.71*min(q.x*.6,q.y));
+         finish=mix(finish,gold,max(hoop,max(.81*bead,max(.77*fillet,petal))*fine));
+        }
+       }else if(kind==89.){
+        finish=col*(.84+.52*wash)+gold*(.14+.49*shine);
+       }else if(kind==90.){
+        finish=patina(col,grain,.71,1.45);
+       }else{
+        float flour=smoothstep(.58,.84,n(p*53.))*(1.-smoothstep(2.,7.,d));
+        finish=col*(.99+1.47*wash)+vec3(.21,.169,.101)*flour;
+       }
+       col=mix(col,finish,nearby);
+      }
      }
      col+=wishLight(positionW);
      float fog=1.-exp(-max(0.,d-10.)*(.013-.00685*bay+.005*storm));

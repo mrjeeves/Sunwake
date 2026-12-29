@@ -64,19 +64,19 @@ function workshop(b,side){
   for(let i=-1;i<=1;i++){
    const x=i*.61,top=3.11+.24*abs(i);
    rod([x,H,.54],[x,top,.54],.027,wood);
-   trim.drum(...face(x,top-.47,.54),.189,.208,.51,wood,8);
-   lights.drum(...face(x,top-.424,.54),.237,.264,.399,i?paper:glaze,10);
+   trim.brass(...face(x,top-.47,.54),.189,.208,.51,wood,8);
+   lights.glass(...face(x,top-.424,.54),.237,.264,.399,i?paper:glaze,10);
    bar(i*.54,1.86,.237,.49,.7,.091,wood);
    trim.inlay(face(i*.54-.21,2.51,.292),face(i*.54+.21,2.51,.292),face(i*.54+.21,1.91,.292),face(i*.54-.21,1.91,.292),i?13:6);
   }
   lights.ember(...face(0,2.88,.83),3.51,.9,-1,0);
-  trim.drum(...face(0,.13,1.18),.23,.12,.847,wood,8);
-  trim.drum(...face(0,.97,1.18),.511,.536,.1,oak,16);
+  trim.post(...face(0,.13,1.18),.23,.12,.847,wood,8);
+  trim.post(...face(0,.97,1.18),.511,.536,.1,oak,16);
   goods(trim,lights,...face(0,1.08,1.18),.49,1,1);
   return;
  }
  // Post-office pigeonholes or library stacks. The rails and ladder cast
- // shadows across the painted drawers and spines without one mesh per book.
+ // shadows across the cupboard, parcels and spines.
  const post=trade===0,top=post?2.48:3.91;
  trim.masonry(19);
  bar(0,.15,.243,2*R,top-.17,.302,wood);
@@ -87,7 +87,15 @@ function workshop(b,side){
   const y=.22+i*(post?1.117:1.219);
   for(const k of [-1,0]){
    const p=(u,h)=>face((u+k)*R,y+h,.402);
-   trim.inlay(p(.031,post?1.09:1.18),p(.969,post?1.09:1.18),p(.969,0),p(.031,0),post?2:3);
+   if(i===0){
+    const leaves=max(2,round(R/1.17));
+    for(let j=0;j<leaves;j++){
+     const a=.032+j*.936/leaves,c=.032+(j+1)*.936/leaves;
+     cabinetDoor(trim,p(a,1.08),p(c,1.08),p(c,0),p(a,0),post?0:3);
+     const handle=(k+(j%2?a:c))*R+(j%2?.111:-.111);
+     trim.brass(...face(handle,.748,.435),.069,.061,.093,'#e6ac55',7);
+    }
+   }else trim.inlay(p(.031,post?1.09:1.18),p(.969,post?1.09:1.18),p(.969,0),p(.031,0),post?2:3,0,0,1,post?.33:.49);
   }
   bar(0,y-.069,.389,2*R+.059,.08,.289,oak);
  }
@@ -199,9 +207,9 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
    const lx=side*(A-.57),lz=end*(B-1.19);
    beam([lx,2.72,lz],[lx,hallCeiling+.025,lz],.035);
    lights.ember(...at(lx,2.51,lz),3.49,.89,-1,end===side?1:0);
-   lights.drum(...at(lx,2.33,lz),.161,.22,.37,glaze,8);
-   trim.drum(...at(lx,2.7,lz),.23,.147,.12,awning,8);
-   trim.drum(...at(lx,2.26,lz),.085,.16,.083,wood,8);
+   lights.glass(...at(lx,2.33,lz),.161,.22,.37,glaze,8);
+   trim.hood(...at(lx,2.7,lz),.23,.147,.12,awning,8);
+   trim.brass(...at(lx,2.26,lz),.085,.16,.083,wood,8);
   }
   if(side===plan.working){
    workshop(b,side);

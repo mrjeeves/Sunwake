@@ -51,26 +51,32 @@ function goods(b,light,x,y,z,S,kind,sign){
  const pt=(a,h,v)=>[x+sign*S*a,y+h*S,z+S*v];
  const box=(a,h,v,w,H,D,c,m=b)=>m.box(...pt(a,h,v),w*S,H*S,D*S,c);
  if(kind===0){
-  for(let i=-1;i<=1;i++)for(let j=0;j<3;j++){
-   const a=.417*i,h=.34*j;
-   box(-.1,h,a,.53,.28,.394,wood);
-   box(.178,h+.036,a,.09,.209,.278,ink);
-   const p=(u,v,r=.236)=>pt(r,h+v,a+u);
-   b.quad(p(-.129,.071),p(.129,.071),p(.129,.191),p(-.129,.191),linen);
-   b.tri(p(-.124,.198,.247),p(.124,.198,.247),p(0,.107,.247),'#d48053');
+  // The postmaster's letter press has a locking leaf and two sorting trays.
+  b.masonry(19);
+  box(-.056,0,0,.67,1.014,1.31,wood);
+  box(0,1.014,0,.86,.094,1.42,ink);
+  box(.325,.051,-.303,.116,.903,.612,ink);
+  const p=(u,v,r=.392)=>pt(r,v,u);
+  cabinetDoor(b,p(-.59,.936),p(-.021,.936),p(-.021,.069),p(-.59,.069),0);
+  b.brass(...p(-.108,.486,.417),.054*S,.043*S,.074*S,gold,7);
+  for(const h of [.049,.533]){
+   const face=(u,v)=>p(u,h+v,.284);
+   const a=h>.5?.342:0;
+   b.inlay(face(.026,.416),face(.612,.416),face(.612,0),face(.026,0),2,a,0,a+.319,.327);
+   box(.333,h,.32,.166,.049,.618,wood);
   }
-  box(0,1.013,0,.92,.109,1.45,ink);
+  b.masonry(0);
  }else if(kind===1){
   const clay='#548b88';
-  b.drum(...pt(0,0,0),.29*S,.409*S,.35*S,clay,10);
-  b.drum(...pt(0,.35,0),.409*S,.23*S,.196*S,jade,10);
-  b.drum(...pt(0,.546,0),.28*S,.055*S,.172*S,gold,10);
+  b.ceramic(...pt(0,0,0),.29*S,.409*S,.35*S,clay,10,0,.64);
+  b.ceramic(...pt(0,.35,0),.409*S,.23*S,.196*S,jade,10,.64,1);
+  b.brass(...pt(0,.546,0),.28*S,.055*S,.172*S,gold,10);
   b.drum(...pt(0,.19,0),.189*S,.087*S,.31*S,clay,7,0,.596*S);
   for(let i=0;i<8;i++){
    const p=(j,k)=>pt(.031*cos(k*PI/2),.32+(.23+.039*sin(k*PI/2))*cos(j*PI/8),-.22-(.37+.039*sin(k*PI/2))*sin(j*PI/8));
    for(let k=0;k<4;k++)b.quad(p(i,k),p(i+1,k),p(i+1,k+1),p(i,k+1),wood);
   }
-  for(const d of [-1,1])b.drum(...pt(.48,0,.44*d),.087*S,.149*S,.211*S,linen,8);
+  for(const d of [-1,1])b.ceramic(...pt(.48,0,.44*d),.087*S,.149*S,.211*S,linen,8);
  }else if(kind===2){
   // A brick oven, arched mouth and hot coals.
   box(0,0,0,.854,.61,1.46,'#b35539');

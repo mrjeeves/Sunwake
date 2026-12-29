@@ -27,11 +27,11 @@ function roadsideLot(T,sky,id,i){
  shell?.block(0,0,2*A+.23,2*B+.27,-2.6,.52,'floor');
  shell?.block(0,0,2*A+.42,2*B+.46,H-.08,H+.15,'floor');
  function lamp(x,h,z,scale=1){
-  b.drum(x,h,z,.074,.054,.84*scale,wood,6);
-  lit.drum(x,h-.51*scale,z,.238*scale,.29*scale,.53*scale,'#ffe4a3',8);
+  b.post(x,h,z,.074,.054,.84*scale,wood,6);
+  lit.glass(x,h-.51*scale,z,.238*scale,.29*scale,.53*scale,'#ffe4a3',8);
   lit.ember(x,h-.25*scale,z,5.6*scale,1.24,id);
-  b.drum(x,h+.016,z,.41*scale,.13*scale,.24*scale,tile,8);
-  b.drum(x,h-.63*scale,z,.09*scale,.28*scale,.14*scale,oak,8);
+  b.hood(x,h+.016,z,.41*scale,.13*scale,.24*scale,tile,8);
+  b.brass(x,h-.63*scale,z,.09*scale,.28*scale,.14*scale,oak,8);
  }
  function roof(x,y,z,A,B,R){
   // Wall, tile and soffit are cut from the same bent section. Only the
@@ -127,9 +127,9 @@ function roadsideLot(T,sky,id,i){
   const side=seed%2?1:-1;
   // A window table, reading chairs and writing desk flank the hall.
   const x=side*(estate?4.59:3.04),z=(seed%3-1)*.87;
-  room.disk(x,.52,z,.47,.146,.87,wood);
-  room.disk(x,1.39,z,.841,.918,.147,oak,16);
-  room.disk(x,1.537,z,.924,.909,.043,gold,16);
+  b.post(x,.52,z,.47,.146,.87,wood,10);
+  b.post(x,1.39,z,.841,.918,.147,oak,16);
+  b.brass(x,1.537,z,.924,.909,.043,gold,16);
   goods(b,lit,x,1.58,z,.935,1,-side);
   for(const d of [-1,1]){
    const seat=z+1.53*d;
@@ -252,12 +252,12 @@ function packBridge(T,sky,id,path,start,end){
   for(const d of [-1,1]){
    const [x,y,z]=rim(i,d*.96);
    b.drum(x,-5,z,.31,.184,y+6.38,wood,8);
-   b.drum(x,y+1.33,z,.265,.214,.21,brass,8);
+   b.brass(x,y+1.33,z,.265,.214,.21,brass,8);
    if((i===start||i===end||!(i%5))&&!nearRail(waters[id],x,-z,3.7)){
-    b.drum(x,y+1.52,z,.09,.068,1.04,wood,6);
-    lit.drum(x,y+2.52,z,.27,.38,.69,'#ffe09b',8);
+    b.post(x,y+1.52,z,.09,.068,1.04,wood,6);
+    lit.glass(x,y+2.52,z,.27,.38,.69,'#ffe09b',8);
     lit.ember(x,y+2.8,z,4.13,1.06,id);
-    b.drum(x,y+3.21,z,.54,.09,.3,'#295263',8);
+    b.hood(x,y+3.21,z,.54,.09,.3,'#295263',8);
    }
    if(i>=end)continue;
    const p=rim(i,d*.96),q=rim(i+1,d*.96);
@@ -358,10 +358,10 @@ function crownFork(T,sky){
   b.tri([d*5,y-.86,.518],[d*5,y+.86,.518],[d*6.03,y,.518],tone);
   text.sign(j?'Saltglass Quay':'Plover Point',d*1.21,y,.58,7.3,0,tone);
  }
- b.drum(0,6.83,0,.64,.64,.18,'#efb24e',8);
- light.drum(0,7.01,0,.46,.58,.93,'#fff3af',8);light.ember(0,7.4,0,7,1.5,0);
- b.drum(0,7.94,0,.83,.12,.68,'#1d5662',8);
- b.drum(0,8.62,0,.17,.03,.72,'#f8c352',8);text.finish();
+ b.brass(0,6.83,0,.64,.64,.18,'#efb24e',8);
+ light.glass(0,7.01,0,.46,.58,.93,'#fff3af',8);light.ember(0,7.4,0,7,1.5,0);
+ b.hood(0,7.94,0,.83,.12,.68,'#1d5662',8);
+ b.brass(0,8.62,0,.17,.03,.72,'#f8c352',8);text.finish();
  group.add(b.mesh(sky.rock),light.mesh(sky.bright));return group;
 }
 function countryLanes(T,sky,scene){

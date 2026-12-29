@@ -14,11 +14,11 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
  };
  function lamp(x,y,z,s=1){
   lit.ember(x,y-.66*s,z,s*6,1.31,0);
-  trim.drum(x,y-.29*s,z,.043,.043,.3*s,oak,5);
-  trim.drum(x,y-.39*s,z,.4*s,.17*s,.16*s,oak,8);
-  lit.drum(x,y-.95*s,z,.31*s,.335*s,.59*s,light,9);
-  trim.drum(x,y-.995*s,z,.26*s,.34*s,.11*s,red,9);
-  lit.drum(x,y-1.28*s,z,.053*s,.029*s,.33*s,gold,6);
+  trim.post(x,y-.29*s,z,.043,.043,.3*s,oak,5);
+  trim.hood(x,y-.39*s,z,.4*s,.17*s,.16*s,oak,8);
+  lit.glass(x,y-.95*s,z,.31*s,.335*s,.59*s,light,9);
+  trim.brass(x,y-.995*s,z,.26*s,.34*s,.11*s,red,9);
+  lit.brass(x,y-1.28*s,z,.053*s,.029*s,.33*s,gold,6);
  }
  // Rippled, overlapping courses of glazed tiles, carved verge boards
  // and a cutout barge truss on both faces.
@@ -104,16 +104,21 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
   // Beds, quilt, pillow, reading lamp and woven mat.
   for(const f of [-1,1]){
    const Z=z+f*4.12,X=x+3.16*d;
+   trim.masonry(19);
    box(X,.72,Z,4.87,.58,3.2,oak);
    box(X+d*2.34,1.05,Z,.25,1.54,3.31,beam);
+   trim.masonry(90);
    box(X,1.31,Z,4.72,.46,3.06,white);
    box(X-.82*d,1.78,Z,3.19,.13,3.13,f>0?'#bb3651':jade);
    const quilt=(u,v)=>[X-.82*d+u,1.917,Z+v];
    b.inlay(quilt(-1.57,-1.54),quilt(1.57,-1.54),quilt(1.57,1.54),quilt(-1.57,1.54),f>0?4:6);
    for(const dx of [-1.9,.34])box(X+dx*d,1.919,Z,.16,.032,3.11,gold);
    trim.stone(X+1.61*d,1.765,Z,.568,.36,white,12);
+   trim.masonry(0);
    lamp(X+d,5.91,Z-f*1.77,1.12);
+   const rug=(u,v)=>[x-1.97*d+u,.767,Z+v];
    box(x-1.97*d,.726,Z,4,.036,4.6,red);
+   trim.inlay(rug(-2,-2.3),rug(2,-2.3),rug(2,2.3),rug(-2,2.3),6);
   }
   b.box(x+1.33*d,.7,z,10.1,5.32,.26,wall);
   shell?.block(x+1.33*d,z,10.1,.26,.7,6.02);
@@ -188,22 +193,20 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
  trim.tri([0,39.74,0],[3.51,39.36,.24],[0,38.69,0],red);
  // Luggage, brass bell, pigeonholes and painted signs.
  const service=shopPieces(trim,27195,red);
- box(5.61,.72,0,1.32,1.36,5.05,beam,'open');
+ service.bureau(5.61,.72,0,1.46,1.52,5.16,1);
  shell?.block(5.61,0,1.49,5.18,.72,2.24);
- for(let j=-1;j<=1;j++)service.front(4.94,.84,1.63*j,1.59,1.12,j?1:0);
- box(5.61,2.08,0,1.57,.16,5.27,amber);
- box(5.05,2.01,0,.34,.07,5.13,gold);
- trim.drum(5.37,2.25,1.45,.28,.26,.09,oak,10);
+ trim.post(5.37,2.25,1.45,.28,.26,.09,oak,10);
  lit.stone(5.37,2.34,1.45,.24,.21,gold);
  trim.drum(5.37,2.55,1.45,.04,.08,.11,gold,8);
  service.books(5.5,2.24,-1.66,.83,.95,3);
  service.letter(5.53,2.24,.16,1.15);
  service.flowers(5.67,2.24,-.681,.92);
- for(let j=-3;j<=3;j++)for(let i=0;i<4;i++){
-  box(8.38,1.38+i*.56,j*.68,.41,.53,.64,oak);
-  box(8.13,1.43+i*.56,j*.68,.12,.41,.52,amber);
-  if((j+2*i)%3)lit.stone(8.028,1.57+i*.56,j*.68,.06,.19,gold,6);
+ service.bureau(8.1,.72,0,.93,1.33,4.68,2);
+ for(let j=-1;j<=1;j++){
+  service.box(8.32,2.05,j*1.53,.45,1.59,1.5,beam);
+  service.front(8.08,2.12,j*1.53,1.43,1.43,j?3:0);
  }
+ service.box(8.24,3.62,0,.68,.083,4.81,oak,19);
  letters.sign('Reception',8.24,4.58,1.36,4.45,-PI/2);
  letters.sign('Tea room',-8.24,4.58,1.36,4.45,PI/2,'#762943');
  for(let j=0;j<3;j++){
@@ -221,13 +224,13 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
   service.letter(x+.225,y+.17,3.81,.365);
  }
  for(const z of [-3.7,2.16]){
-  trim.drum(-5.64,.71,z,.48,.33,.84,oak,9);
-  trim.drum(-5.64,1.55,z,1.35,1.35,.17,amber,16);
+  trim.post(-5.64,.71,z,.48,.33,.84,oak,9);
+  trim.post(-5.64,1.55,z,1.35,1.35,.17,amber,16);
   service.cloth(-5.64,1.728,z,1.78,1.78,6);
   goods(trim,lit,-5.64,1.74,z,.96,1,1);
   service.cup(-6.21,1.74,z+.473,.96);
   for(const d of [-1,1]){
-   trim.drum(-5.64,.72,z+d*1.88,.48,.48,.66,red,8);
+   trim.satin(-5.64,.72,z+d*1.88,.48,.48,.66,red,8);
   }
  }
  // The reading nook sits under the south window.
@@ -263,10 +266,10 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
    for(let j=0;j<4;j++){
     if(d<0&&j>1&&f>0)continue;
     const X=d*(5.4+.13*j*j),Z=f*(14.68+3.3*j);
-    trim.drum(X,-.39,Z,.34,.25,1.45,rock,7);
+    trim.post(X,-.39,Z,.34,.25,1.45,rock,7);
     lit.ember(X,1.33,Z,5.45,1.16,0,j%3===2?1:0);
-    lit.drum(X,1.06,Z,.3,.31,.54,light,7);
-    trim.drum(X,1.61,Z,.54,.1,.41,tile,7);
+    lit.glass(X,1.06,Z,.3,.31,.54,light,7);
+    trim.hood(X,1.61,Z,.54,.1,.41,tile,7);
    }
   }
  }
