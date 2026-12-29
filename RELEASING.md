@@ -1,18 +1,43 @@
-# Publish a Sunwake build
+# Test and publish Sunwake
 
-Start on an up-to-date, clean `main` branch with a new version. Review the packaged game for public distribution, then run these commands from the repository root. Substitute the local path and version throughout.
+Work from a current checkout of [mrjeeves/Sunwake](https://github.com/mrjeeves/Sunwake). Start with `node prepare.mjs --check` on a released revision. Edit the files under `sunwake/`. The standalone page, AMS package, website and fleet installations all derive from this source.
+
+## Test the working game
+
+Use Node.js 22 or newer. Only the browser tests need Playwright and installed Chrome. Run these commands from the repository root. The tests render the working game offline in disposable contexts and write captures under `output/`.
 
 ```sh
-allmystuff apps validate /path/to/Sunwake-X.Y.Z.amsapp --json
-node prepare.mjs /path/to/Sunwake-X.Y.Z.amsapp
+node sunwake/build.cjs
+npm install --no-save --package-lock=false playwright
+node qa/offline.cjs
+node qa/wren-bank.cjs
+node qa/canopy.cjs
+node qa/canopy.cjs review phone
+node qa/bay-title.cjs
+node qa/tunnels.cjs
+node qa/fleet-resume.cjs
+```
+
+Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across the whole world. The phone profile emulates touch, viewport and pixel ratio on the local GPU. The resume test simulates AMS transport and save transfer. Check real devices separately.
+
+## Prepare the AMS release
+
+Increase `version` in `sunwake-ams.json`. Replace X.Y.Z with that version and use a new output filename. The only game file inside the package is the self-contained page.
+
+```sh
+node sunwake/build.cjs
+allmystuff apps pack sunwake-ams.json --html Sunwake.html --icon icon.png --out Sunwake-X.Y.Z.amsapp --json
+allmystuff apps validate Sunwake-X.Y.Z.amsapp --json
+node prepare.mjs Sunwake-X.Y.Z.amsapp
 node prepare.mjs --check
 git diff -- latest.json
 ```
 
-Check that AMS reports no issues, the version has increased and the app ID is unchanged. Test the game before publishing. Use a fresh tag for each release so older metadata continues to resolve to the same bytes.
+Check that AMS reports success with no issues. Commit the reviewed source, artwork and tests alongside the release files. Check the staged diff and keep private files and local captures out of the repository. Use a fresh tag for each release so older metadata continues to resolve to the same bytes.
 
 ```sh
-git add Sunwake.amsapp icon.png latest.json
+git add sunwake/ qa/ sunwake-ams.json Sunwake.amsapp icon.png latest.json
+git diff --cached --check
 git commit -m "Release Sunwake X.Y.Z"
 git tag vX.Y.Z
 git push origin vX.Y.Z
