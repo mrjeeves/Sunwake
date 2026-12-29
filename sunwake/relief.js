@@ -31,13 +31,17 @@ function ivyAtlas(T){
     const tone=1+floor(t*2.5);
     ctx.save();ctx.translate(u,v+(shadow?5:0));ctx.rotate(a);ctx.scale(h,h);
     ctx.fillStyle=shadow?'#123f41':hues[tone];
-    ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-.52,-.38,-.78,.33,0,1.26);
-    ctx.bezierCurveTo(.33,.71,.94,-.15,.31,-.12);ctx.fill();
+    ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-.63,-.33,-.8,.38,0,1.26);
+    ctx.bezierCurveTo(.18,.81,1.04,.05,.39,-.115);ctx.quadraticCurveTo(.17,-.16,0,0);ctx.fill();
     if(!shadow){
-     ctx.fillStyle=hues[tone+1];ctx.beginPath();ctx.moveTo(0,0);
-     ctx.bezierCurveTo(-.46,-.31,-.65,.14,-.04,.9);ctx.fill();
-     ctx.strokeStyle='rgba(255,236,124,.48)';ctx.lineWidth=.046;
-     ctx.beginPath();ctx.moveTo(0,.036);ctx.quadraticCurveTo(.079,.4,0,1.121);ctx.stroke();
+     const fold=ctx.createLinearGradient(-.52,.22,.17,.84);
+     fold.addColorStop(0,hues[tone+1]);fold.addColorStop(1,hues[tone]);
+     ctx.fillStyle=fold;ctx.beginPath();ctx.moveTo(0,0);
+     ctx.bezierCurveTo(-.58,-.26,-.72,.27,-.03,1.13);ctx.quadraticCurveTo(.12,.57,0,0);ctx.fill();
+     ctx.strokeStyle='rgba(255,236,154,.51)';ctx.lineWidth=.038;
+     ctx.beginPath();ctx.moveTo(0,.036);ctx.quadraticCurveTo(.079,.4,0,1.121);
+     ctx.moveTo(.012,.18);ctx.quadraticCurveTo(-.25,.24,-.42,.36);
+     ctx.moveTo(.028,.37);ctx.quadraticCurveTo(.32,.35,.43,.18);ctx.stroke();
      if(t>.961){
       ctx.fillStyle='#fff3ad';
       for(let f=0;f<5;f++){
@@ -226,8 +230,13 @@ function reliefPaint(T,U,common){
     vec3 dx=dFdx(wp),dy=dFdy(wp);
     vec3 u=cross(dy,n),v=cross(n,dx);
     float det=dot(dx,u);
-    vec3 slope=(u*dFdx(height)+v*dFdy(height))*sign(det)/max(.0000001,abs(det));
-    return normalize(n-slope/max(1.,length(slope)*1.16));
+    // A single step in the 8-bit plate can span just one pixel quad.
+    // Below a centimetre per pixel that quantisation dwarfs the real
+    // contour. Ease back to the interpolated hillside normal there.
+    float area=abs(det);
+    float gain=smoothstep(.000002,.00018,area);
+    vec3 slope=(u*dFdx(height)+v*dFdy(height))*sign(det)/max(.000001,area);
+    return normalize(n-slope*(gain*inversesqrt(1.+1.56*dot(slope,slope))));
    }
    void main(){
     if(cameraPosition.y<0.&&wp.y<-.025)discard;
@@ -523,6 +532,18 @@ function reliefPaint(T,U,common){
      float matting=smoothstep(.39,.63,.32*colony+.24*face.g+.26*streak+.23*chips.g+.32*shelf);
      float ledges=smoothstep(.18,.56,base.y+.17*up)*(1.-smoothstep(.65,.96,up))*(.24+.76*matting);
      col=mix(col,cushion*(.62+.53*sun+.27*filigree),cover*min(.85,.61*bed+.53*lichen+.84*ledges));
+     // The stems need a floor on sloping turf too. Lay a smaller print
+     // over damp pockets, with shade between the individual leaves.
+     float closeBank=cover*(1.-smoothstep(6.,17.,dist))*smoothstep(.25,.68,base.y)
+                    *(1.-smoothstep(.78,.98,base.y));
+     if(closeBank>.015){
+      // Project from above. Adding elevation here would cancel the
+      // horizontal run on slopes facing into the projection.
+      vec2 st=mat2(.87,-.49,.49,.87)*q.xz*.34;
+      vec4 creeper=texture2D(ivyPage,st+vec2(dust,filigree)*.057);
+      vec3 litter=mix(cushion*vec3(.47,.68,.79),creeper.rgb,.75*creeper.a);
+      col=mix(col,litter*(.65+.46*sun+.24*dust),closeBank*(.24+.51*creeper.a));
+     }
      col+=crag*cover*(vec3(.093,.081,.053)*shelf*(.4+sun)-col*(.19*flutes+.17*band+.15*cracks));
     }
     // In Bellsong the damp green bed follows even the steep stream banks.

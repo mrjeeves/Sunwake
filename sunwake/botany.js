@@ -237,10 +237,19 @@ function fieldStudy(T,sky,scene,camera){
      }
      else{
       float vein=1.-smoothstep(.018,.082+fwidth(leafUV.x),abs(leafUV.x));
-      if(k==4.){
-       col=mix(base.rgb*vec3(.14,.39,.57)+vec3(.021,.054,.093),base.rgb*1.23+vec3(.126,.188,.054),.19+.75*tip+.15*light);
-       float lines=leafUV.y*35.-11.*abs(leafUV.x);
-       col*=.89+.14*leafUV.x+.061*cos(lines)*(1.-smoothstep(.4,2.8,fwidth(lines)));
+      if(k==4.||k==1.){
+       // Curve the cut edge inside the folded mesh. A cool half-leaf,
+       // soft side veins and a narrow broken highlight follow its bend.
+       float t=leafUV.y,u=leafUV.x+.23*(t-.38)*t;
+       float contour=2.31*t*(1.-t)*(1.21-.43*t);
+       float rim=abs(u)-contour;
+       if(rim>0.)discard;
+       vec3 shade=base.rgb*vec3(.19,.45,.64)+vec3(.026,.065,.105);
+       vec3 young=base.rgb*vec3(.93,1.08,.79)+vec3(.129,.172,.065);
+       col=mix(shade,young,.14+.51*tip+.24*wash+.085*light);
+       float lines=t*29.-9.*abs(u)-2.6*t*t;
+       col*=.86+.13*smoothstep(-.07,.04,u)+.048*cos(lines)*(1.-smoothstep(.4,2.8,fwidth(lines)));
+       col+=vec3(.133,.119,.048)*smoothstep(-.057,0.,rim)*tip*(.3+.7*sun);
       }else if(k==5.){
        float seam=leafUV.y*22.-5.*abs(leafUV.x);
        col=mix(vec3(.051,.212,.167),vec3(.52,.776,.186),.38*wash+.52*tip);
@@ -280,7 +289,7 @@ function fieldStudy(T,sky,scene,camera){
 
  const names=['bough','tips','fir','needles','ivy','fern','flowers','bracken','shrubs','shoots','sorrel','florets','sprays','brush','fans'];
  const batches=[4096,1024,3072,384,4096,4096,512,192,4096,512,384,2048,2048,512,512].map((n,i)=>plantBatch(T,scene,branchForm(T,i),mat,names[i],n));
- const grass=meadowBlades(T,sky,scene,batches[6],batches[7],batches[10],batches[11]);
+ const grass=meadowBlades(T,sky,scene,batches);
  const ridges=sky.ridges=ridgeForest(T,sky,scene);
  const motes=forestMotes(T,sky,scene);
  // The sun is orthographic. Project each ellipsoid onto its two light

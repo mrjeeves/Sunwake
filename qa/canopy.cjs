@@ -141,7 +141,8 @@ function rig(){
   }
   if(painted!==ink.length/4||strokes<painted*.12||strokes>painted*.88)throw Error('Missing pasture underpaint or blade contrast');
   if(coverage.some(n=>n<12||n>69))throw Error('Check leaf detail '+coverage);
-  const seeds=new Set();
+  const seeds=new Map();
+  let tips=0;
   for(const name of ['grass0','grass2','fineGrass']){
    const geo=scene.getObjectByName('Garden '+name).geometry;
    const a=geo.attributes.bend,uv=geo.attributes.position,cells=new Set();
@@ -151,8 +152,11 @@ function rig(){
      if(uv.getZ(i)===1&&a.getY(i)!==0)throw Error('Blunt blade');
      if(uv.getZ(i)===1){
       const key=uv.getX(i)+'/'+uv.getY(i);
-      if(seeds.has(key))throw Error('Duplicated blade between grass levels');
-      seeds.add(key);
+      const angle=a.getX(i),clover=angle>8;
+      const root=seeds.get(key)??{name,clover,angles:new Set()};
+      if(root.name!==name||root.angles.has(angle)||root.clover!==clover)
+       throw Error('Duplicated blade or split rosette between grass levels');
+      root.angles.add(angle);seeds.set(key,root);tips++;
      }
     }else if(a.getZ(i)<1)continue;
     if(name==='grass0'&&a.getW(i)>=0)throw Error('Invalid short grass stamp');
@@ -160,7 +164,14 @@ function rig(){
    }
    if(cells.size<12)throw Error('Underplanting too sparse '+name+' '+cells.size);
   }
-  if(seeds.size!==(matchMedia('(pointer:coarse)').matches?353:545))throw Error('Missing fine blades');
+  const budget=matchMedia('(pointer:coarse)').matches?353:545;
+  if(tips!==budget)throw Error('Grass and clover exceeded budget or lost blades');
+  let rosettes=0;
+  for(const {clover,angles} of seeds.values()){
+   if(angles.size!==(clover?3:1))throw Error('Incomplete clover or overlapping blades');
+   if(clover)rosettes++;
+  }
+  if(rosettes!==Math.floor((budget+10)/13))throw Error('Missing ground cover');
   const banks=scene.getObjectByName('Garden drifts');
   const prints=banks.material.uniforms.comb.value.image;
   const pigment=prints.getContext('2d').getImageData(0,0,prints.width,prints.height).data;

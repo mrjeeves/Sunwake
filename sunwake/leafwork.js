@@ -251,6 +251,21 @@ function branchForm(T,type){
     limb(...elbow,a+s*(.72+r()),reach*.61,.064+.136*r(),.039,width*.59,roll-.66*s,0,1);
    }
    if(coarse&&j%2)continue;
+   if(shrub){
+    // The last few leaves break out of the painted branch. Two folded
+    // shoulders roll away from a ridge so they read in profile too.
+    for(const side of (coarse?[1]:[-1,1])){
+     const start=pointAt(side===1?.79:.65,.24*side);
+     const angle=a+side*(.46+.56*r()),X=cos(angle),Z=sin(angle);
+     const L=.125+.086*r(),w=.46*L,H=.026+.067*r();
+     const leaf=(u,t,lift)=>point(start[0]+X*t*L-Z*u*w,start[1]+H*t+w*lift,
+      start[2]+Z*t*L+X*u*w,u,t,7,t);
+     const b=leaf(0,0,0),l=leaf(-1,.42,.13),m=leaf(0,.5,.46),q=leaf(1,.53,.03);
+     const t=leaf(.04,1,-.11);
+     faces.push(b,l,m,m,l,t,b,m,q,m,q,t);
+    }
+    continue;
+   }
    const L=.032+.033*r(),w=L*.43;
    const bud=(u,v,f)=>point(end[0]+dx*L*v-dz*u*w,end[1]+w*(v+f),end[2]+dz*L*v+dx*u*w,u,v,7,v);
    const base=bud(0,-.06,0),left=bud(-1,.41,.22),mid=bud(0,.47,.79),right=bud(1,.56,-.28),tip=bud(.2,1,-.43);
@@ -302,9 +317,9 @@ function branchForm(T,type){
   // one creased down its centre. Growth habit comes from the root.
   for(let i=0;i<10;i++){
    const a=i*2.4+.36*r(),x=cos(a),z=sin(a);
-   const h=.13+.79*r(),len=(1-.62*h)*(.47+.31*r()),w=.067+.099*r();
+   const h=.17+.62*r(),len=(1-.62*h)*(.47+.31*r()),w=.118+.127*r();
    const tip=(t,d,fold)=>point(t*len*x-d*w*z,h*t+fold,t*len*z+d*w*x,d,t,7,t);
-   const k=tip(0,0,0),l=tip(.52,1,.21),m=tip(.51,0,.16),q=tip(.51,-1,.163),end=tip(1,0,0);
+   const k=tip(0,0,0),l=tip(.46,1,.13),m=tip(.51,0,.2),q=tip(.54,-1,.11),end=tip(1,0,-.018);
    faces.push(k,l,m,m,l,end,k,m,q,m,end,q);
   }
  }else if(type===7){

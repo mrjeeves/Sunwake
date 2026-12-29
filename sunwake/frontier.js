@@ -284,7 +284,9 @@ function highlands(T,sky,group,id){
      hangingGarden(trees,grove,xx,base,z,atan2(nx,nz),1.53+1.81*dx,drop,tint,jitter);
      planted=leafy=true;
     }else if(m>.2){
-     grove.spray(xx,base+.08,z,1.08+2.03*jitter,.69+.37*dx,tint,jitter>.92?7:1,true);
+     // Root a whole crown on the bank. A wide, low spray disappears
+     // into a tilted face and leaves just a thin fringe above the rock.
+     grove.bush(xx,base,z,.83+.81*jitter,tint,jitter>.92?7:1,underwood[id][2+floor(2.99*dx)]);
      leafy=true;
     }
    }

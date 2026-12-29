@@ -248,7 +248,9 @@ function hillsideDrifts(T,sky,scene,gardens,mobile){
 }
 // A tuft sits across a contour at a fixed compass bearing. Close to the
 // lens individual bent blades break the silhouette and give it parallax.
-function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
+function meadowBlades(T,sky,scene,batches){
+ const {6:blossoms,7:bracken,8:shrubs,9:shoots,10:sorrel,11:florets,13:sprays}=batches;
+ const bankInks=underwood.map(([low,high])=>[new T.Color(low),new T.Color(high)]);
  const gardens=meadowInks.map(([leaf,a,b,h])=>[new T.Color(leaf),new T.Color(a),new T.Color(b),h]);
  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,comb:{value:windCombs(T)},rootRange:{value:1}},
   vertexShader:sky.common+fieldSurface+meadowFootprint+`
@@ -261,6 +263,7 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
    void main(){
     vec2 uv=fract(position.xy+vec2(root.z*9.31,root.z*13.67));
     bool tuft=bend.w<0.,sod=bend.z>=1.;
+    bool clover=bend.x>8.;
     vec4 d=dimensions;
     float ground=floorAt(d,uv);
     vec2 foot=root.xy+vec2(2.,-2.)*uv;
@@ -312,24 +315,37 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
     float breeze=.084+.21*wave+.1*sin(dot(local,vec2(.73,1.11))-clock*3.42)+.224*gust;
     vec2 away=vec2(across.y,-across.x);
     vec2 lean=vec2(breeze,.19*wave)+(sod?.43:tuft?.27:.16+.69*stand)*away;
+    // Grow out of the bank before turning towards the light. Bias a
+    // whole tuft downhill so its tips don't reappear as clipped shards.
+    vec2 grade=.25*vec2(d.y+d.w-d.x-d.z,d.x+d.y-d.z-d.w);
+    float bank=smoothstep(.09,1.62,dot(grade,grade));
+    lean=mix(lean,.49*lean-.31*grade,bank);
+    if(clover){
+     h=(.091+.086*age+.047*lightBand)*fade*smoothstep(.21,.83,ground)*(.58+.42*stem)*smoothstep(0.,.14,root.w);
+     lean=away*(.77+.53*age)-.23*grade+vec2(.21*breeze,.07*wave);
+    }
     // From overhead the tall upright prints used to collapse to lines.
     // Open a fan along the soil and taper its edges into the flowers.
     lean+=away*overhead*(tuft?.56:.19);
     cut=tuft?vec3((vec2(mod(index,4.),3.-floor(index*.25))+vec2(.5+.48*sign(bend.y),.027+.946*t))*.25,index+1.):
-              vec3(sign(bend.y)*(1.-t),t,0.);
+              vec3(sign(bend.y)*(clover?1.:1.-t),t,clover?-1.:0.);
     vec2 edge=across*bend.y*min(1.,fade*2.);
     // Let the roots follow the bank, and fold each short stand over
     // its centreline. Shrink the width too as it gives way to sand.
     if(tuft)edge*=smoothstep(.045,.19,h)*mix(sod?.66+.34*t:1.,.45+.38*t,overhead);
-    else edge*=1.+overhead*(curved?.48+.58*thinning:.48);
+    else if(clover)edge*=h*3.6;
+    else edge*=min(1.,h*20.)*(1.+overhead*(curved?.48+.58*thinning:.48));
     vec2 drift=lean*(h*t*(.39+.61*t));
     if(tuft){
      vec2 sampleAt=uv+(edge+.72*drift)*vec2(.5,-.5);
      ground=mix(floorAt(d,sampleAt),ground,.11*t);
+    }else{
+     ground+=dot(grade,edge)*(1.-t)+.78*max(0.,dot(grade,drift));
     }
     vec2 blade=foot+edge+drift;
-    float sink=tuft?.078:.018;
+    float sink=tuft?.078:min(.018,h*.23);
     float height=ground-sink*(1.-.32*t)+h*(t*(1.25-.19*t)-.22*t*t*dot(lean,lean));
+    if(clover)height+=h*.39*t*(1.-t);
     wp=vec3(blade.x,height,blade.y);
     // Sage at the roots, sunlight through translucent tips. The broad
     // swath travels in the same direction as the wind in the tree tops.
@@ -355,6 +371,7 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
     // Contact shade along the stems, especially where one row crosses
     // another. Leave the tips lit when seen against the sky.
     pigment*=mix(vec3(.57,.7,.81),vec3(1.),smoothstep(0.,.73,t));
+    pigment=mix(pigment,low,bank*(.64-.21*t));
     float seeds=tuft?0.:tall*smoothstep(.64,.93,t)*smoothstep(.61,.73,field);
     pigment=mix(pigment,vec3(1.,.891,.56),seeds*.86);
     pigment=mix(pigment,leaf*vec3(.74,.78,.74)+vec3(.075,.045,.07),farBlade*.38);
@@ -369,8 +386,12 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
     if(!tuft){
      float light=exposure.x;
      pigment=mix(pigment,pigment*vec3(.42,.62,.79)+vec3(.009,.043,.09),1.-light);
-     pigment+=vec3(.254,.173,.041)*t*t*(light*(.61+.83*scatter+.41*wave)+.11);
+     pigment+=vec3(.254,.173,.041)*t*t*(light*(.61+.83*scatter+.41*wave)+.11)*(1.-.71*bank);
      pigment+=vec3(.052,.143,.089)*t*(1.-light)*lightBand;
+     if(clover){
+      pigment=mix(pigment,low,.36)*mix(vec3(.76,.81,.94),vec3(1.31,.99,.81),stand);
+      pigment+=vec3(.094,.053,.013)*lightBand*t;
+     }
      pigment*=mix(vec3(1.),vec3(.42,.53,.78),night);
     }
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -384,6 +405,21 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
     // Blade lighting is interpolated from the root, bend and tip.
     if(cut.z<.5){
      if(hidesPilot(wp,gl_FragCoord.xy))discard;
+     if(cut.z<-.5){
+      // Undo the taper of the final triangle. A rounded, notched lip
+      // and soft veins keep the clover distinct from the sharp grass.
+      float v=cut.y,u=cut.x/max(.01,min(1.,(1.-v)/.46));
+      float radius=abs(u+.1*v*(1.-v));
+      float arcY=v-.49+.073*(1.-smoothstep(.0,.31,radius));
+      float rim=radius*radius+arcY*arcY*4.43;
+      if(rim>1.)discard;
+      float rib=1.-smoothstep(.01,.075,radius);
+      float arc=v-.39*radius;
+      vec3 dye=pigment*(.71+.18*smoothstep(-.14,.14,u)+.19*v+.08*rim);
+      dye+=vec3(.096,.087,.029)*(rib*(1.-v)+.51*smoothstep(.8,1.,rim)*v);
+      dye+=vec3(.042,.054,.014)*(1.-smoothstep(.0,.083,abs(arc-.36)))*v;
+      gl_FragColor=vec4(dye,.16);return;
+     }
      float u=cut.x/max(.027,1.-cut.y);
      float line=1.-smoothstep(.03,.17,abs(u));
      float edge=smoothstep(.65,.98,u);
@@ -426,6 +462,7 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
   const r=random(85636+i*123);
   const core={p:[],q:[],indices:[]},fine={p:[],q:[],indices:[]};
   const cols=i?floor(sqrt(count)):4;
+  let tuftX,tuftZ,azimuth;
   for(let j=0;j<count;j++){
    const sod=!i&&j<16;
    const x=(j%cols+r())/cols,z=sod?(floor(j/4)+r())*.25:i?(floor(j/cols)+r())/Math.ceil(count/cols):r();
@@ -433,7 +470,11 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
    // Retain a staggered dozen short stands. Flowering drifts take over
    // before another layer of tiny overlapping grass would be visible.
    if(sod&&j%5===0)continue;
-   const extra=rows===2&&((j*73)%101)>=41;
+   // Reuse some of the fine blade budget for three-leaf ground cover.
+   // Keep each rosette in one LOD and share a root, even in the wind.
+   const petiole=j%13,clover=rows===2&&petiole<3&&j-petiole+2<count;
+   if(clover&&!petiole){tuftX=x;tuftZ=z;azimuth=angle}
+   const extra=rows===2&&(((clover?j-petiole:j)*73)%101)>=41;
    const {p,q,indices}=extra?fine:core;
    const k=p.length/3,span=range*(.84+.16*t);
    if(!i){
@@ -449,10 +490,13 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
    // fine set lets one high bank keep its blades during a valley flyover
    // without submitting that extra layer for the whole valley floor.
    const age=extra?t-1:t;
+   const X=clover?tuftX:x,Z=clover?tuftZ:z;
+   // Two extra turns encode the round leaf profile in the angle.
+   const turn=clover?2*TAU+azimuth+2.094*petiole:angle;
    for(const u of (rows===2?[0,.54]:[0]))for(const side of [-1,1]){
-    p.push(x,z,u);q.push(angle,side*w*(1-.78*u),age,span);
+    p.push(X,Z,u);q.push(turn,side*(clover?.13:w*(1-.78*u)),age,span);
    }
-   p.push(x,z,1);q.push(angle,0,age,span);
+   p.push(X,Z,1);q.push(turn,0,age,span);
    indices.push(k,k+1,k+2);
    if(rows===2)indices.push(k+2,k+1,k+3,k+2,k+3,k+4);
   }
@@ -507,6 +551,44 @@ function meadowBlades(T,sky,scene,blossoms,bracken,sorrel,florets){
     const field=sin(X*.46+Z*.11)+.82*sin(Z*.78-X*.34);
     const edge=ramp(patch,patch*.63,sqrt(flower2));
     const w=edge*(.58+.44*m)*height*min(1,list[i+3]*2.);
+    // Group low evergreen sprays along the contours of a bank. Use
+    // the same surveyed cells and exclusions as the meadow, and fold
+    // them into the existing shrub draws only near the flight path.
+    if(!thin&&!snow&&flower2<(mobile?15:19)**2){
+     const steep=max(abs(a-b),abs(a-c),abs(b-d),abs(c-d));
+     const spread=ramp(.91,2.08,steep)*ramp(3.78,3.45,steep)
+      *ramp(mobile?15:19,mobile?9:12,sqrt(flower2))*ramp(.006,.18,list[i+3]);
+     if(spread>.015){
+      const count=mobile?4:6;
+      for(let j=0;j<count;j++){
+       const u=.1+.8*((m*17.1+j*.614)%1),v=.11+.78*((m*23.2+j*.37+j*j*.13)%1);
+       const H=landHeight(a,b,c,d,u,v);
+       if(H<.54)continue;
+       const px=x+2*u,pz=z-2*v,angle=TAU*(m+j*.382);
+       const seed=(m*7.38+.426*j)%1,ink=bankInks[id][seed>.68?1:0];
+       const variant=underwood[id][2+floor(2.99*((seed*4.83)%1))];
+       // Drooping willow fronds grow into the slope. Use broad,
+       // flowering elders in those pockets, with the same local inks.
+       const [name,span,rise]=coppice[variant===3?2:variant];
+       const size=spread*(.74+.35*seed+.15*sin(field+j))*height;
+       const width=1.74*size*span,h=size*rise,py=H+.29*h;
+       const style=leavesByName[name]+seed;
+       const red=.71*ink.r+.22*leaf.r,green=.72*ink.g+.28*leaf.g,blue=.93*ink.b+.034;
+       shrubs.put(px,py,pz,angle,width,h,1,style,red,green,blue,1);
+       sprays.put(px,py,pz,angle,width,h,1,style,red,green,blue,1);
+       if(flower2<64)shoots.put(px,py,pz,angle,width,h,1,style,red,green,blue,ramp(64,25,flower2));
+       if(j===1||j===3){
+        const tint=garden[seed>.43?2:1],bloom=size*(.79+.19*seed);
+        const flowers=flower2<(mobile?9:12)**2?blossoms:florets;
+        flowers.put(px,H+.41*bloom,pz,angle,bloom*.87,bloom,5,11+m,tint.r,tint.g,tint.b,1);
+       }
+       if(j===0||j===2){
+        const fern=size*(.8+.42*seed);
+        sorrel.put(px,H-.035,pz,angle,fern,fern*.93,4,seed,leaf.r,leaf.g,leaf.b,1);
+       }
+      }
+     }
+    }
     const group=snow?(m>.78&&field>.46?2:0):id===4?(m>.37?2:0):field>.13?4:wet?3:2;
     for(let j=0;j<group&&w>.015;j++){
      const X=.09+.82*((m*31.3+j*.36)%1),Z=.09+.82*((m*46.16+j*.61)%1),H=landHeight(a,b,c,d,X,Z);
