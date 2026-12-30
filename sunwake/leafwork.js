@@ -177,10 +177,12 @@ function leafPrints(T){
 
 // Full-size foliage is kept until its projected spread is small. These
 // constants also drive the CPU cull and the complementary far paint pass.
-const crownRange=(kind,size)=>min(148,(kind===4||kind===5?39:kind===6?56:81)+size*20);
+// Herbs use the meadow footprint, including its longer overhead reach.
+// Keep them eligible across the streamed tile until the root test.
+const crownRange=(kind,size)=>kind===4||kind===5?148:min(148,(kind===6?56:81)+size*20);
 const crownBlend=`
  float paintedShare(float k,float span,float depth){
-  float reach=min(148.,(k==4.||k==5.?39.:k==6.?56.:81.)+span*20.);
+  float reach=min(148.,(k==6.?56.:81.)+span*20.);
   return smoothstep(.81*reach,reach,depth);
  }
  float leafScreen(vec2 pixel){

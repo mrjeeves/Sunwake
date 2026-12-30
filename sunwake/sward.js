@@ -15,7 +15,24 @@ const fieldSurface=`
    +(uv.x>uv.y?d.y:d.z)*abs(uv.x-uv.y)+fold*2.*min(min(uv.x,uv.y),1.-max(uv.x,uv.y));
  }
 `;
+// Shared by the ground, woodland and garden passes. Rank is fixed at
+// planting, so the fade travels across a patch without forming a ring.
+const plantRankMin=.72,fullGrass=.69,grassReach=1+fullGrass;
+const plantBands=mobile=>mobile?{body:20,fine:14}:{body:25,fine:17};
+const plantBodyFloor=.22,plantFineFloor=.62;
+function plantFade(distance2,base,rank){
+ const range=base*mix(plantRankMin,1,rank);
+ if(distance2>=(grassReach*range)**2)return 0;
+ if(distance2<=(2*fullGrass*range)**2)return 1;
+ return ramp(grassReach,2*fullGrass,sqrt(distance2)/range);
+}
 const meadowFootprint=`
+ float rankedRange(float base,float rank){
+  return base*mix(${plantRankMin},1.,rank);
+ }
+ float bedReach(float dist,float eyeDist,bool fine){
+  return max(dist,eyeDist*(fine?${plantFineFloor}:${plantBodyFloor}));
+ }
  float meadowRange2(float horizontal,float dy){
   float y=max(0.,dy),t=y*y;
   float overhead=t/(12.+t);
@@ -191,9 +208,6 @@ const grassWind=`
 `;
 // Two unit tangents turn around a fixed root. Neither segment changes
 // length with the wind. x/y are the ground plane and z is lift.
-// Give the densest beds twice their former uninterrupted width. Keep
-// the same staggered fade length beyond it, including in Bellsong.
-const fullGrass=.69,grassReach=1+fullGrass;
 const bladeJoint=13;
 const grassBend=grassAir+grassWind+`
  float fullBedFade(float reach,float range){
@@ -270,12 +284,13 @@ function meadowBlades(T,sky,scene,batches){
  const gardens=meadowInks.map(([leaf,a,b,h])=>[new T.Color(leaf),new T.Color(a),new T.Color(b),h]);
  const lanes=sky.terrain.uniforms.lanes;
  const mobile=matchMedia('(pointer:coarse)').matches;
+ const bands=plantBands(mobile);
  // Base reach doubles as a physical trait in the shader. Extend the
  // dense layers independently so the original plants keep their habits.
  // [base reach, leaves per 2m square, blade half-width, starting capacity]
  const plots=mobile?
-  [[110,3,.05,2048],[60,5,.039,1024],[42,10,.032,640],[28,26,.028,320],[20,65,.023,192],[14,145,.021,96]]:
-  [[134,3,.047,4096],[73,5,.038,2048],[52,11,.031,896],[35,36,.026,448],[25,98,.022,256],[17,221,.019,128]];
+  [[110,3,.05,2048],[60,5,.039,1024],[42,10,.032,640],[28,26,.028,320],[bands.body,65,.023,192],[bands.fine,145,.021,96]]:
+  [[134,3,.047,4096],[73,5,.038,2048],[52,11,.031,896],[35,36,.026,448],[bands.body,98,.022,256],[bands.fine,221,.019,128]];
  const stretch=[1,1,1.12,1.44,grassReach,grassReach];
  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,lanes,apron:sky.terrain.uniforms.apron,rootRange:{value:1}},
   defines:{FINE_RANGE:plots[5][0].toFixed(1),INNER_RANGE:plots[4][0].toFixed(1)},
@@ -302,10 +317,10 @@ function meadowBlades(T,sky,scene,batches){
     // vertex of the shoot. Only the longest grass responds to load.
     float t=position.z,age=bend.z;
     float rank=fract(19.31*age+root.z);
-    float range=bend.w*(.72+.28*rank)*(bend.w>=100.?rootRange:1.);
+    float range=rankedRange(bend.w,rank)*(bend.w>=100.?rootRange:1.);
     bool fine=bend.w<=FINE_RANGE,dense=bend.w<=INNER_RANGE;
     float eyeDist=length(toEye);
-    float reach=max(dist,eyeDist*(fine?.62:dense?.22:.58));
+    float reach=dense?bedReach(dist,eyeDist,fine):max(dist,eyeDist*.58);
     if(reach>=range*stretch||ground<.17){
      gl_Position=vec4(0.,0.,2.,1.);return;
     }
@@ -504,7 +519,7 @@ function meadowBlades(T,sky,scene,batches){
   sphere.copy(geo.boundingSphere).applyMatrix4(mesh.matrixWorld);
   if(sphere.center.distanceToSquared(eye)>(sphere.radius+limit)**2||!frustum.intersectsSphere(sphere))return;
   const offset=mesh.matrixWorld.elements,origin=sky.U.chartOffset.value;
-  const patch=mobile?33:40,radius2=limit*limit;
+  const patch=bands.body*grassReach,radius2=limit*limit;
   for(let i=0;i<list.length;i+=12){
    const x=list[i]+offset[12],z=list[i+1]+offset[14];
    if(abs(z-1-eye.z)>limit||abs(x+1-eye.x)>limit)continue;
@@ -535,8 +550,8 @@ function meadowBlades(T,sky,scene,batches){
    // Far hills keep scattered leaves and flowers without rows of cards.
    const mature=banks&&!snow&&m>(mobile?.86:.8);
    const colonyRange=mature?(mobile?82:104)*(.86+.14*((17*m)%1)):patch;
-   const flower2=max(dist,distance2*.56);
-   if(flower2<colonyRange*colonyRange){
+   const body2=max(dist,distance2*plantBodyFloor**2),fine2=max(dist,distance2*plantFineFloor**2);
+   if(body2<colonyRange*colonyRange){
     const garden=gardens[id],leaf=garden[0],height=garden[3];
     const creek=id===3||id===8,wet=creek||id===5;
     const X=x+origin.x,Z=z+origin.y;
@@ -545,29 +560,32 @@ function meadowBlades(T,sky,scene,batches){
     // Group low evergreen sprays along the contours of a bank. Use
     // the same surveyed cells and exclusions as the meadow, and fold
     // them into the existing shrub draws only near the flight path.
-    if(!thin&&!snow&&flower2<(mobile?15:19)**2){
+    if(!thin&&!snow&&body2<patch*patch){
      const steep=max(abs(a-b),abs(a-c),abs(b-d),abs(c-d));
      const spread=ramp(.91,2.08,steep)*ramp(3.78,3.45,steep)
-      *ramp(mobile?15:19,mobile?9:12,sqrt(flower2))*ramp(.006,.18,power)*ramp(.43,.02,wear);
+      *ramp(.006,.18,power)*ramp(.43,.02,wear);
      if(spread>.015){
       const count=mobile?4:6;
       for(let j=0;j<count;j++){
+       const seed=(m*7.38+.426*j)%1,body=plantFade(body2,bands.body,seed);
+       if(!body)continue;
        const u=.1+.8*((m*17.1+j*.614)%1),v=.11+.78*((m*23.2+j*.37+j*j*.13)%1);
        const H=landHeight(a,b,c,d,u,v);
        if(H<.54)continue;
        const px=x+2*u,pz=z-2*v,angle=TAU*(m+j*.382);
-       const seed=(m*7.38+.426*j)%1,ink=bankInks[id][seed>.68?1:0];
+       const ink=bankInks[id][seed>.68?1:0];
        const variant=underwood[id][2+floor(2.99*((seed*4.83)%1))];
        // Drooping willow fronds grow into the slope. Use broad,
        // flowering elders in those pockets, with the same local inks.
        const [name,span,rise]=coppice[variant===3?2:variant];
-       const size=spread*(.74+.35*seed+.15*sin(field+j))*height;
+       const size=body*spread*(.74+.35*seed+.15*sin(field+j))*height;
        const width=1.74*size*span,h=size*rise,py=H+.29*h;
        const style=leavesByName[name]+seed;
        const red=.71*ink.r+.22*leaf.r,green=.72*ink.g+.28*leaf.g,blue=.93*ink.b+.034;
        shrubs.put(px,py,pz,angle,width,h,1,style,red,green,blue,1);
        sprays.put(px,py,pz,angle,width,h,1,style,red,green,blue,1);
-       if(flower2<64)shoots.put(px,py,pz,angle,width,h,1,style,red,green,blue,ramp(64,25,flower2));
+       const tips=plantFade(fine2,bands.fine,seed);
+       if(tips)shoots.put(px,py,pz,angle,width,h,1,style,red,green,blue,tips);
        if(j===1||j===3){
         const tint=garden[seed>.43?2:1],bloom=size*(.79+.19*seed);
         flowers.put(px,H+.41*bloom,pz,angle,bloom*.87,bloom,5,11+m,tint.r,tint.g,tint.b,1);
@@ -581,12 +599,16 @@ function meadowBlades(T,sky,scene,batches){
     }
     const group=snow?(m>.78&&field>.46?2:0):id===4?(m>.37?2:0):field>.13?4:wet?3:2;
     for(let j=0;j<group&&sizeAtCentre>.015;j++){
-     const range=mature&&j<2?colonyRange*(j?.79:1):patch*(.64+.36*((m*8.51+j*.37)%1));
-     if(flower2>=range*range)continue;
+     // A sparse pair of large plants carries colour out across the hill.
+     // The rest of the colony opens with the dense grass at its feet.
+     const rank=(m*8.51+j*.37)%1;
+     const fade=mature&&j<2?ramp(1,.58,sqrt(stand2)/(colonyRange*(j?.79:1))):
+      plantFade(body2,bands.body,rank);
+     if(!fade)continue;
      const X=.09+.82*((m*31.3+j*.36)%1),Z=.09+.82*((m*46.16+j*.61)%1),H=landHeight(a,b,c,d,X,Z);
      if(H<.4)continue;
      const px=x+2*X,pz=z-2*Z,angle=11*m+2.4*j;
-     const w=sizeAtCentre*(mature?(j===0?1.76:j===1?1.29:1):1)*ramp(range,range*.59,sqrt(flower2))
+     const w=sizeAtCentre*(mature?(j===0?1.76:j===1?1.29:1):1)*fade
       *(roadside&&lanes.value?ramp(.63,.13,laneWear(lanes.value,px,pz)):1);
      if(w<.025)continue;
      if(j===0||j===3){
@@ -610,7 +632,7 @@ function meadowBlades(T,sky,scene,batches){
    const outer=distance2>(bladeJoint+sphere.radius)**2;
    const last=stand2>limits[1]?0:5;
    for(let j=banks?0:1;j<=last;j++){
-    const d2=j===4?max(dist,distance2*.22**2):j===5?max(dist,distance2*.62**2):stand2;
+    const d2=j===4?body2:j===5?fine2:stand2;
     if(d2>limits[j]||j===5&&!finest)continue;
     const batch=outer&&distant[j]||layers[j];
     batch.put(x,z,m,list[i+3],a,b,c,d,list[i+8],list[i+9],list[i+10],id);

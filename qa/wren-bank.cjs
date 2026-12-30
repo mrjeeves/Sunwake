@@ -108,9 +108,10 @@ function rig(){
  // Simulate the full range of the budget controller at a fixed camera.
  // Check every instance attribute, not just the number of stems.
  window.steadyMeadow=()=>{
-  const {scene,sky}=world,initial=sky.fieldScale;
+  const {scene,sky}=world,initial=sky.fieldScale,tier=sky.quality;
   const plots=['meadow1','meadow2','meadow3','meadow4','meadow5',
-   'meadow2 outer','meadow3 outer','meadow4 outer','meadow5 outer','sorrel','florets'].map(name=>
+   'meadow2 outer','meadow3 outer','meadow4 outer','meadow5 outer','sorrel','florets',
+   'shrubs','brush','shoots','bough','sprays','tips','fir','fans','needles','ivy','fern','flowers','bracken'].map(name=>
    scene.getObjectByName('Garden '+name).geometry);
   const planted=geo=>geo.attributes.root.data.array.subarray(0,geo.instanceCount*12);
   const baseline=plots.map(geo=>planted(geo).slice());
@@ -132,13 +133,13 @@ function rig(){
   }
   try{
    for(const scale of [1.32,.68,1]){
-    sky.fieldScale=scale;draw();
+    sky.fieldScale=scale;sky.quality=scale<1?2:0;draw();
     for(const [i,geo] of plots.entries()){
      const a=planted(geo),b=baseline[i];
      if(a.length!==b.length||a.some((v,j)=>v!==b[j]))throw Error('Meadow shifted under load in patch '+i);
     }
    }
-  }finally{sky.fieldScale=initial;draw()}
+  }finally{sky.fieldScale=initial;sky.quality=tier;draw()}
   return baseline.map(a=>a.length/12);
  };
  // Exercise the actual wind function across a gust. A fixed camera
@@ -153,7 +154,7 @@ function rig(){
    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
    gl.attachShader(program,s);gl.deleteShader(s);
   }
-  shader(gl.VERTEX_SHADER,grassBend+`
+  shader(gl.VERTEX_SHADER,meadowFootprint+grassBend+`
    out vec3 p;
    uniform float offsetX;
    void main(){
@@ -171,6 +172,12 @@ function rig(){
     }
     p=arcAt(lean,i==0?0.:i==1?.54:1.,.54);
     if(gl_VertexID==0)p=vec3(fullBedFade(1.38,1.),fullBedFade(1.535,1.),fullBedFade(1.69,1.));
+    if(gl_VertexID==3||gl_VertexID==6){
+     bool fine=gl_VertexID==3;
+     float base=fine?17.:25.,r=rankedRange(base,.4);
+     float d=bedReach(sqrt(meadowRange2(289.,22.)),sqrt(773.),fine);
+     p=vec3(r,d,fullBedFade(d,r));
+    }
     gl_Position=vec4(p,1.);
    }`);
   shader(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(1.);}');
@@ -199,6 +206,12 @@ function rig(){
    if(gl.getError())throw Error('Wind readback failed');
    if(points[0]!==1||Math.abs(points[1]-.5)>.0001||points[2]!==0)throw Error('Short grass plateau');
    points.fill(0,0,3);
+   for(const [i,base,vertical] of [[9,17,plantFineFloor],[18,25,plantBodyFloor]]){
+    const dist2=max(meadowRange2(289,22),773*vertical**2);
+    if(abs(points[i]-base*.832)>.0001||abs(points[i+1]**2-dist2)>.001||
+       abs(points[i+2]-plantFade(dist2,base,.4))>.0001)throw Error('Grass and foliage diverged');
+    points.fill(0,i,i+3);
+   }
    if((parted?points[6]>-.55||points[15]<.55:points[6]||points[15])||points[24]||points[33])
     throw Error(label+' '+points.slice(0,36));
   }

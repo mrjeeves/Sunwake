@@ -41,7 +41,7 @@ function plantBatch(T,scene,geo,material,name,capacity){
 }
 function fieldStudy(T,sky,scene,camera){
  const timber=standingTimber(T);
- const mobile=matchMedia('(pointer:coarse)').matches;
+ const bands=plantBands(matchMedia('(pointer:coarse)').matches);
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{...sky.U,leaves:{value:leafPrints(T)}},
   vertexShader:sky.common+crownBlend+grassAir+grassWind+`
@@ -82,7 +82,9 @@ function fieldStudy(T,sky,scene,camera){
     p.xz=mat2(ca,sa,-sa,ca)*p.xz;
     bool herb=k==4.||k==5.;
     painted=herb?0.:paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
-    float fine=tone.w;
+    // Ivy keeps its hanging ropes. Grow the small folded leaves
+    // from their attachment points by opening the painted contour.
+    float fine=k==6.?1.:tone.w;
     float flex=(k==6.?.5-position.y:position.y+.5);
     // Interpolate the radius before normalising. Normalising at the
     // sockets pinned the light to the triangles on each side of a spray.
@@ -145,6 +147,7 @@ function fieldStudy(T,sky,scene,camera){
     vec2 leaf=brush.xy;
     if(seed>.5&&cell!=2.)leaf.x=1.-leaf.x;
     leafUV=vec4(brush.z>=3.?brush.xy:(vec2(mod(cell,4.),3.-floor(cell*.25))+.009+.982*clamp(leaf,0.,1.))*.25,brush.z,k);
+    if(k==6.&&brush.z==7.)leafUV.xy/=max(.001,tone.w);
     base=vec4(tone.rgb,dimensions.w);
     lobe=vec4(outward,brush.w);
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -160,6 +163,7 @@ function fieldStudy(T,sky,scene,camera){
     if(painted>0.&&leafScreen(gl_FragCoord.xy)<painted)discard;
     if(hidesPilot(wp,gl_FragCoord.xy))discard;
     float k=floor(leafUV.w+.5),part=floor(leafUV.z+.5);
+    if(k==6.&&part==7.&&leafUV.y>1.)discard;
     vec4 stamp=vec4(.62,.12,0.,1.);
     float depth=dryBrush.y;
     if(part<2.5){
@@ -434,6 +438,8 @@ function fieldStudy(T,sky,scene,camera){
     const i=roots[l],k=i*3,j=i*4;
     const cell=D[j+2],height=D[j+1]*scale,width=D[j]*scale,span=max(width,height);
     const distance2=focus.distanceToSquared(tmp.fromArray(P,k))*scale*scale;
+    const herb=cell===4||cell===5;
+    if(herb&&(!seen||plain&&((focus.x-tmp.x)**2+(focus.z-tmp.z)**2)>(bands.body*grassReach)**2))continue;
     const batch=kinds[cell],reach=crownRange(cell,span);
     if((!seen||distance2>reach*reach)&&distance2>shadeRange*shadeRange)continue;
     if(plain){tmp.x+=mtx[12];tmp.y+=mtx[13];tmp.z+=mtx[14]}
@@ -458,28 +464,23 @@ function fieldStudy(T,sky,scene,camera){
     if(cell===6){
      angle=-TAU*(a-floor(a))-(plain?0:atan2(mtx[8],mtx[10]));
     }
-    // Low plants keep their real leaves and petals. Thin the planting at
-    // its outer edge without introducing a second camera-facing image.
-    if(cell===4||cell===5){
-     const fade=ramp(reach,reach*(.57+.21*(seed%1)),sqrt(distance2));
-     if(fade<.012)continue;
-     tmp.y-=height*(1-fade)*(cell===5?.42:.36);
-     batches[batch].put(tmp.x,tmp.y,tmp.z,angle,width*fade,height*fade,cell,seed,C[k],C[k+1],C[k+2],1);
+    // Sample each clump once at its root. Fine shoots and fuller sprays
+    // follow the same two layers as the blades that surround them.
+    const rank=seed%1,socket=herb?height*(cell===5?.42:.36):0;
+    const dy=eye.y-tmp.y+socket;
+    const horizontal=(eye.x-tmp.x)**2+(eye.z-tmp.z)**2;
+    const ground2=meadowRange2(horizontal,dy),root2=horizontal+dy*dy;
+    const body=plantFade(max(ground2,root2*plantBodyFloor**2),bands.body,rank);
+    if(herb){
+     if(!body)continue;
+     batches[batch].put(tmp.x,tmp.y-socket*(1-body),tmp.z,angle,width*body,height*body,cell,seed,C[k],C[k+1],C[k+2],1);
      continue;
     }
-    batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],1);
-    if(batch===0||batch===2){
-     const scale=(mobile?.87:1)*(1-.14*sky.quality+.49*max(0,sky.fieldScale-1))*(.87+.26*(seed%1));
-     const full=min(83,23+13.2*span)*scale;
-     if(distance2<full*full){
-      const fade=ramp(full,full*.69,sqrt(distance2));
-      batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],fade);
-     }
-     const end=min(57,12+8.75*span)*scale;
-     if(distance2<end*end){
-      const fade=ramp(end,end*.715,sqrt(distance2));
-      batches[shrub?9:batch+1].put(tmp.x,tmp.y,tmp.z,batch===2?a+2.51:angle,width,height,cell,seed,C[k],C[k+1],C[k+2],fade);
-     }
+    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),bands.fine,rank);
+    batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],cell===6?tips:1);
+    if(body&&(batch===0||batch===2)){
+     batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],body);
+     if(tips)batches[shrub?9:batch+1].put(tmp.x,tmp.y,tmp.z,batch===2?a+2.51:angle,width,height,cell,seed,C[k],C[k+1],C[k+2],tips);
     }
    }
   }

@@ -46,15 +46,30 @@ function rig(){
   for(const name of ['bough','shrubs']){
    const geo=scene.getObjectByName('Garden '+name).geometry;
    const {root,dimensions}=geo.attributes;
-   let point,span,angle,kind;
+   let point,span,angle,kind,rank;
    for(let i=0;i<geo.instanceCount;i++){
     if(dimensions.getX(i)<.75)continue;
     point=new T.Vector3().fromBufferAttribute(root,i);
     span=Math.max(dimensions.getX(i),dimensions.getY(i));
-    kind=dimensions.getZ(i);angle=root.getW(i);break;
+    kind=dimensions.getZ(i);angle=root.getW(i);rank=dimensions.getW(i)%1;break;
    }
    if(!point)throw Error('Missing test '+name);
    const end=crownRange(kind,span),distances=[5,17,38,.76*end,.94*end,end-.1,end+.1];
+   const bands=plantBands(matchMedia('(pointer:coarse)').matches);
+   const layers=[[name==='bough'?'tips':'shoots',bands.fine,plantFineFloor],
+                 [name==='bough'?'sprays':'brush',bands.body,plantBodyFloor]];
+   const weight=(d,base,vertical)=>plantFade(max(meadowRange2(d*d*(1-back.y**2),d*back.y),
+     (d*vertical)**2),base,rank);
+   // Include the two half-open poses, even if the camera is pitched.
+   for(const [,base,vertical] of layers){
+    let lo=0,hi=end;
+    for(let j=0;j<18;j++){
+     const d=(lo+hi)*.5;
+     if(weight(d,base,vertical)>.5)lo=d;else hi=d;
+    }
+    distances.push((lo+hi)*.5);
+   }
+   distances.sort((a,b)=>a-b);
    const tmp=new T.Vector3();
    try{
     for(const d of [...distances,...distances.reverse()]){
@@ -68,6 +83,15 @@ function rig(){
       found++;
      }
      if(found!==Number(d<end))throw Error(name+' count '+found+' at '+d+' of '+end+' actual '+tmp.setFromMatrixPosition(camera.matrixWorld).distanceTo(point));
+     for(const [layer,base,vertical] of layers){
+      const detail=scene.getObjectByName('Garden '+layer).geometry;
+      const {root,tone}=detail.attributes;
+      let value=0;
+      for(let j=0;j<detail.instanceCount;j++)if(root.getW(j)===angle&&tmp.fromBufferAttribute(root,j).distanceTo(point)<.001)
+       value+=tone.getW(j);
+      const expected=weight(d,base,vertical);
+      if(abs(value-expected)>.001)throw Error(layer+' at '+d+': '+value+' vs '+expected);
+     }
      checked++;
     }
    }finally{
