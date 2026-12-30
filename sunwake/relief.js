@@ -164,7 +164,9 @@ function reliefPaint(T,U,common){
    void main(){
     wp=(modelMatrix*vec4(position,1.)).xyz;
     float reach=distance(wp.xz,cameraPosition.xz)+apron;
-    wp.y-=masonry>1.5?1.35+49.*(1.-smoothstep(130.,178.,reach)):50.*smoothstep(162.,187.,reach);
+    // The low shelf has to meet the roots before the upper surface
+    // falls away. Leaving both surfaces low cuts a trench under the trees.
+    wp.y-=masonry>1.5?1.35+49.*(1.-smoothstep(130.,162.,reach)):50.*smoothstep(162.,187.,reach);
     N=normalize(mat3(modelMatrix)*normal);
     stone=color;grass=meadow;climateW=climate;
     petalA=bloomA[int(garden)];petalB=bloomB[int(garden)];
@@ -499,7 +501,7 @@ function reliefPaint(T,U,common){
      vec3 leaf=mix(grass,pastureDye,.46*summer);
      vec3 velvet=mix(leaf*vec3(.54,.79,.89),leaf*vec3(1.02,1.1,.78),stand);
      vec3 bed=velvet*(.53+.59*sun+.18*filigree+.12*dust)+vec3(.034,.066,.103)*(1.-sun);
-     col=mix(col,bed,meadow*(.84-.17*mid));
+     col=mix(col,bed,meadow*(.84-.06*mid));
      float softness=(.54+.46*direct)*(1.+.36*mid);
      float grain=(ink.g*(.74+.53*ripple)-.89*ink.r)*(.98+.39*farField);
      col+=meadow*softness*(vec3(.255,.241,.103)*grain+vec3(.072,.074,.013)*stand);
@@ -511,15 +513,15 @@ function reliefPaint(T,U,common){
      float growth=.35*hill.g+.3*strokes.g+.27*colony+.24*streak-.11*hill.r;
      float hollow=1.-smoothstep(.23,.48,growth);
      float lip=smoothstep(.49,.69,growth);
-     col+=meadow*mid*((leaf*vec3(.21,.29,.08)+vec3(.087,.069,.024))*lip*(.56+.6*sun)
-             -col*vec3(.34,.28,.106)*hollow);
+     col+=meadow*mid*((leaf*vec3(.15,.22,.08)+vec3(.061,.054,.021))*lip*(.56+.6*sun)
+             -col*(vec3(.21,.095,.024)+vec3(.31,.26,.096)*hollow)+vec3(.006,.021,.023));
      // The blue channel is filtered petal coverage. As individual stems
      // disappear, let groups read as one dab on the wider brush plate.
      // Sampling both fixed scales avoids crawling dots on a fast bank.
      float drifts=smoothstep(26.,94.,dist);
-     float flecks=max(strokes.b*(1.-.55*farField),hill.b*drifts*.79);
+     float flecks=max(strokes.b*(1.-.43*farField),hill.b*drifts*.91);
      float bank=smoothstep(.36,.69,.6*colony+.22*streak+.18*foldHue);
-     float coverage=smoothstep(.042,.5-.25*farField,flecks);
+     float coverage=smoothstep(.038,.42-.2*farField,flecks);
      flowers=meadow*coverage*(.54+.46*bank)*smoothstep(10.,31.,dist)*(1.-smoothstep(199.,304.,dist));
      float dye=smoothstep(.38,.65,.44*streak+.32*foldHue+.24*hill.r);
      blossom=mix(petalA,petalB,dye)*(.83+.59*sun)+vec3(.115,.097,.069);
@@ -565,13 +567,9 @@ function reliefPaint(T,U,common){
     col*=mix(vec3(1.),vec3(.45,.549,.819),night);
 
     float toward=pow(max(0.,dot(-eye,sunDir)),10.);
-    float valley=exp(-max(0.,h)*.107)*smoothstep(14.,103.,dist);
-    float fog=1.-exp(-max(0.,dist-7.)*(.0049+.004*storm));
-    vec3 blue=mix(vec3(.341,.491,.781),vec3(.107,.196,.437),night);
-    vec3 haze=mix(blue,mist()+.092*solar(),min(1.,.14+.72*toward+.52*valley+.35*smoothstep(78.,239.,dist)));
-    col=mix(col,haze,min(1.,fog+.09*valley));
-    col+=solar()*toward*smoothstep(12.,97.,dist)*.14*(1.-night);
-    col=mix(col,mist(),smoothstep(212.,358.,dist));
+    vec4 air=valleyAir(dist,h,toward);
+    col=col*air.w+air.rgb;
+    col+=solar()*toward*smoothstep(12.,97.,dist)*.11*(1.-night)*air.w;
     col=mix(col,col*vec3(.706,.779,.994)+vec3(.044,.064,.129),storm*.652);
     gl_FragColor=vec4(col,1.);
    }`});

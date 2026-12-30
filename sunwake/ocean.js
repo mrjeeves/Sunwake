@@ -127,6 +127,16 @@ function seaLight(T,camera){
   return mix(fog,vec3(.105,.151,.302)+fog*vec3(.17,.21,.19),smoothstep(.55,.96,night));
  }
  vec3 solar(){return mix(vec3(1.,.766,.453),vec3(.59,.911,1.),night);}
+ // Premultiplied air colour and the fraction of local pigment visible
+ // through it. The land, bark and all three crown passes share this curve.
+ vec4 valleyAir(float d,float altitude,float sunward){
+  float low=exp(-max(0.,altitude)*.107)*smoothstep(14.,103.,d);
+  float fog=min(.96,1.-exp(-max(0.,d-7.)*(.00425+.0046*storm))+.082*low);
+  vec3 blue=mix(vec3(.341,.491,.781),vec3(.107,.196,.437),night);
+  vec3 air=mix(blue,mist()+.092*solar(),min(1.,.14+.72*sunward+.52*low+.35*smoothstep(78.,239.,d)));
+  float wash=smoothstep(240.,366.,d);
+  return vec4(mix(air*fog,mist(),wash),(1.-fog)*(1.-wash));
+ }
  `;
  const quad=`
  varying vec2 screen;

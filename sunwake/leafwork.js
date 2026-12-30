@@ -180,6 +180,15 @@ function leafPrints(T){
 // Herbs use the meadow footprint, including its longer overhead reach.
 // Keep them eligible across the streamed tile until the root test.
 const crownRange=(kind,size)=>kind===4||kind===5?148:min(148,(kind===6?56:81)+size*20);
+// A large branch can still span forty pixels over the next hill. Keep
+// its supporting sprays until then, without sending the twigs, individual
+// leaves or flowers that far. Small plants still follow the grass.
+function crownSupport(body,dist2,span,rank,shrub){
+ if(body===1||span<.78)return body;
+ const end=min(shrub?74:116,(shrub?34:39)+span*16)*(phonePlants?.76:1)*(.88+.12*rank);
+ if(dist2>=end*end)return body;
+ return max(body,ramp(end,.69*end,sqrt(dist2)));
+}
 const crownBlend=`
  float paintedShare(float k,float span,float depth){
   float reach=min(148.,(k==6.?56.:81.)+span*20.);
@@ -223,9 +232,9 @@ function branchForm(T,type){
    const t=(j+.21+.36*r())/count;
    const a=j*2.399+.48*r()+(veil?3.85:detail?1.7:0),dx=cos(a),dz=sin(a);
    const y=shrub?-.425:-.093;
-   const reach=(shrub?.48:.568)*(1-.683*t*t)*(.87+.24*r());
-   const rise=(shrub?.51+.422*t:-.059+.771*t)+.127*(r()-.5);
-   const width=(shrub?.263:.321)*(.83+.28*r())*(1-.22*t)*(veil?1.22:1)*(phonePlants?1.28:1);
+   const reach=(shrub?.51:.62)*(1-.57*t*t)*(.87+.24*r());
+   const rise=(shrub?.51+.422*t:-.115+.859*t)+.127*(r()-.5);
+   const width=(shrub?.282:.369)*(.83+.28*r())*(1-.18*t)*(veil?1.22:1)*(phonePlants?1.28:1);
    const roll=.51*sin(4*a)+.39*(r()-.5),bow=(shrub?.133:.097)+.056*r();
    // Twist around the midrib. The gently drooping margins cross the
    // next layer instead of forming a horizontal disc in the distance.
@@ -238,7 +247,7 @@ function branchForm(T,type){
    };
    // The intermediate veil survives after the twigs fade. Give the
    // broadest sprays a midrib so they keep their arc in silhouette.
-   if(veil&&j%2===0){
+   if(!detail&&j%2===(veil?0:1)){
     const k=point(...pointAt(.52,0),.5,.52,0,.52);
     for(const [t,u] of [[0,-1],[0,1],[1,1],[1,-1]])point(...pointAt(t,u),.5+.5*u,t,0,t);
     for(let i=0;i<4;i++)faces.push(k,k+1+i,k+1+(i+1)%4);

@@ -136,10 +136,7 @@ function fieldStudy(T,sky,scene,camera){
     // view-dependent wash over the branch, as in the creek renderer.
     float beam=max(0.,dot(ray/max(.001,depth),sunDir));
     float through=beam*beam*beam*beam;
-    float low=exp(-max(0.,wp.y)*.107)*smoothstep(14.,103.,depth);
-    float fog=min(.94,1.-exp(-max(0.,depth-3.)*(.009+.005*storm))+.1*low);
-    vec3 haze=mix(vec3(.254,.435,.58),vec3(.98,.813,.548),.8*through*beam*beam);
-    aerial=vec4(mix(haze,mist(),smoothstep(73.,196.,depth))*fog,1.-fog);
+    aerial=valleyAir(depth,wp.y,through*through);
     dryBrush.x=through;
     dryBrush.y=depth;
     dryBrush.w=n((rest.xz+chartOffset+rest.y*vec2(.31,-.42))*1.5);
@@ -313,7 +310,7 @@ function fieldStudy(T,sky,scene,camera){
     col*=.89+.13*stamp.r;
     col*=1.-.16*smoothstep(.57,.97,base.g)*smoothstep(.39,.78,base.r);
     col-=.71*max(vec3(0.),col-(part==3.?.945:.835));
-    col=(col*aerial.w+aerial.rgb)*mix(vec3(1.),vec3(.39,.53,.79),night);
+    col=col*mix(vec3(1.),vec3(.39,.53,.79),night)*aerial.w+aerial.rgb;
     gl_FragColor=vec4(col,.39);
    }
   `});
@@ -478,8 +475,9 @@ function fieldStudy(T,sky,scene,camera){
     }
     const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),bands.fine,rank);
     batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],cell===6?tips:1);
-    if(body&&(batch===0||batch===2)){
-     batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],body);
+    if(batch===0||batch===2){
+     const support=crownSupport(body,distance2,span,rank,shrub);
+     if(support)batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],support);
      if(tips)batches[shrub?9:batch+1].put(tmp.x,tmp.y,tmp.z,batch===2?a+2.51:angle,width,height,cell,seed,C[k],C[k+1],C[k+2],tips);
     }
    }

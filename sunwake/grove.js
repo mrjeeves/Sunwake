@@ -176,7 +176,7 @@ function foliagePaint(T,U,common){
      // Transfer that detail into the ground pigment as they recede.
      float low=1.-smoothstep(.82,1.71,growth*sizeType.y);
      float overhead=smoothstep(.34,.82,abs(eye.y));
-     growth*=1.-low*overhead;
+     growth*=(1.-low*overhead)*mix(1.13,1.,low);
     }
     // Skip orientation and wind for crowns fully represented in 3D,
     // hidden low sprays, and exhausted tiles.
@@ -262,19 +262,18 @@ function foliagePaint(T,U,common){
     // Violet undersides and small broken crescents of sun on the crowns.
     float skyEdge=smoothstep(.62,.77,art.g+.22*value)*(1.-shade);
     col+=mix(vec3(.028,.012,.046)*(1.-smoothstep(.32,.68,value)),vec3(.128,.092,.023),skyEdge)*(1.-.85*night);
-    float fog=1.-exp(-max(0.,dist-10.)*(.013-.0068*bay+.005*storm));
-    fog=mix(fog,1.,smoothstep(126.+bay*94.,190.+bay*169.,dist));
-    vec3 fogColor=mix(mist()+solar()*.071,mix(vec3(.479,.532,.747),vec3(.16,.226,.491),night),.685*(1.-towards*.87)*(1.-smoothstep(68.,168.,dist)));
     if(bay>.5){
      // Match the haze and wind-shadow of the land under these crowns.
      // Opaque sunset-coloured trees otherwise read as bright cutouts.
-     float low=exp(-max(0.,wp.y)*.107)*smoothstep(14.,103.,dist);
-     vec3 ridge=mix(vec3(.341,.491,.781),vec3(.107,.196,.437),night);
-     fogColor=mix(ridge,mist()+.092*solar(),min(1.,.14+.72*towards+.52*low+.35*smoothstep(78.,239.,dist)));
-     fog=min(.91,1.-exp(-max(0.,dist-7.)*(.0049+.004*storm))+.09*low);
-     col+=.053*solar()*towards;
+     vec4 air=valleyAir(dist,wp.y,towards);
+     col=(col+.053*solar()*towards)*air.w+air.rgb;
+    }else{
+     float fog=1.-exp(-max(0.,dist-10.)*(.013+.005*storm));
+     fog=mix(fog,1.,smoothstep(126.,190.,dist));
+     vec3 fogColor=mix(mist()+solar()*.071,mix(vec3(.479,.532,.747),vec3(.16,.226,.491),night),.685*(1.-towards*.87)*(1.-smoothstep(68.,168.,dist)));
+     col=mix(col,fogColor,fog);
     }
-    gl_FragColor=vec4(mix(col,fogColor,fog),coverage);
+    gl_FragColor=vec4(col,coverage);
    }`});
  mat.alphaToCoverage=true;
  mat.userData.foliage=true;

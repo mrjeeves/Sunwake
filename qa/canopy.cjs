@@ -53,6 +53,7 @@ function rig(){
    let point,span,angle,kind,rank;
    for(let i=0;i<geo.instanceCount;i++){
     if(dimensions.getX(i)<.75)continue;
+    if(name==='bough'&&Math.max(dimensions.getX(i),dimensions.getY(i))<3)continue;
     point=new T.Vector3().fromBufferAttribute(root,i);
     span=Math.max(dimensions.getX(i),dimensions.getY(i));
     kind=dimensions.getZ(i);angle=root.getW(i);rank=dimensions.getW(i)%1;break;
@@ -62,8 +63,12 @@ function rig(){
    const bands=plantBands(matchMedia('(pointer:coarse)').matches);
    const layers=[[name==='bough'?'tips':'shoots',bands.fine,plantFineFloor],
                  [name==='bough'?'sprays':'brush',bands.body,plantBodyFloor]];
-   const weight=(d,base,vertical)=>plantFade(max(meadowRange2(d*d*(1-back.y**2),d*back.y),
-     (d*vertical)**2),base,rank);
+   const weight=(d,base,vertical)=>{
+    const body=plantFade(max(meadowRange2(d*d*(1-back.y**2),d*back.y),(d*vertical)**2),base,rank);
+    return base===bands.body?crownSupport(body,d*d,span,rank,name==='shrubs'):body;
+   };
+   if(name==='bough'&&span>=3&&weight(phonePlants?38:51,bands.body,plantBodyFloor)<.98)
+    throw Error('Missing supporting branches at mid distance');
    // Include the two half-open poses, even if the camera is pitched.
    for(const [,base,vertical] of layers){
     let lo=0,hi=end;
@@ -103,7 +108,31 @@ function rig(){
    }
   }
   if(leaves.size<6||shrubs.size<6)throw Error('Repetitive planting');
-  return {checked,roots,leaves:leaves.size,shrubs:shrubs.size};
+  // Reconstruct the original near-field plant from each distant root.
+  // This catches chart sign errors and mismatches at negative coordinates.
+  const ridge=scene.getObjectByName('Garden ridge').geometry;
+  const {stand,hue}=ridge.attributes,eye=new T.Vector3().setFromMatrixPosition(saved);
+  const offset=U.chartOffset.value;
+  let far=0,broad=0,narrow=0;
+  for(let i=0;i<ridge.instanceCount;i++){
+   const x=stand.getX(i),z=stand.getZ(i),h=stand.getW(i),kind=hue.getW(i);
+   const span=.44+kind-floor(kind);
+   if(!(h>0&&h<14&&span>.54&&span<1.43&&Number.isFinite(stand.getY(i))))throw Error('Bad skyline dimensions');
+   const u=floor((x-6)*.5),v=floor((-z-35)*.5);
+   // A float32 root on the last millimetre can round up to the next cell.
+   const matches=(a,b)=>abs(2*(a+landHash(5*b,a))+6-x)<.002&&abs(2*(b+landHash(-a,b))+35+z)<.002;
+   if(!matches(u,v)&&!matches(u-1,v)&&!matches(u,v-1)&&!matches(u-1,v-1))
+    throw Error('Crown moved across planting grid '+[x,z]);
+   if(railway.trackside(x-6,-z-35)?.d<6.198)throw Error('Skyline crosses railway');
+   const distance=hypot(x-offset.x-eye.x,z-offset.y-eye.z);
+   if(distance>210&&distance<320){
+    far++;
+    if(span>1)broad++;
+    if(span<.85)narrow++;
+   }
+  }
+  if(!broad||!narrow)throw Error('Missing stand variety on distant ridge');
+  return {checked,roots,leaves:leaves.size,shrubs:shrubs.size,far,broad,narrow};
  };
  window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
  // Project a patch of receivers through the game's actual visibility shader.
@@ -308,7 +337,7 @@ function rig(){
   const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
   if(stress)sync();
   count={};
-  const summarize=a=>[.5,.95].map(p=>a.length?+a.sort((a,b)=>a-b)[floor((a.length-1)*p)].toFixed(2):null);
+  const summarize=a=>[.5,.95,.99].map(p=>a.length?+a.sort((a,b)=>a-b)[floor((a.length-1)*p)].toFixed(2):null);
   let last=performance.now(),begin=last;
   for(let i=0;i<n;i++){
    if(!stress)await wait();
@@ -359,9 +388,10 @@ function rig(){
     const geo=scene.getObjectByName('Garden '+name)?.geometry;
     if(geo)samples[name]=geo.instanceCount+(scene.getObjectByName('Garden '+name+' outer')?.geometry.instanceCount||0);
    }
-   return {...samples,triangles:info.render.triangles,gl:gl.getError()};
+   return {...samples,streaming:sky.terrain.uniforms.apron.value,triangles:info.render.triangles,gl:gl.getError()};
   };
-  return {id,high,interval:stress?undefined:interval,submit,plants,triangles,calls,foliage,
+  const late=stress?undefined:rows.filter(([ms])=>ms>1000/30+.3).length;
+  return {id,high,interval:stress?undefined:interval,late,submit,plants,triangles,calls,foliage,
     ...(stress?{batch:summarize(batch)}:{gpu:summarize(gpu),totals}),gl:gl.getError()};
  };
 }
@@ -371,7 +401,8 @@ function rig(){
   const html=src.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
    .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
    .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
-  const viewport=tablet?{width:1024,height:768}:portrait?{width:390,height:844}:phone?{width:844,height:390}:{width:1280,height:768};
+  const viewport=tablet?{width:1024,height:768}:portrait?{width:390,height:844}:phone?{width:844,height:390}:
+   process.env.HD?{width:1920,height:1080}:{width:1280,height:768};
   const p=await b.newPage({viewport,deviceScaleFactor:touch?2:1,isMobile:touch,hasTouch:touch,offline:true});
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,450))});
   p.on('console',m=>{if(m.type()==='error'||m.text().includes('GL_INVALID')){errors.push(m.text().slice(-900));console.log(errors.at(-1))}});
@@ -393,6 +424,8 @@ function rig(){
     }
     if(process.env.SHOTS){
      const shots=high?[['vista',-31,38,-.27],['hill',-19,14,-.31,.28]]:[['trail',-16,.2,.02],['brush',-4,-.83,.028,.79]];
+     if(high&&process.env.HD)shots.push(['valley',-27,16,-.21,.44],['distance',-22,20,-.17,-.83],['ridge',-29,17,-.18,1.4],
+       ['meadow',-16,5,-.21,.44,-210],['margin',-18,1,-.19,.44,-100]);
      if(process.env.TOUR)shots.push(...(high?[['orchard',-32,22,-.44,.18],['canopy',-38,11,-.12,.39]]:[['grove',3,2.9,.12,.11],['bank',-19,1.6,-.09,-.36]]));
      if(process.env.TOUR&&!high)shots.push(['meadow',-18,-1.1,-.18,.33,15],['slope',-7,-4.6,-.56,-.21,28],['glade',-11,-2.8,-.34,.19,-12]);
      if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);
@@ -402,10 +435,17 @@ function rig(){
       let sample=await p.evaluate(a=>pose(...a),opts);
       assert(!sample.missing,'Missing bell island');
       assert.equal(sample.gl,0);
-      if(opts[5]!=null){
-       // Wait for the streamed terrain around the new site.
-       sample=await p.evaluate(async a=>{for(let i=0;i<26;i++){await new Promise(requestAnimationFrame);pose(...a)}return pose(...a)},opts);
-       if(!process.env.BASE)assert(sample.meadow0>0,'Missing ground cover across the water');
+      if(opts[5]!=null||sample.streaming>0){
+       // A jump across a valley can invalidate the entire near field.
+       sample=await p.evaluate(async a=>{
+        for(let i=0;i<160;i++){
+         await new Promise(requestAnimationFrame);
+         const view=pose(...a);
+         if(!view.streaming)return view;
+        }
+        throw Error('Terrain still streaming');
+       },opts);
+       if(!process.env.BASE&&opts[5]!=null)assert(sample.meadow0>0,'Missing ground cover across the water');
       }
       if(!process.env.BASE&&id===6&&key==='below')assert(sample.meadow4&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
       if(key==='below'||key==='banking')console.log(key,id,sample);

@@ -561,8 +561,8 @@ function meadowBlades(T,sky,scene,batches){
    const snow=id===2||id===9&&sphere.center.y>15;
    // Mature colonies have the same larger silhouette all the way in.
    // Far hills keep scattered leaves and flowers without rows of cards.
-   const mature=banks&&!snow&&m>(mobile?.86:.8);
-   const colonyRange=mature?(mobile?82:104)*(.86+.14*((17*m)%1)):patch;
+   const mature=banks&&!snow&&m>(phonePlants?.8:mobile?.73:.62);
+   const colonyRange=mature?(mobile?85:105)*(.86+.14*((17*m)%1)):patch;
    const body2=max(dist,distance2*plantBodyFloor**2),fine2=max(dist,distance2*plantFineFloor**2);
    if(body2<colonyRange*colonyRange){
     const garden=gardens[id],leaf=garden[0],height=garden[3];
@@ -632,7 +632,7 @@ function meadowBlades(T,sky,scene,batches){
        sorrel.put(px,H-.044,pz,angle,size*(creek?.57:1.06),size*(creek?1.45:.84),4,m,leaf.r,leaf.g,leaf.b,1);
       }
      }else if((field>-.15||id===4)&&m>.21){
-      const colour=garden[m>.68||j===2?2:1],h=w*(.87+.29*((m*7+j*.313)%1));
+      const colour=garden[rank>.55||j===2?2:1],h=w*(.87+.29*((m*7+j*.313)%1));
       flowers.put(px,H+.49*h,pz,angle,h*1.02,h*1.21,5,11+m,colour.r,colour.g,colour.b,1);
      }
     }

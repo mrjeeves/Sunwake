@@ -180,7 +180,8 @@ function highlands(T,sky,group,id){
    const nx=west-east,nz=north-south,scale=1/hypot(nx,2*stride,nz);
    normals.push(nx*scale,2*stride*scale,nz*scale);
    const bowl=clamp((east+west+north+south-4*h)*.065,-.055,.27);
-   const id=bed(tints,meadow,climate,X,S,bowl);
+   const patch=detailHill(X+12,S,13);
+   const id=bed(tints,meadow,climate,X,S,bowl,patch);
    gardens.push(id);
    if(r===n||t===n)continue;
    const far=heights[k+side+1];
@@ -254,13 +255,13 @@ function highlands(T,sky,group,id){
    }
    const dx=landHash(5*v,u),ds=landHash(-u,v),xx=x+dx*stride,z=-s-ds*stride;
    const base=landHeight(h,east,north,far,dx,ds);
-   const patch=detailHill(X+12,S,13),jitter=landHash(v+13,u),paint=biomePaint[id];
+   const jitter=landHash(v+13,u),paint=biomePaint[id];
    // The rock face is the ridge itself. Scree collects on low slopes
    // under a cliff. No detached pinnacles on the vertical walls.
    const ice=id===2||id===9,sandstone=id===4;
    // Wind combs the grasses in bands. Follow the actual four triangles
    // under each patch, including the folded centre of a steep tile.
-   const flow=sin(S*.139+X*.251+patch*13+.58*sin(X*.32));
+   const flow=woodlandFlow(X,S,patch);
    const shelter=patch+.14*flow;
    const tileSlope=max(abs(h-east),abs(h-north),abs(east-far),abs(north-far));
    const grassLine=ice?18:id===7?24:sandstone?27:37+3*shelter;
@@ -326,8 +327,7 @@ function highlands(T,sky,group,id){
    }
    if(!ice&&!sandstone&&grade<1.5&&base>1.14&&base<22&&shelter>.54&&m<.52){
     // The taller trees collect on the leeward slope in small, uneven copses.
-    const tall=id===1||id===3||id===8;
-    const H=(2.87+5.04*jitter)*(tall?1.3:1);
+    const H=woodlandHeight(id,jitter);
     const family=(.87*patch+.26*jitter+.14*dx+.19*flow+.05)%1;
     wildTree(trees,grove,id,xx,base,z,H,m,family);
     if(jitter>.63&&flow<-.08){
@@ -566,7 +566,7 @@ function highlands(T,sky,group,id){
    const scale=(coarse?.83:1)*(1-.15*sky.quality);
    const far=d>(92*scale)**2;
    const count=far?runs.far:d>(61*scale)**2?runs.trunk:d>(29*scale)**2?runs.limbs:runs.full;
-   geo.setDrawRange(far?runs.full:0,count);limbs.visible=count>0&&d<148**2;
+   geo.setDrawRange(far?runs.full:0,count);limbs.visible=count>0&&d<178**2;
   }
   if(crowns)crowns.visible=d<195**2;
   return tile;
@@ -691,7 +691,7 @@ function clearance(id,x,s,height){
 function terrainPigment(T){
  const colours=biomePaint.map(p=>p.map(s=>new T.Color(s)));
  // Interpolate pigment and snowline, never a discrete region id.
- function bed(pos,meadow,climate,X,S,bowl){
+ function bed(pos,meadow,climate,X,S,bowl,patch=detailHill(X+12,S,13)){
   const o=zoneAt(X,S),w=passageAt(X,S),k=o?o.id:w,f=o?ramp(0,94,oceanDistance(X,S,o)):1;
   const a=colours[k],b=colours[w],v=detailHill(X-22,S,15);
   for(const c of ['r','g','b']){
@@ -699,7 +699,9 @@ function terrainPigment(T){
    meadow.push(mix(mix(a[1][c],a[2][c],v),mix(b[1][c],b[2][c],v),f));
   }
   const frost=i=>i===2?4:i===9?18:i===7?25:54;
-  climate.push(mix(frost(k),frost(w),f),mix(+(k===4),+(w===4),f),1-bowl);
+  // Carry the soft shadow under a stand through both ground meshes.
+  const shade=(k===4||k===2?0:.155)*ramp(.4,.76,patch);
+  climate.push(mix(frost(k),frost(w),f),mix(+(k===4),+(w===4),f),1-bowl-shade);
   return f<.5?k:w;
  }
  return bed;
