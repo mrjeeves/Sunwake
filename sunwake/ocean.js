@@ -918,7 +918,7 @@ function seaLight(T,camera){
        float finishId=floor(paintKind+.5);
        float gate=1.-smoothstep(81.,151.,d);
        vec2 uv=masonryCoord.xy;
-       if((finishId>19.5&&finishId<37.5)||finishId==46.){
+       if((finishId>19.5&&finishId<37.5)||finishId==46.||finishId==47.){
         vec3 printColor=pigmentAt(finishId==30.?23.:finishId-20.,roundover.xy);
         col=printColor*(.27+.98*col);
        }else if(finishId==81.){

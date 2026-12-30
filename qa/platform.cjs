@@ -86,6 +86,29 @@ function fixture(){
    probe(6*d,2.42,0,-2.9*d,0,0,null);
   }
   probe(2.24,2.2,.39,0,1,0,2.84-2.2);
+  // Sample finished surfaces on the streamed station, including faces
+  // that are only visible from the end of a platform or from above.
+  function finish(start,end,expected){
+   const from=at(...start),delta=at(...end).sub(from),length=delta.length();
+   const ray=new THREE.Raycaster(from,delta.normalize(),0,length);
+   const hit=ray.intersectObject(board.parent,true)[0];
+   const kind=hit?.object.geometry.attributes.masonry?.getX(hit.face.a);
+   if(kind!==expected)throw Error('Finish at '+[name,...start]+' expected '+expected+' got '+kind);
+   if(expected===47&&start[1]>end[1]&&hit.face.normal.y<.99)throw Error('Parcel lid faces down');
+  }
+  for(const d of [-1,1]){
+   for(const z of [1.51,-1.55]){
+    finish([4.4*d,1,z],[4*d,1,z],19);
+    finish([4.4*d,.45,z],[4*d,.45,z],89);
+   }
+   finish([3.86*d,.28,-.68],[3.3*d,.28,-.68],46);
+   finish([1.5*d,1,-.68],[1.5*d,.5,-.68],19);
+   finish([3.6*d,.68,-.68],[3*d,.68,-.68],47);
+   for(let j=1;j<=3;j++){
+    finish([j*d,1.76,-.68],[j*d,.62,-.68],47);
+    for(const z of [.1,-1.35])finish([j*d,.68,z],[j*d,.68,-.68],47);
+   }
+  }
   // Check the centre and the lower part where the old post pierced the dial.
   for(const side of [-1,1])for(const y of [3.26,3.56,3.86,4.16]){
    const from=at(0,y,side*3.2),axis=at(0,y,side*2.5).sub(from).normalize();
@@ -126,6 +149,10 @@ function fixture(){
    gable:['Honeycomb',[8.74,3.65,0],[5,3.22,0],73,905],
    eave:['Honeycomb',[-8.85,2.12,1.08],[-4.8,2.91,0],65,600],
    canopy:['Honeycomb',[2.45,1.55,.3],[-1.5,2.95,.14],46,630],
+   platform:['Honeycomb',[6.2,1.59,.16],[-1.5,1.62,.22],35,625],
+   parcels:['Honeycomb',[3.98,1.74,.55],[2,1,-.67],32,665],
+   counter:['Marigold Post',[-4.54,1.52,-2.74],[-2,.92,-.7],26,765],
+   boarding:['Honeycomb',[.64,1.34,.06],[-.54,2.13,2.36],-8,1260],
    ridge:['Marigold Post',[7.61,6.05,2.7],[2.6,3.28,.2],58,650]
   };
   for(const [key,args] of Object.entries(views)){

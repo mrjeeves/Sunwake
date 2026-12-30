@@ -1075,15 +1075,17 @@ function postHouse(b,id,roof){
  box(16.96,-1.12,-5.68,4.84,.67,4.92,'#ce996f');
  box(16.96,-.45,-5.68,4.94,.39,5.01,blue);
  box(16.96,-.06,-5.68,4.78,.06,4.9,'#dbac7a');
- b.masonry(0);
  // Stepped stone corbels spring from the solid arch. A timber truss
  // ties each bearer to the next without filling the opening below.
  for(const x of [3.03,5.59,8.39,11.42,14.21]){
   const end=x<6?-4.89:-6.92;
   const foot=-1.87-min(4.7,x*x*.034);
+  b.masonry(38);
   box(x,foot,-2.21,.61,-foot-.63,.69,stone);
+  b.masonry(19);
   bar([x,foot,-2.04],[x,-.79,end+.14],.348,wood);
   bar([x,-.89,-1.98],[x,-.89,end],.286,blue);
+  b.masonry(89);
   box(x,-.956,end,.386,.181,.28,gold);
  }
  b.masonry(19);
@@ -1093,7 +1095,6 @@ function postHouse(b,id,roof){
  for(let i=0;i<26;i++)box(6.8+.3*i,-.084,-5.964,.285,.084,1.971,i%2?'#ae6843':'#c37d53');
  box(14.51,-.233,-5.964,.19,.245,1.978,gold);
  for(let i=0;i<6;i++)box(12.66+.32*i,-.145,-4,.301,.145,1.879,'#b3734d');
- b.masonry(0);
  bar([6.71,.79,-6.923],[14.61,.79,-6.923],.096,wood);
  for(let i=0;i<=8;i++){
   const x=6.71+.976*i;
@@ -1114,11 +1115,14 @@ function postHouse(b,id,roof){
   box(16.83,0,z,4.46,3.23,.187,stone);
   box(14.75,0,z< -6?-7.42:-4.56,.335,3.18,1.16,stone);
  }
- b.masonry(0);
+ b.masonry(19);
  box(14.75,2.47,-6,.39,.695,2.02,wood);
  box(18.34,0,-6,.77,.87,3.4,wood);
+ b.masonry(89);
  box(18.34,.85,-6,.94,.09,3.45,gold);
  // Letter pigeonholes and tied bundles behind the counter.
+ b.masonry(19);
+ const cubby=(u,y,v)=>P(18.54-d*v,y,u);
  box(18.76,.955,-6,.12,1.62,3.28,blue);
  for(let i=0;i<=3;i++)box(18.56,.95+.526*i,-6,.47,.064,3.32,wood);
  for(let i=0;i<=5;i++){
@@ -1129,14 +1133,13 @@ function postHouse(b,id,roof){
    const n=i+3*j+id;
    if(n%4===1)continue;
    const y=1.014+.526*j,h=.151+.063*(n%4);
-   box(18.54,y,z+.32,.359,h,.487,n%2?'#ffdfa6':'#efaa60');
-   box(18.35,y,z+.32,.028,h,.061,n%3?'#993626':mint);
+   stationParcel(b,cubby,z+.32,y,0,.487,h,.359,n%2);
   }
  }
  for(let k=0;k<4;k++){
   const x=15.36+.94*k;
   box(x,.91,-8.025,.77,1.48,.089,blue);
-  b.masonry(17);box(x,1.032,-8.081,.608,1.256,.062,'#ffbe67');b.masonry(0);
+  b.masonry(17);box(x,1.032,-8.081,.608,1.256,.062,'#ffbe67');b.masonry(19);
   box(x,1.07,-8.134,.057,1.2,.062,wood);
   box(x,1.72,-8.128,.65,.048,.064,wood);
   box(x,.84,-8.147,.9,.106,.348,mint);
@@ -1147,11 +1150,15 @@ function postHouse(b,id,roof){
  }
  for(const x of [15.03,18.51])harbourLamp(b,...P(x,2.61),1.07);
  box(16.81,3.077,-5.958,5.17,.196,4.75,wood);
+ b.masonry(0);
  shrineCap(b,d*16.81,18.65,-5.958,3.54,2.189,id%3===1);
+ b.masonry(89);
  box(14.51,2.542,-6,.12,.502,.932,gold);
+ b.masonry(90);
  box(14.44,2.58,-6,.04,.428,.859,'#ffebb2');
  for(const s of [-1,1])bar([14.418,2.988,-6+s*.414],[14.418,2.742,-6],.027,wood);
  box(14.394,2.696,-6,.073,.115,.115,'#b62624');
+ b.masonry(0);
 }
 // Local canopy dimensions, shared by both platform types and the flight shell.
 const stationRoof={end:5.304,half:2.28,z:-3.13,base:2.84,eave:2.92,rise:1.12,deck:.248};
@@ -1171,7 +1178,9 @@ function platformCanopy(b,pt,id){
    const a=end*(k-6)/6,c=end*(k-5)/6;
    b.inlay(edge(a,0),edge(c,0),edge(c,d),edge(a,d),id%3===1?10:14,k%3/3,0,(k%3+1)/3,1);
   }
+  b.masonry(19);
   box(0,base-.038,d*half,2*end,.143,.088,oak);
+  b.masonry(89);
   box(0,eave-.018,d*half,2*end,.052,.11,brass);
   // Mitred verge boards frame the recessed sunburst on each end.
   const face=end*d,rake=[-1,0,1].map(t=>edge(face,t));
@@ -1179,7 +1188,7 @@ function platformCanopy(b,pt,id){
   b.tri(rake[0],rake[1],rake[2],'#bd7354');
   moulding(b,rake,0,.144,oak);
   box(face,base-.052,0,.164,.185,4.68,oak);
-  b.masonry(0);
+  b.masonry(89);
   moulding(b,[-1,0,1].map(t=>edge(face+.08*d,t)),0,.035,brass);
   box(face+.087*d,base+.021,0,.026,.034,4.66,brass);
   // A folded brass cap covers the end grain where all three boards meet.
@@ -1190,58 +1199,105 @@ function platformCanopy(b,pt,id){
    b.quad(cap(i,.14,.132),cap(i+1,.14,.132),cap(i+1,.105,.133),cap(i,.105,.133),brass);
    b.tri(cap(i,.105,.133),cap(i+1,.105,.133),cap(i,0,.17),'#206173');
   }
+  b.masonry(19);
   for(const s of [-1,1]){
    const p=(v,h)=>pt(face+d*.025,h,z+s*v);
    timber(b,p(1.06,2.99),p(1.06,3.5),.08,oak);
    timber(b,p(1.1,3.39),p(1.72,2.97),.074,oak);
   }
  }
+ b.masonry(89);
  box(0,eave+rise-.061,0,2*end+.14,.156,.15,brass);
+ b.masonry(0);
 }
-// Compact platform at the edge of each viaduct. A matching station
-// colour on the roof, parcels and banners identifies each post office.
+// Wrap the faces themselves. The ribbon runs from one folded end to
+// the other and the address is readable from either side of the counter.
+function stationParcel(b,pt,x,y,z,w,h,l,style){
+ const p=(u,v,t)=>pt(x+u*w*.5,y+v*h,z+t*l*.5);
+ const u=style*.5+.009,U=u+.482;
+ b.inlay(p(-1,1,1),p(1,1,1),p(1,1,-1),p(-1,1,-1),27,u,.008,U,.409);
+ for(const d of [-1,1]){
+  b.inlay(p(-d,0,d),p(d,0,d),p(d,1,d),p(-d,1,d),27,u,.701,U,.425);
+  b.inlay(p(d,0,d),p(d,0,-d),p(d,1,-d),p(d,1,d),27,u,.992,U,.717);
+ }
+}
+function stationCounter(b,pt,d,id){
+ const z=-3.81,centre=2*d,oak='#a55a39',brass='#d69d48';
+ const box=(h,w,H,l,col)=>b.box(...pt(centre,h,z),w,H,l,col,'both');
+ // A continuous worktop, rebated cabinet and plinth for each bank.
+ b.masonry(19);
+ box(.059,2.83,.059,.795,'#512635');
+ box(.118,2.9,.362,.848,'#743435');
+ box(.48,2.96,.094,.91,oak);
+ b.masonry(89);
+ box(.461,2.928,.025,.872,brass);
+ for(const side of [-1,1]){
+  const stile=(u,v)=>pt(centre+side*u,v,z+side*.432);
+  for(let j=0;j<6;j++){
+   const u=(j-2.5)*.466;
+   cabinetDoor(b,stile(u+.226,.467),stile(u-.226,.467),stile(u-.226,.132),stile(u+.226,.132),id%4);
+   b.box(...stile(u+(j%2?-.164:.164),.304),.041,.057,.054,brass,'both');
+  }
+  const end=(u,v)=>pt(centre+side*1.458,v,z-side*u);
+  cabinetDoor(b,end(.365,.467),end(-.365,.467),end(-.365,.132),end(.365,.132),id%4);
+ }
+ b.masonry(0);
+ // Keep successively smaller parcels fully supported on the one below.
+ for(let i=1;i<=3;i++){
+  const a=.135*sin(2*i+id+d),c=cos(a),s=sin(a);
+  const offset=.064*sin(3*i+id+d);
+  const stack=(u,v,t)=>pt(d*i+c*u-s*t,v,z+offset+s*u+c*t);
+  let h=.574;
+  for(let j=0;j<i;j++){
+   const seed=id+i*3+j+(d<0?1:0),height=.208+.043*(seed%4);
+   stationParcel(b,stack,.032*j*d,h,-.028*j,.74-.114*j,height,.59-.09*j,seed%2);
+   h+=height;
+  }
+ }
+}
+// Town stops and viaducts share the same platform and station colours.
 function postalPlatform(T,b,call){
  const {id}=call,local=call.town!=null;
  const roof=['#2e8291','#bd392c','#4e7eaa','#25745a','#bd5722','#7658a1','#c47b18','#4a539e','#297283','#a53354'][id];
  const brass='#ffd472',paint='#ffebb2',wood='#653340',slate='#343450';
  const x=local?0:postOffset(id),y=stationRoof.deck+(local?0:express.head);
- const block=(u,h,z,w,H,d,color)=>b.box(x+u,y+h,z,w,H,d,color);
+ const block=(u,h,z,w,H,d,color)=>b.box(x+u,y+h,z,w,H,d,color,'both');
  const pt=(u,h,z)=>[x+u,y+h,z];
  const beam=(a,c,w,color)=>timber(b,pt(...a),pt(...c),w,color);
- b.masonry(38);block(0,-.77,-3.07,10,.7,3.78,wood);b.masonry(0);
- block(0,-.07,-3.07,10,.09,3.78,paint);
+ b.masonry(38);block(0,-.77,-3.07,10,.7,3.78,wood);
  b.masonry(19);
- for(let i=-5;i<=5;i++)block(0,.022,-3.08+i*.328,9.99,.037,.31,i%2?'#c37a44':'#9f6045');
- b.masonry(0);
+ block(0,-.07,-3.07,10,.09,3.78,paint);
+ block(0,.02,-3.08,9.99,.012,3.61,'#482734');
+ for(let i=-5;i<=5;i++)block(0,.032,-3.08+i*.328,9.99,.027,.323,i%2?'#c37a44':'#9f6045');
  for(const d of [-1,1]){
+  b.masonry(19);
   beam([4*d,-.74,-4.82],[4*d,-3.39,-2],.41,wood);
+  b.masonry(89);
   block(4*d,-.72,-3.3,.44,.25,3.92,brass);
   for(const z of [-4.68,-1.62]){
-   block(4*d,0,z,.16,3.08,.16,wood);
-   block(4*d,.07,z,.29,.32,.29,roof);
-   beam([4*d,2.15,z],[3.1*d,3.02,z],.114,brass);
+   const foot=(h,w,H,col)=>block(4*d,h,z,w,H,w,col);
+   b.masonry(19);
+   foot(.059,.324,.083,wood);
+   foot(.142,.266,.327,roof);
+   b.post(x+4*d,y+.469,z,.111,.102,2.295,'#904637',8);
+   beam([4*d,2.051,z],[3.21*d,2.799,z],.131,'#99513a');
+   beam([4*d,2.155,z],[4*d,2.789,z+(z< -3?.71:-.71)],.112,'#99513a');
+   b.masonry(89);
+   foot(.136,.288,.037,'#bc793a');
+   foot(.421,.29,.058,'#d09448');
+   foot(.514,.233,.024,brass);
+   foot(1.978,.242,.046,'#d09448');
+   foot(2.687,.241,.07,'#d09448');
   }
+  stationCounter(b,pt,d,id);
  }
  platformCanopy(b,pt,id);
  for(let i=-4;i<=4;i++){
-  const z=-1.64;
-  b.post(x+i,2.65+y,z,.028,.027,.36,wood,5);
-  b.ember(x+i,2.47+y,z,i%2?2.43:3.61,i%2?.72:.86,id,i===0?1:0);
-  b.glass(x+i,2.31+y,z,.128,.157,.343,i%2?brass:paint,8);
-  if(i&&abs(i)<4){
-   block(i,.06,-3.81,.89,.42,.86,wood);
-   block(i,.49,-3.81,.93,.082,.907,roof);
-   for(const j of [-1,0]){
-    const p=(u,v)=>pt(i+(j+u)*.386,v,-3.371);
-    cabinetDoor(b,p(0,.465),p(1,.465),p(1,.09),p(0,.09),id%4);
-   }
-   for(let j=0;j<abs(i);j++){
-    const h=.574+j*.275;
-    block(i,h,-3.8,.59,.27,.49,(i+j)%2?paint:'#cb783f');
-    if((i+j+id)%2)block(i,h,-3.8,.07,.274,.498,roof);
-    else b.inlay(pt(i-.293,h+.269,-3.544),pt(i+.293,h+.269,-3.544),pt(i+.293,h,-3.544),pt(i-.293,h,-3.544),7);
-   }
-  }
+  // Hang the end lamps beyond the upright instead of inside the timber.
+  const u=x+i*(abs(i)===4?1.136:1),z=-1.64;
+  b.post(u,2.65+y,z,.028,.027,.16,wood,5);
+  b.ember(u,2.47+y,z,i%2?2.43:3.61,i%2?.72:.86,id,i===0?1:0);
+  b.glass(u,2.31+y,z,.128,.157,.343,i%2?brass:paint,8);
  }
  if(!local)postHouse(b,id,roof);
  // Seat the case on the eave, keeping its rear plate clear of the braces.
@@ -1250,10 +1306,13 @@ function postalPlatform(T,b,call){
   b.masonry(19);
   block(0,2.95,Z(2.25),.72,.18,.31,wood);
   for(const u of [-2.83,2.83])block(u,2.79,Z(2.24),.14,.14,.49,wood);
-  b.masonry(0);
+  b.masonry(89);
   block(0,3.083,Z(2.25),.76,.061,.34,'#c38642');
   for(const s of [-1,1])beam([s*.49,3.09,Z(1.83)],[s*.49,3.38,Z(2.16)],.087,brass);
-  b.box(x,y+2.06,Z(2.42),6.49,.96,.16,slate,'both');
+  b.masonry(19);
+  block(0,2.06,Z(2.42),6.49,.96,.16,slate);
+  for(const u of [-3.14,-1.57,0,1.57,3.14])block(u,2.09,Z(2.332),.052,.896,.046,wood);
+  b.masonry(89);
   for(const h of [2.05,2.98])block(0,h,Z(2.42),6.54,.05,.19,'#cb8d48');
   const point=(i,r,k)=>pt(d*sin(i*TAU/40)*r,3.86+cos(i*TAU/40)*r,Z(k));
   for(let i=0;i<40;i++){
@@ -1266,6 +1325,7 @@ function postalPlatform(T,b,call){
    rim(.85,2.46,.787,2.5,'#d39044');
   }
  }
+ b.masonry(0);
  const instruments=stationInstruments(T,call);
  instruments.position.set(x,y,stationRoof.z);
  return instruments;

@@ -8,7 +8,7 @@ const booksOfPaint=pigmentData.map(data=>{
 });
 function pigmentLibrary(T){
  const mobile=matchMedia('(pointer:coarse)').matches;
- const side=mobile?256:384,layers=27;
+ const side=mobile?256:384,layers=28;
  function array(pixels,w){
   const t=new T.DataTexture2DArray(pixels,w,w,layers);
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;
@@ -46,12 +46,80 @@ function pigmentLibrary(T){
   // then stain and gild them once, at the resolution of this device.
   cabinetPanels(brush,side,booksOfPaint[1]);
   data.set(brush.getImageData(0,0,side,side).data,26*side*side*4);
+  parcelPaper(brush,side);
+  data.set(brush.getImageData(0,0,side,side).data,27*side*side*4);
   page.width=page.height=1;
   paintBook.value.dispose();paintBook.value=array(data,side);paintLoaded.value=1;
  }
  if(booksOfPaint.every(image=>image.complete&&image.naturalWidth))install();
  else Promise.all(booksOfPaint.map(im=>im.decode())).then(install).catch(()=>{});
  return {paintBook,paintLoaded,cirrus};
+}
+// One plate shared by the whole railway. Each column is a matching set
+// of lid, long side and folded end, with the bindings meeting at the edges.
+function parcelPaper(g,side){
+ const r=random(6312);
+ g.save();g.scale(side/384,side/384);
+ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ function line(x,y,X,Y,w,c){
+  g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.lineWidth=w;g.strokeStyle=c;g.stroke();
+ }
+ function disc(x,y,r,col){
+  g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+ }
+ for(let i=0;i<2;i++){
+  const ink=i?'#69333a':'#163953',lace=i?'#b53730':'#166774';
+  function ribbon(x,y,angle){
+   g.save();g.translate(x,y);g.rotate(angle);
+   rect(-10,-110,24,220,'#40142871');rect(-10,-110,20,220,lace);
+   for(const u of [-8,6])rect(u,-110,2,220,'#ffcf79');
+   rect(-5,-110,3,220,'#fff9bc29');g.restore();
+  }
+  function label(x,y,a){
+   g.save();g.translate(x,y);g.rotate(a);
+   rect(-30,-17,64,41,'#32153073');rect(-32,-20,64,40,'#fff0ca');
+   rect(10,-16,18,21,lace);disc(19,-6,5,'#fff0cb');
+   for(let j=0;j<3;j++){
+    line(-26,j*9-12,j===2?17:3,j*9-12,2.8,ink);
+    line(1,j*4-5,21,j*4-3,1.4,'#35173399');
+   }
+   g.restore();
+  }
+  for(const [y,h] of [[0,160],[160,112],[272,112]]){
+   g.save();g.translate(i*192,y);
+   g.beginPath();g.rect(0,0,192,h);g.clip();
+   const paper=g.createLinearGradient(0,0,0,h);
+   for(const [p,c] of [[0,'#98694d'],[.06,'#ffecba'],[.16,'#f7cc8b'],[.72,'#d99f66'],[1,'#88513e']])
+    paper.addColorStop(p,c);
+   rect(0,0,192,h,paper);
+   rect(0,0,192,h,i?'#fff3cb6b':'#91432140');
+   for(let j=0;j<1300;j++)rect(r()*192,r()*h,1+r()*5,1.3,j%2?'#fff7de39':'#61222221');
+   // Scored folds in the ends, with a little shadow under the paper flap.
+   if(y===272)for(const u of [0,192])for(const v of [0,h]){
+    line(u,v,96,h/2,6,'#63272371');line(u,v-2,96,h/2-2,2,'#fff3c8');
+   }
+   for(const x of [3,186])rect(x,0,3,h,'#60222073');
+   ribbon(96,h/2,0);
+   if(!y){
+    ribbon(96,h/2,PI/2);
+    label(i?47:145,40,i?-.11:.09);
+    for(const [radius,c] of [[23,'#70222c'],[20,'#fb8351'],[17,'#b73027']])disc(96,80,radius,c);
+    g.fillStyle='#ffdc83';g.beginPath();
+    for(let j=0;j<8;j++)g.lineTo(96+cos(j*PI/4)*(j%2?5:13),80+sin(j*PI/4)*(j%2?5:15));
+    g.fill();
+   }else if(y===160){
+    label(i?46:146,55,i?.06:-.1);
+    // A winged postmark on the other half of the wrapper.
+    const x=i?142:43;
+    g.strokeStyle=ink;g.lineWidth=3;g.beginPath();g.arc(x,51,18,0,TAU);g.stroke();
+    for(let j=-1;j<=1;j++)line(x+9,50+j*6,x+35,45+j*7,2.7,ink);
+    g.fillStyle=ink;g.beginPath();
+    g.moveTo(x-12,52);g.lineTo(x+10,41);g.lineTo(x+2,63);g.lineTo(x-2,54);g.fill();
+   }
+   g.restore();
+  }
+ }
+ g.restore();
 }
 function cabinetPanels(g,side,planks){
  const gold='#e7b568',shade='#261221',unit=side/320;

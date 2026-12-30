@@ -59,7 +59,7 @@ The shore check renders Marigold across the water and counts grass patches as fr
 
 The organs check visits all six wind organs and traces through the reeds, hoods and crests to catch overlapping surfaces. It tests clearance through each postcard passage, contact with the pipes and key movement on collection, including idle uploads. Set `MOBILE=1` to repeat at phone size.
 
-The platform test checks the clocks, countdowns and roof geometry. It compares both gable ends and the ceiling with the flight collision surfaces at Honeycomb and Marigold Post, including clearance under the eaves. Run it with `MOBILE=1` for a phone viewport with reduced motion.
+The platform test checks the clocks, countdowns and roof geometry. It compares both gable ends and the ceiling with the flight collision surfaces at Honeycomb and Marigold Post, including clearance under the eaves. It also checks the timber, brass, cabinet panels and parcel wrapping on the rendered meshes. Inspect the platform, parcels, counter and boarding views for material seams and lamp clearance. Run it with `MOBILE=1` for a phone viewport with reduced motion.
 
 ## Prepare the AMS release
 
