@@ -644,8 +644,10 @@ function platformShell(call){
  if(!shell)return;
  const x=call.offset||0;
  shell.block(x,-3.07*d,10,3.78,-1.21,.289,'floor');
- shell.block(x,-3*d,10.25,4.05,3.208,3.297,'floor');
- shell.roof(x,-3.13*d,10.61,2.28,3.29,q=>1-1.39*q+.27*q*q+.24,true);
+ const {end,half,z,base,eave,rise,deck}=stationRoof;
+ for(const side of [-1,1]){
+  shell.block(x,z*d+side*half/2,2*end,half,deck+base,deck+eave+rise/2,'roof',-side*rise/half,0,true);
+ }
  if(call.town==null){
   const face=Math.sign(x);
   shell.block(face*10.635,-5.964*d,7.95,2,-.493,.307,'floor');

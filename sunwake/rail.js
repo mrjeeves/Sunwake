@@ -1153,13 +1153,58 @@ function postHouse(b,id,roof){
  for(const s of [-1,1])bar([14.418,2.988,-6+s*.414],[14.418,2.742,-6],.027,wood);
  box(14.394,2.696,-6,.073,.115,.115,'#b62624');
 }
+// Local canopy dimensions, shared by both platform types and the flight shell.
+const stationRoof={end:5.304,half:2.28,z:-3.13,base:2.84,eave:2.92,rise:1.12,deck:.248};
+function platformCanopy(b,pt,id){
+ const {end,half,z,base,eave,rise}=stationRoof;
+ const oak='#703a36',brass='#ffd472';
+ const edge=(u,t)=>pt(u,eave+rise*(1-abs(t)),z+half*t);
+ const box=(u,h,v,w,H,l,col,cap='both')=>b.box(...pt(u,h,z+v),w,H,l,col,cap);
+ // The soffit, gable and tile edges share an exact seam all the way round.
+ b.masonry(19);
+ box(0,base,0,2*end,eave-base,2*half,'#bc805a','bottom');
+ for(const u of [-4,-1.5,1.5,4])box(u,base-.086,0,.123,.1,4.43,oak);
+ box(0,base-.064,1.49,10.45,.08,.116,oak);
+ b.masonry(0);
+ for(const d of [-1,1]){
+  for(let k=0;k<12;k++){
+   const a=end*(k-6)/6,c=end*(k-5)/6;
+   b.inlay(edge(a,0),edge(c,0),edge(c,d),edge(a,d),id%3===1?10:14,k%3/3,0,(k%3+1)/3,1);
+  }
+  box(0,base-.038,d*half,2*end,.143,.088,oak);
+  box(0,eave-.018,d*half,2*end,.052,.11,brass);
+  // Mitred verge boards frame the recessed sunburst on each end.
+  const face=end*d,rake=[-1,0,1].map(t=>edge(face,t));
+  b.masonry(19);
+  b.tri(rake[0],rake[1],rake[2],'#bd7354');
+  moulding(b,rake,0,.144,oak);
+  box(face,base-.052,0,.164,.185,4.68,oak);
+  b.masonry(0);
+  moulding(b,[-1,0,1].map(t=>edge(face+.08*d,t)),0,.035,brass);
+  box(face+.087*d,base+.021,0,.026,.034,4.66,brass);
+  // A folded brass cap covers the end grain where all three boards meet.
+  const cap=(i,r,out)=>pt(face+d*out,eave+rise+r*cos(i*PI/2),z+r*sin(i*PI/2));
+  for(let i=0;i<4;i++){
+   b.tri(cap(i+1,.193,.046),cap(i,.193,.046),cap(0,0,.046),'#895333');
+   b.quad(cap(i,.193,.046),cap(i+1,.193,.046),cap(i+1,.14,.132),cap(i,.14,.132),'#bc773b');
+   b.quad(cap(i,.14,.132),cap(i+1,.14,.132),cap(i+1,.105,.133),cap(i,.105,.133),brass);
+   b.tri(cap(i,.105,.133),cap(i+1,.105,.133),cap(i,0,.17),'#206173');
+  }
+  for(const s of [-1,1]){
+   const p=(v,h)=>pt(face+d*.025,h,z+s*v);
+   timber(b,p(1.06,2.99),p(1.06,3.5),.08,oak);
+   timber(b,p(1.1,3.39),p(1.72,2.97),.074,oak);
+  }
+ }
+ box(0,eave+rise-.061,0,2*end+.14,.156,.15,brass);
+}
 // Compact platform at the edge of each viaduct. A matching station
 // colour on the roof, parcels and banners identifies each post office.
 function postalPlatform(T,b,call){
  const {id}=call,local=call.town!=null;
  const roof=['#2e8291','#bd392c','#4e7eaa','#25745a','#bd5722','#7658a1','#c47b18','#4a539e','#297283','#a53354'][id];
  const brass='#ffd472',paint='#ffebb2',wood='#653340',slate='#343450';
- const x=local?0:postOffset(id),y=local?.248:15.2;
+ const x=local?0:postOffset(id),y=stationRoof.deck+(local?0:express.head);
  const block=(u,h,z,w,H,d,color)=>b.box(x+u,y+h,z,w,H,d,color);
  const pt=(u,h,z)=>[x+u,y+h,z];
  const beam=(a,c,w,color)=>timber(b,pt(...a),pt(...c),w,color);
@@ -1176,15 +1221,8 @@ function postalPlatform(T,b,call){
    block(4*d,.07,z,.29,.32,.29,roof);
    beam([4*d,2.15,z],[3.1*d,3.02,z],.114,brass);
   }
-  for(let k=0;k<12;k++){
-   const u=(k-6)*.884;
-   const edge=(a,t)=>pt(a,4.04-1.39*t+.27*t*t,-3.13+2.28*d*t);
-   b.inlay(edge(u,0),edge(u+.884,0),edge(u+.884,1),edge(u,1),id%3===1?10:14,k%3/3,0,(k%3+1)/3,1);
-   timber(b,edge(u,1),edge(u+.884,1),.104,brass);
-  }
  }
- beam([-5.44,4.07,-3.13],[5.44,4.07,-3.13],.17,brass);
- block(0,2.96,-3,10.25,.089,4.05,wood);
+ platformCanopy(b,pt,id);
  for(let i=-4;i<=4;i++){
   const z=-1.64;
   b.post(x+i,2.65+y,z,.028,.027,.36,wood,5);
@@ -1206,18 +1244,19 @@ function postalPlatform(T,b,call){
   }
  }
  if(!local)postHouse(b,id,roof);
- // The timber lintel stops behind the clock's solid backplate.
+ // Seat the case on the eave, keeping its rear plate clear of the braces.
  for(const d of [-1,1]){
-  const Z=r=>-3.13+d*r;
+  const Z=r=>stationRoof.z+d*r;
   b.masonry(19);
-  block(0,2.84,Z(2.05),.37,1.01,.25,wood);
+  block(0,2.95,Z(2.25),.72,.18,.31,wood);
   for(const u of [-2.83,2.83])block(u,2.79,Z(2.24),.14,.14,.49,wood);
   b.masonry(0);
+  block(0,3.083,Z(2.25),.76,.061,.34,'#c38642');
+  for(const s of [-1,1])beam([s*.49,3.09,Z(1.83)],[s*.49,3.38,Z(2.16)],.087,brass);
   b.box(x,y+2.06,Z(2.42),6.49,.96,.16,slate,'both');
   for(const h of [2.05,2.98])block(0,h,Z(2.42),6.54,.05,.19,'#cb8d48');
   const point=(i,r,k)=>pt(d*sin(i*TAU/40)*r,3.86+cos(i*TAU/40)*r,Z(k));
   for(let i=0;i<40;i++){
-   b.tri(point(0,0,2.12),point(i,.72,2.12),point(i+1,.72,2.12),slate);
    const rim=(r,z,R,h,col)=>b.quad(point(i,r,z),point(i+1,r,z),point(i+1,R,h),point(i,R,h),col);
    rim(.72,2.12,.76,2.1,brass);
    rim(.76,2.1,.82,2.12,'#a66933');
@@ -1228,7 +1267,7 @@ function postalPlatform(T,b,call){
   }
  }
  const instruments=stationInstruments(T,call);
- instruments.position.set(x,y,-3.13);
+ instruments.position.set(x,y,stationRoof.z);
  return instruments;
 }
 
@@ -1286,6 +1325,32 @@ function stationEnamel(k,name){
   for(let n=0;n<10;n++)flap(264+n*64,152+96*row,60,88,col,String(n),76);
   flap(264+row*140,344,134,68,col,row?'LEAVES':'IN',row?34:48);
  }
+ // The two unused corners of the flap sheet hold the fanlight and case back.
+ k.save();k.translate(662,410);
+ const sun=k.createRadialGradient(0,0,8,0,0,83);
+ sun.addColorStop(0,'#fff8b8');sun.addColorStop(.55,'#ffbd56');sun.addColorStop(1,'#c45130');
+ for(const [r,col] of [[1.04,'#381c29'],[.96,'#f4c46c'],[.91,'#442439'],[.83,sun],[.36,'#623133'],[.3,'#fff8c3']]){
+  k.beginPath();k.ellipse(0,0,96*r,64*r,0,PI,TAU);
+  k.fillStyle=col;k.fill();
+ }
+ k.lineWidth=3.5;k.strokeStyle='#703839';
+ for(let i=1;i<9;i++){
+  const u=96*cos(i*PI/9),v=-64*sin(i*PI/9);
+  k.beginPath();k.moveTo(.33*u,.33*v);k.lineTo(.86*u,.86*v);k.stroke();
+ }
+ k.fillStyle='#4a2631';k.fillRect(-97,-3,194,4);k.restore();
+ k.save();k.translate(962,214);
+ const patina=k.createRadialGradient(-5,-24,0,0,0,51);
+ patina.addColorStop(0,'#436269');patina.addColorStop(1,'#15263b');
+ k.fillStyle=patina;k.fillRect(-56,-56,112,112);
+ k.strokeStyle='#c18a49';k.lineWidth=2;
+ k.beginPath();k.arc(0,0,40,0,TAU);k.stroke();
+ k.fillStyle='#f1ba68';
+ for(let i=0;i<8;i++){
+  k.rotate(PI/4);k.beginPath();k.arc(0,47,2.25,0,TAU);k.fill();
+  k.beginPath();k.moveTo(-5,0);k.lineTo(0,i%2?31:17);k.lineTo(5,0);k.fill();
+ }
+ k.restore();
 }
 function stationDial(k,minute){
  k.save();k.translate(128,280);
@@ -1346,6 +1411,19 @@ function stationInstruments(T,call){
    const a=i*TAU/40,c=cos(a),s=sin(a);
    const j=vertex(d*s*.787,3.86+c*.787,d*2.5,128+s*124,280-c*124);
    if(i)indices.push(centre,j,j-1);
+  }
+  const back=vertex(0,3.86,d*2.12,962,214);
+  for(let i=0;i<=40;i++){
+   const a=i*TAU/40,c=cos(a),s=sin(a);
+   const j=vertex(d*s*.72,3.86+c*.72,d*2.12,962-s*54,214-c*54);
+   if(i)indices.push(back,j-1,j);
+  }
+  const end=d*(stationRoof.end+.019);
+  const sill=vertex(end,2.981,0,662,410);
+  for(let i=0;i<=24;i++){
+   const a=i*PI/24,c=cos(a),s=sin(a);
+   const j=vertex(end,2.981+s*.713,-d*c*1.02,662+c*96,410-s*64);
+   if(i)indices.push(sill,j-1,j);
   }
   function panel(x,w,y,h,z){
    const i=xyz.length/3;

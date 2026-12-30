@@ -2,7 +2,7 @@
   "format": "ams.app/v1",
   "id": "games.sunwake",
   "name": "Sunwake",
-  "version": "2.49.27",
+  "version": "2.49.28",
   "visibility": "public",
   "view": "page",
   "desktop": "window",

@@ -48,7 +48,7 @@ function fixture(){
   check(map.version===revision+1,'Clock did not advance with daylight');
   sky.phase=phase;railClock=original;board.userData.update();
  };
- window.platformView=([name,side,x,height,range,delay,minute])=>{
+ window.platformView=([name,eye,focus,delay,minute])=>{
   const id=6;
   if(g.bay?.region.id!==id)bayStart(true,id);
   const call=railCalls.find(a=>a.name===name),p=localPosition(call,id);
@@ -63,16 +63,39 @@ function fixture(){
   const board=scene.getObjectByName('Station clock · '+name);
   if(!board)throw Error('Missing instruments at '+name);
   const at=(x,y,z)=>board.localToWorld(new THREE.Vector3(x,y,z));
+  // Compare the wood itself and the glider's swept volume. A light, clock
+  // or painted pane in front of an otherwise open attic must not mask a gap.
+  function probe(x,y,z,dx,dy,dz,expected){
+   const from=at(x,y,z),delta=at(x+dx,y+dy,z+dz).sub(from),length=delta.length();
+   const ray=new THREE.Raycaster(from,delta.clone().normalize(),0,length);
+   const mesh=ray.intersectObject(board.parent,true).find(q=>q.object!==board);
+   const hit={t:2};
+   for(const part of flightChart(id).cells.get(roomCell(from.x,-from.z))||[]){
+    if(part.kind==='roof')sweepSpace(part,from.x,-from.z,from.y,delta.x,-delta.z,delta.y,hit);
+   }
+   const ok=expected==null?!mesh&&hit.t===2:
+    mesh&&abs(mesh.distance-expected)<.135&&abs(hit.t*length-expected)<.085;
+   if(!ok)throw Error('Roof mismatch '+[name,x,y,z,expected,mesh?.distance,hit.t*length]);
+  }
+  for(const d of [-1,1]){
+   for(const z of [-1.46,-.79,.03,.88,1.51]){
+    const rise=1.12*(1-abs(z)/2.28);
+    for(const t of [.23,.6,.84])probe(6*d,2.92+t*rise,z,-1.3*d,0,0,6-5.304);
+    probe(3*d,4.6,z,0,-2,0,4.6-2.92-rise);
+   }
+   probe(6*d,2.42,0,-2.9*d,0,0,null);
+  }
+  probe(2.24,2.2,.39,0,1,0,2.84-2.2);
   // Check the centre and the lower part where the old post pierced the dial.
-  for(const y of [3.26,3.56,3.86,4.16]){
+  for(const side of [-1,1])for(const y of [3.26,3.56,3.86,4.16]){
    const from=at(0,y,side*3.2),axis=at(0,y,side*2.5).sub(from).normalize();
    const ray=new THREE.Raycaster(from,axis,0,.8);
    const hit=ray.intersectObject(board.parent,true)[0];
    if(hit?.object!==board)throw Error('Clock obstructed at '+name+' height '+y);
   }
   const lens=camera.clone();
-  lens.position.copy(at(x,height,side*(2.52+range)));
-  lens.lookAt(at(0,3.2,side*2.52));lens.updateMatrixWorld(true);
+  lens.position.copy(at(...eye));
+  lens.lookAt(at(...focus));lens.updateMatrixWorld(true);
   const visible=glider.fuselage.visible;glider.fuselage.visible=false;
   lightPass.render(scene,lens);
   const url=renderer.domElement.toDataURL('image/jpeg',.96);
@@ -96,10 +119,14 @@ function fixture(){
   await p.evaluate(()=>window.ready);
   fs.mkdirSync('output/Sunwake-review',{recursive:true});
   const views={
-   front:['Honeycomb',1,0,3,4.55,70.4,610],
-   town:['Honeycomb',-1,1.9,3.35,5.6,-4,1127],
-   high:['Honeycomb',1,-2.9,5.8,6,14,876],
-   post:['Marigold Post',-1,0,2.3,5.2,22.6,925]
+   front:['Honeycomb',[0,3,7.07],[0,3.2,2.52],70.4,610],
+   town:['Honeycomb',[1.9,3.35,-8.12],[0,3.2,-2.52],-4,1127],
+   high:['Honeycomb',[-2.9,5.8,8.52],[0,3.2,2.52],14,876],
+   post:['Marigold Post',[0,2.3,-7.72],[0,3.2,-2.52],22.6,925],
+   gable:['Honeycomb',[8.74,3.65,0],[5,3.22,0],73,905],
+   eave:['Honeycomb',[-8.85,2.12,1.08],[-4.8,2.91,0],65,600],
+   canopy:['Honeycomb',[2.45,1.55,.3],[-1.5,2.95,.14],46,630],
+   ridge:['Marigold Post',[7.61,6.05,2.7],[2.6,3.28,.2],58,650]
   };
   for(const [key,args] of Object.entries(views)){
    const {url,gl}=await p.evaluate(view=>platformView(view),args);
