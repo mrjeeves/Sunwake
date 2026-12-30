@@ -2,9 +2,9 @@
   "format": "ams.app/v1",
   "id": "games.sunwake",
   "name": "Sunwake",
-  "version": "2.49.7",
+  "version": "2.49.8",
   "visibility": "public",
   "view": "page",
-  "desktop": "main-if-open",
+  "desktop": "window",
   "page": { "multiplayer": true, "players": 6, "dropIn": true }
 }
