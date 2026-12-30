@@ -5,6 +5,14 @@ function rig(){
  window.requestAnimationFrame=f=>f===tick?0:raf(f);
  sound=false;resize();draw();
  window.ready=Promise.all(booksOfPaint.map(img=>img.decode()));
+ window.checkCoast=()=>{
+  const count=()=>world.scene.getObjectByName('Garden grass0').geometry.instanceCount;
+  const run=(n,dt)=>{
+   for(let i=0;i<n;i++)world.draw.pace(dt);
+   draw();return count();
+  };
+  return [count(),run(800,1/60),run(174,1/30),run(2000,1/60)];
+ };
  window.checkOrgan=()=>{
   const keys=world.scene.getObjectByName('Organ keys');
   const v=g.bay,e=g.coast,site=v.pages.find(a=>a.design==='pipes');
@@ -129,6 +137,10 @@ function rig(){
   time=48;g.N=night;syncWilds(e);
   for(let i=0;i<24;i++)e.chart.update(e);
   for(let i=0;i<4;i++)draw();
+  if(window.shore){
+   for(let i=0;i<150&&world.sky.terrain.uniforms.apron.value>0;i++)draw();
+   if(world.sky.terrain.uniforms.apron.value>0)throw Error('Unfinished coastal tiles');
+  }
   const {renderer,scene}=world,info=renderer.info;
   // Production spreads the wood over several frames as we approach.
   if(id===0&&bellsongPlot(x,s)){
@@ -149,7 +161,7 @@ function rig(){
   const mobile=!!process.env.MOBILE,errors=[];
   const p=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1168,height:704},hasTouch:mobile,isMobile:mobile,offline:true});
   const html=process.env.BASE?fs.readFileSync(process.env.BASE,'utf8'):require('../sunwake/build.cjs');
-  const body=html.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,scene};')
+  const body=html.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,scene,sky};')
     .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-530))});
@@ -166,7 +178,12 @@ function rig(){
    assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
   }
   const organs=process.argv[2]==='organs';
-  const views=process.env.POSES?JSON.parse(process.env.POSES):organs?[
+  const shore=process.argv[2]==='shore';
+  if(shore)await p.evaluate(()=>window.shore=true);
+  const views=process.env.POSES?JSON.parse(process.env.POSES):shore?[
+   [-83,-317,6,92,.065,.14,6],[-72,-319,8,108,.11,.14,6],
+   [-60,-318,6,96,.085,.14,6],[-55,-343,16,124,.45,.14,6]
+  ]:organs?[
    [-61,-85,17,6,.01,.11,6],[-65,-84,18,11,.03,.96,6,174],
    [-346,56,15,0,-.04,.21,1],[-356,410,24,0,-.04,.11,2],
    [-66,-484,17,0,0,.24,3],[-206,36,17,0,0,.77,5,212],[44,-484,17,0,0,.22,9],
@@ -188,6 +205,12 @@ function rig(){
   ];
   for(const [i,pose] of views.entries()){
    const result=await p.evaluate(a=>bank(a),pose);
+   if(shore&&i===0){
+    const counts=await p.evaluate(()=>checkCoast());
+    console.log('Coastal grass patches',counts);
+    const [base,wide,low,again]=counts;
+    assert(wide>base&&low<base&&again===wide,'Field distance must change the drawn plants');
+   }
    if(organs)result.site=await p.evaluate(()=>checkOrgan());
    console.log(JSON.stringify(result));
    assert.deepEqual(errors,[]);assert(!result.gl&&result.tri>10000);
@@ -199,14 +222,14 @@ function rig(){
     assert(wear[0]===1&&wear.at(-1)===0&&wear.filter(v=>v>0&&v<1).length>=3&&
      wear.every((v,j)=>!j||v<=wear[j-1]),'Missing gradual transition along the Blue Basket approach '+wear);
    }
-   if(!process.env.POSES&&!joinery&&!verge&&!organs){
+   if(!process.env.POSES&&!joinery&&!verge&&!organs&&!shore){
     if(i<5)assert(result.shrubs>0&&result.shoots>0,'Missing bank detail');
     else{
      assert(result.grass&&result.flowers,'Missing meadow or flowers');
      if(pose[2]<7)assert(result.fine,'Missing close grass');
     }
    }
-   const prefix=(joinery||verge||organs)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
+   const prefix=(joinery||verge||organs||shore)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
    await p.screenshot({path:'output/'+prefix+'-'+i+'.jpg',quality:95});
   }
  }finally{await browser.close()}

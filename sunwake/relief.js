@@ -121,22 +121,25 @@ function pasturePaint(T){
   }
  }
  c.resetTransform();
- // Blue is free in this plate. Draw banks of blossom into it, strongest
- // along a meandering crest with stray clusters catching the wind.
- // Wrapped copies let the entire patch filter into the distant meadow.
+ // The blue channel carries pollen through the last few mips. Scatter
+ // round rosettes around satellite centres so even a grazing projection
+ // never joins several parallel ribbons of colour across the hillside.
  const rand=random(26631);
  c.globalCompositeOperation='lighter';
- for(let j=0;j<39;j++){
-  const x=n*rand(),y=n*rand(),size=13+rand()*34,bend=rand()*11;
-  for(let k=0;k<38;k++){
-   const t=rand()*2-1,spread=(1-t*t)*14+3;
-   const X=(x+t*size+n)%n,Y=(y+bend*sin(3*t)+spread*(rand()-.5)+n)%n;
-   const r=(.88+1.64*rand())*(k%7?1:1.64),a=rand()*PI-.7;
-   c.fillStyle=k%4?'#0000d4':'#000086';
-   for(const u of (X<5?[X,X+n]:X>n-5?[X,X-n]:[X]))
-    for(const v of (Y<5?[Y,Y+n]:Y>n-5?[Y,Y-n]:[Y])){
-     c.beginPath();c.ellipse(u,v,r*1.63,r*.84,a,0,TAU);c.fill();
+ for(let j=0;j<67;j++){
+  const x=n*rand(),y=n*rand(),span=12+rand()*36;
+  for(let l=0;l<5;l++){
+   const angle=rand()*TAU,d=span*rand();
+   const cx=x+d*cos(angle),cy=y+d*sin(angle);
+   for(let k=0;k<6;k++){
+    const a=rand()*TAU,b=13*rand();
+    const X=(cx+b*cos(a)+n)%n,Y=(cy+b*sin(a)+n)%n;
+    const radius=.82+rand()*(k?1.42:2.37);
+    c.fillStyle=k%4?'#0000ea':'#00009f';
+    for(const u of wrap(X))for(const v of wrap(Y)){
+     c.beginPath();c.ellipse(u,v,radius,radius*.88,a,0,TAU);c.fill();
     }
+   }
   }
  }
  const t=new T.CanvasTexture(page);
@@ -481,14 +484,14 @@ function reliefPaint(T,U,common){
     if(meadow>.005){
      // Project a single woven surface over the whole slope, including
      // the ground between stems. All three scales are fixed to the chart.
-     vec2 curl=vec2(.077*dust,.085*(colony-.5))+.017*vec2(1.,-.57)*q.y;
+     vec2 curl=vec2(.036*dust,.042*(colony-.5))+.007*vec2(1.,-.57)*q.y;
      vec2 uv=mat2(.88,-.42,.42,.88)*q.xz;
      float mid=smoothstep(10.,42.,dist),farField=smoothstep(45.,151.,dist);
      vec2 grassUV=q.xz*.168+vec2(.037,.02)*sin(q.z*.33+q.x*.17);
      vec2 blades=texture2D(pasture,grassUV+.24*curl).rg;
-     vec3 strokes=texture2D(pasture,uv*vec2(.049,.036)+curl).rgb;
-     vec3 hill=texture2D(pasture,vec2(.014,.012)*uv+.51*curl).rgb;
-     vec2 ink=mix(mix(blades,strokes.rg,.18+.77*mid),hill.rg,.05+.09*mid+.74*farField);
+     vec3 strokes=texture2D(pasture,uv*.049+curl).rgb;
+     vec3 hill=texture2D(pasture,mat2(.016,.012,-.012,.016)*uv+.23*curl).rgb;
+     vec2 ink=mix(mix(blades,strokes.rg,.15+.51*mid),hill.rg,.05+.04*mid+.56*farField);
      float ripple=.5+.5*sin(dot(q.xz,vec2(.58,.41))+2.8*(n(q.xz*.29)+.47*n(q.xz*.84))-clock*1.88);
      float stand=smoothstep(.31,.75,.46*streak+.36*colony+.18*ripple+.16*dust);
      vec3 leaf=mix(grass,pastureDye,.46*summer);
@@ -503,7 +506,7 @@ function reliefPaint(T,U,common){
      col+=meadow*softness*vec3(.129,.091,.014)*season*spill*ripple*smoothstep(.28,.71,ink.g);
      // Break the distant turf into clumps with cool hollows and a
      // narrow sunward lip. Broad strokes remain legible across water.
-     float growth=.46*hill.g+.25*strokes.g+.23*colony+.24*streak-.14*hill.r;
+     float growth=.35*hill.g+.3*strokes.g+.27*colony+.24*streak-.11*hill.r;
      float hollow=1.-smoothstep(.23,.48,growth);
      float lip=smoothstep(.49,.69,growth);
      col+=meadow*mid*((leaf*vec3(.21,.29,.08)+vec3(.087,.069,.024))*lip*(.56+.6*sun)
@@ -512,9 +515,9 @@ function reliefPaint(T,U,common){
      // disappear, let groups read as one dab on the wider brush plate.
      // Sampling both fixed scales avoids crawling dots on a fast bank.
      float drifts=smoothstep(26.,94.,dist);
-     float flecks=max(strokes.b*(1.-.61*farField),hill.b*drifts);
+     float flecks=max(strokes.b*(1.-.55*farField),hill.b*drifts*.79);
      float bank=smoothstep(.36,.69,.6*colony+.22*streak+.18*foldHue);
-     float coverage=smoothstep(.034,.38-.22*farField,flecks);
+     float coverage=smoothstep(.042,.5-.25*farField,flecks);
      flowers=meadow*coverage*(.54+.46*bank)*smoothstep(10.,31.,dist)*(1.-smoothstep(199.,304.,dist));
      float dye=smoothstep(.38,.65,.44*streak+.32*foldHue+.24*hill.r);
      blossom=mix(petalA,petalB,dye)*(.83+.59*sun)+vec3(.115,.097,.069);

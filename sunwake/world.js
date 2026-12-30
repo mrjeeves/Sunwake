@@ -18,7 +18,7 @@ function makeWorld(){
  // Story shots start on a long boom. In free flight the near plane
  // follows the shorter chase distance, including inside shop doors.
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,2.25,650),mirror=camera.clone();
- const sky=seaLight(T,camera),{U}=sky;sky.quality=0;
+ const sky=seaLight(T,camera),{U}=sky;sky.quality=0;sky.fieldScale=1;
  // Refresh transforms once for the three views of the same frame.
  scene.autoUpdate=false;
  sky.skyDome.layers.enable(2);
@@ -579,16 +579,25 @@ function makeWorld(){
  }
  // An isolated hitch, pause or background tab never changes quality.
  // Use real frame intervals, separate from the simulation's capped step.
- let span=0,late=0,frames=0,strain=0,stable=0;
+ // Spend sustained headroom on the visible field before growing the
+ // expensive inner layers. Keep a dead band between retreat and recovery.
+ let span=0,late=0,frames=0,strain=0,stable=0,pressure=0,fieldTarget=1;
  draw.pace=elapsed=>{
   if(!elapsed||elapsed>.25||document.hidden){
-   span=late=frames=strain=stable=0;return;
+   span=late=frames=strain=stable=pressure=0;return;
   }
+  sky.fieldScale=mix(sky.fieldScale,fieldTarget,1-exp(-min(elapsed,.05)*2.4));
   span+=elapsed;frames++;
   if(elapsed>.022)late++;
   if(span<.5)return;
   const slow=late>frames*.32,fast=late<=frames*.08&&span/frames<.0188;
   strain=slow?strain+span:0;stable=fast?stable+span:0;
+  pressure=late>frames*.17?pressure+span:0;
+  if(pressure>=1)fieldTarget=max(smallScreen?.68:.76,fieldTarget-span*(slow?.31:.12));
+  else if(stable>=2.5){
+   const cap=sky.quality?1-.1*sky.quality:smallScreen?1.24:1.32;
+   fieldTarget=min(cap,fieldTarget+.052*span);
+  }
   span=late=frames=0;
   const tier=clamp(sky.quality+(strain>=2?1:stable>=9?-1:0),0,2);
   if(tier===sky.quality)return;

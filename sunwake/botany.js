@@ -432,7 +432,7 @@ function fieldStudy(T,sky,scene,camera){
     }
     batches[shrub?8:batch===6&&distance2>(mobile?10:14)**2?11:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],1);
     if(batch===0||batch===2){
-     const scale=(mobile?.87:1)*(1-.14*sky.quality)*(.87+.26*(seed%1));
+     const scale=(mobile?.87:1)*(1-.14*sky.quality+.49*max(0,sky.fieldScale-1))*(.87+.26*(seed%1));
      const full=min(83,23+13.2*span)*scale;
      if(distance2<full*full){
       const fade=ramp(full,full*.69,sqrt(distance2));

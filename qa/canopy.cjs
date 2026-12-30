@@ -184,6 +184,8 @@ function rig(){
   }
   if(rosettes!==Math.floor((budget+10)/13)||midRosettes!==Math.floor((midTips+4)/7))throw Error('Missing ground cover');
   const banks=scene.getObjectByName('Garden drifts');
+  if(banks.geometry.index.count!==24||new Set(banks.geometry.attributes.position.array.filter((_,i)=>i%3===2)).size!==4)
+   throw Error('Expected four independent meadow fans in eight triangles');
   const prints=banks.material.uniforms.comb.value.image;
   const pigment=prints.getContext('2d').getImageData(0,0,prints.width,prints.height).data;
   if(!pigment.some((v,i)=>i%4===2&&v>150))throw Error('Missing flowers on distant slopes');
@@ -209,6 +211,32 @@ function rig(){
   if(!a.length||a.length!==b.length||a.some((v,i)=>!Number.isFinite(v)||v!==b[i]))throw Error('Planting changed on replay');
   return [treeTypes,coppice,meadowPrints].map(list=>new Set(list.map(v=>Array.isArray(v)?v[0]:v)).size);
  };
+ // Drive the production frame controller independently of the test
+ // machine's refresh rate. Leave the field at full reach for the flight.
+ window.tuneField=()=>{
+  const step=world.draw.pace;
+  const feed=(count,dt)=>{
+   for(let i=0;i<count;i++){
+    const was=sky.fieldScale;step(dt);
+    if(Math.abs(sky.fieldScale-was)>.025)throw Error('Field jumped in one frame');
+   }
+   return +sky.fieldScale.toFixed(3);
+  };
+  feed(24,1/60);step(.15);step(.9);
+  if(sky.fieldScale!==1)throw Error('Hitch changed field distance');
+  const full=feed(780,1/60);
+  if(full<=1.2||full>1.33||sky.quality)throw Error('Failed to expand '+full);
+  step(.8);
+  const easing=feed(54,1/30);
+  if(easing>=full||sky.quality)throw Error('Expected retreat before resolution change');
+  const low=feed(138,1/30);
+  if(low>=.8||low<.67||sky.quality!==2)throw Error('Field did not settle '+low);
+  step(.7);
+  if(feed(90,1/60)!==low)throw Error('Premature recovery');
+  const recovered=feed(1900,1/60);
+  if(recovered!==full||sky.quality)throw Error('No recovery '+recovered);
+  return {full,easing,low,recovered};
+ };
  window.run=async(id,high,n,tier,stress,route,dive)=>{
   info.reset();
   if(!g.bay||region.id!==id)bayStart(true,id);
@@ -227,7 +255,7 @@ function rig(){
   }
   const y=wood.y+(high?35:0);
   sky.quality=tier;
-  if(tier)world.resize();
+  if(tier){sky.fieldScale=1-tier*(matchMedia('(pointer:coarse)').matches?.16:.12);world.resize()}
   function frame(d){
    if(!count)info.reset();
    const x=wood.x+d*.08,s=wood.s+d,pitch=high?-.26:.04;
@@ -310,6 +338,7 @@ function rig(){
   await p.click('#go');await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
   console.log(await p.evaluate(()=>device()));
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,12]);
+  if(process.env.ADAPT)console.log('Field distance',await p.evaluate(()=>tuneField()));
   const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];
   for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
    for(const high of [false,true]){

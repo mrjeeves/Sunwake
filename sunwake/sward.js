@@ -148,27 +148,32 @@ function bankPrints(T){
  }
  for(let j=0;j<4;j++){
   c.save();c.translate(128*j,0);c.beginPath();c.rect(4,4,120,120);c.clip();
-  for(let row=0;row<4;row++)for(let k=0;k<18;k++){
-   const x=14+5.8*k+r()*4,u=(x-64)/54;
-   const crown=1-.46*u*u,crest=(78-17*row)*(1+.26*sin(x*.126+j*5)+.42*(r()-.5));
-   const y=121-crest*(.23+.77*crown);
-   const angle=u*.75-.84+.25*r();
-   dab(x,109-(118-y)*.36,3.4,(123-y)*.59,.14*u,'#710000');
-   for(let i=0;i<6;i++){
-    const a=angle-1.35*r(),h=(j===1?23:14)*(.45+.7*r());
-    const X=x+cos(a)*h*.43,Y=y+sin(a)*h*.44;
-    dab(X,Y,j===1?2:4,h*.65,a+1.57,i%2?'#9f0700':'#c52a00');
-    dab(X-1,Y-2,1.5,h*.46,a+1.57,'#f48600');
+  // Narrow sockets and several distinct crowns. Leave air between
+  // stems all the way down so the lower mips have no dark straight hem.
+  for(let k=0;k<35;k++){
+   const u=2*r()-1,angle=.65*u+.27*(r()-.5),h=(38+64*r())*(1-.4*u*u);
+   const root=64+19*u,y=128-h,x=root+h*sin(angle);
+   c.strokeStyle='#760500';c.lineWidth=2.3;c.beginPath();c.moveTo(root,126);
+   c.quadraticCurveTo(root,y+h*.51,x,y);c.stroke();
+   for(let i=0;i<7;i++){
+    const f=i/7,a=angle+(i%2?1:-1)*(.23+.97*r()),size=7+11*r();
+    const X=root+(x-root)*(1-f)**2+sin(a)*size*.63,Y=y+h*f;
+    dab(X,Y,j===1?2.3:5.4,size,a,'#6a0300');
+    dab(X-.4,Y-3,j===1?1.9:4.8,size*.86,a,i%2?'#bb1a00':'#e53800');
+    dab(X-1,Y-4,1.2,size*.69,a,'#f69200');
    }
   }
-  // Group neighbouring blooms into one legible colour at the small mips.
-  if(j>1)for(let k=0;k<6;k++){
-   const x=20+16*k+r()*7,u=(x-64)/55;
-   const y=47+19*u*u+21*r()-12*sin(x*.126+j*5);
-   for(let i=0;i<5;i++){
-    const X=x+15*r()-7.5,Y=y-9+19*r();
-    dab(X,Y,5.5,4.6,u,'#7b00ff');
-    dab(X-.4,Y-1,4.8,3.2,u,'#ff96ff');
+  if(j>=2)for(let k=0;k<9;k++){
+   const u=r()*2-1,x=64+u*40,y=26+24*u*u+32*r()+(j===3?11:0),angle=r()*TAU;
+   dab(x,y+19,1.9,19,0,'#690200');
+   const buds=j===3?5:1;
+   for(let i=0;i<buds;i++){
+    const X=x+(i%2?3:-2),Y=y-6*i,R=buds===1?5+2*r():4.3-.36*i;
+    for(let l=0;l<5;l++){
+     const a=l*TAU/5+angle;
+     dab(X+sin(a)*R,Y+cos(a)*R,R*.72,R*.96,-a,l<2?'#bb00df':'#ff66fe');
+    }
+    dab(X,Y,R*.78,R*.74,0,'#ffffa8');
    }
   }
   c.restore();
@@ -179,20 +184,23 @@ function bankPrints(T){
 // batch. Each bank follows the same triangular ground as the near roots.
 function hillsideDrifts(T,sky,scene,gardens,mobile){
  const p=[],ix=[];
- for(let j=0;j<2;j++){
+ // Four independent fans per patch, still eight triangles. A shared
+ // contour turns into a picket fence when flying along the coast.
+ for(let j=0;j<4;j++){
   const k=p.length/3;
-  for(let i=0;i<3;i++)for(const t of [0,1])p.push(i-1,t,j);
-  for(const v of [k,k+2])ix.push(v,v+1,v+2,v+2,v+1,v+3);
+  for(const side of [-1,1])for(const t of [0,1])p.push(side,t,j);
+  ix.push(k,k+1,k+2,k+2,k+1,k+3);
  }
  const geo=new T.InstancedBufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(ix);
  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,comb:{value:bankPrints(T)},
-  farRange:{value:1},petalsA:{value:gardens.map(g=>g[1])},petalsB:{value:gardens.map(g=>g[2])}},
+  farRange:{value:1},apron:sky.terrain.uniforms.apron,
+  petalsA:{value:gardens.map(g=>g[1])},petalsB:{value:gardens.map(g=>g[2])}},
   vertexShader:sky.common+fieldSurface+`
    attribute vec4 root,dimensions,tone;
    uniform vec3 petalsA[${gardens.length}],petalsB[${gardens.length}];
    uniform vec2 chartOffset;
-   uniform float farRange;
+   uniform float farRange,apron;
    varying vec2 st;
    varying vec3 leaf,bloom,air;
    varying float bankFog;
@@ -202,35 +210,36 @@ function hillsideDrifts(T,sky,scene,gardens,mobile){
     vec3 centre=vec3(root.x+1.,dot(d,vec4(.25)),root.y-1.);
     vec3 ray=centre-cameraPosition;
     float range=length(ray);
-    float grow=smoothstep(21.,47.,range/farRange)*(1.-smoothstep(.79,1.,range/(farRange*(115.+30.*seed))));
+    float grow=smoothstep(21.,44.,range/farRange)*(1.-smoothstep(.78,1.,range/(farRange*(115.+30.*seed))));
+    grow*=1.-smoothstep(144.,161.,length(ray.xz)+apron);
     vec2 local=centre.xz+chartOffset;
     float patchiness=n(.123*local+vec2(.4,-.1));
-    float r=fract(seed*17.41+row*.537);
-    // Follow the contour on banks, with the two crests at different
-    // depths. Run uphill from the socket, avoiding edge-on slivers.
-    vec2 rise=vec2(d.y+d.w-d.x-d.z,d.z+d.w-d.x-d.y);
-    float a=12.56*seed+1.47*row;
-    vec2 across=normalize(rise+vec2(cos(a),sin(a))*1.37);
-    vec2 along=vec2(across.y,-across.x);
+    float r=fract(seed*17.41+row*.537),vigour=fract(seed*31.8+row*.38);
+    // Rotate the entire family and scatter its individual roots in
+    // survey space. Each fan opens about its own stem, even on a slope.
+    float a=26.31*seed+2.4*row;
+    vec2 radial=vec2(cos(a),sin(a));
+    vec2 socket=radial*(.14+.58*vigour)+.24*(fract(seed*vec2(21.1,38.8))-.5);
+    float b=a+1.66*r-.83;
+    vec2 along=vec2(sin(b),-cos(b));
+    vec2 rise=.25*vec2(d.y+d.w-d.x-d.z,d.z+d.w-d.x-d.y);
     float wave=sin(dot(local,vec2(.58,.41))-clock*1.88);
-    float vigour=fract(seed*31.8+row*.53);
-    vec2 side=along*((.67+.6*vigour)*u+.57*(r-.5))
-      +across*((row-.5)*.6-.33+.62*(vigour-.5)+.22*abs(u)+(.32+.27*r)*t);
-    side*=smoothstep(0.,.46,grow);
-    vec2 uv=clamp(.5+.5*side,-.06,1.06);
-    float floorY=floorAt(d,uv);
-    float h=root.w*grow*(.28+.51*r+.38*patchiness)*smoothstep(.38,1.13,floorY)/(1.+.22*length(rise));
-    vec3 wp=vec3(root.x+uv.x*2.,floorY-.086+h*t,root.y-uv.y*2.);
-    wp.x+=t*h*.085*wave;
-    float index=step(.48,r);
-    if(row>.5&&patchiness+.44*seed>.64)index+=2.;
+    float floorY=floorAt(d,.5+.5*socket);
+    float h=root.w*grow*(.45+.43*r+.32*patchiness)*smoothstep(.38,1.13,floorY)/(1.+.45*length(rise));
+    vec2 edge=along*u*min(.71,h*(.54+.36*vigour))*(.73+.27*t);
+    vec2 tip=h*t*(radial*(.27+.34*vigour)+vec2(.086*wave,0.));
+    vec2 side=socket+edge+tip;
+    float y=floorY+dot(rise,edge+tip*.64)+h*t-.095;
+    vec3 wp=vec3(centre.x+side.x,y,centre.z-side.y);
+    float index=step(.51,vigour);
+    if(fract(seed*53.7+row*.722)<.18+.45*patchiness&&patchiness+.46*seed>.52)index+=2.;
     st=vec2((index+.5+.48*u)*.25,.029+.946*t);
     float sun=clamp(dot(normalize(vec3(d.x-d.y,2.,d.z-d.x)),sunDir),0.,1.);
     float shade=range<65.?occlusion(centre+vec3(0.,.44,0.))*(1.-smoothstep(43.,65.,range)):0.;
     vec3 wash=mix(vec3(1.),vec3(.45,.549,.819),night)*(.69+.47*sun)*mix(vec3(1.),vec3(.54,.65,.81),shade);
-    leaf=mix(tone.rgb*vec3(.46,.61,.64)+vec3(.035,.079,.11),
-             tone.rgb*vec3(.89,1.05,.73)+vec3(.08,.09,.025),t)*wash*(.7+.43*patchiness+.14*vigour+.045*wave);
-    bloom=mix(petalsA[int(tone.w)],petalsB[int(tone.w)],smoothstep(.48,.69,patchiness))*wash;
+    leaf=mix(tone.rgb*vec3(.4,.57,.64)+vec3(.035,.079,.11),
+             tone.rgb*vec3(.96,1.04,.68)+vec3(.09,.07,.021),t)*wash*(.77+.31*patchiness+.19*vigour+.045*wave);
+    bloom=mix(petalsA[int(tone.w)],petalsB[int(tone.w)],smoothstep(.43,.71,patchiness+.17*(seed-.5)))*wash;
     bankFog=1.-exp(-max(0.,range-7.)*(.0052+.004*storm));
     air=mix(mix(vec3(.341,.491,.781),vec3(.107,.196,.437),night),mist(),.23+.29*smoothstep(78.,160.,range));
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -241,8 +250,8 @@ function hillsideDrifts(T,sky,scene,gardens,mobile){
    varying float bankFog;
    void main(){
     vec4 ink=texture2D(comb,st);
-    if(ink.a<.32)discard;
-    vec3 col=mix(leaf*(.67+.46*ink.r+.29*ink.g),bloom*(.94+.53*ink.g),smoothstep(.064,.57,ink.b));
+    if(ink.a<.34)discard;
+    vec3 col=mix(leaf*(.72+.41*ink.r+.23*ink.g),bloom*(1.27+.37*ink.g)+.08,smoothstep(.054,.45,ink.b));
     gl_FragColor=vec4(mix(col,air,bankFog),.16);
    }`});
  return {batch:plantBatch(T,scene,geo,mat,'drifts',mobile?2048:4096),scale:mat.uniforms.farRange};
@@ -301,11 +310,12 @@ function meadowBlades(T,sky,scene,batches){
     float t=position.z,age=fract(bend.z);
     bool closeBlade=!tuft&&bend.w<10.;
     float thinning=smoothstep(6.,11.,toEye.y);
-    float range=abs(bend.w)*(closeBlade?mix(rootRange,max(rootRange,.92),thinning):rootRange);
+    float range=abs(bend.w)*(closeBlade?mix(min(rootRange,1.),clamp(rootRange,.92,1.),thinning):
+                  tuft?rootRange:min(rootRange,1.11));
     if(!closeBlade)dist=max(dist,length(toEye)*.58);
     // A print seen looking down reads as a strip even at glancing
     // distances. Keep the individual blades under the plane instead.
-    float printStart=(9.+4.*overhead)*rootRange;
+    float printStart=(9.+4.*overhead)*min(1.,rootRange);
     // Retire entire shoots before spending any samples on them. Flat
     // stands only fill the distance beyond the individual curved blades.
     if(dist>=range||ground<.21||(tuft&&dist<printStart)||(bend.z<0.&&thinning>=1.)){
@@ -581,8 +591,11 @@ function meadowBlades(T,sky,scene,batches){
  const sphere=new T.Sphere();
  function gather(mesh,eye,frustum){
   const geo=mesh.geometry,list=geo.sprouts.cells;
-  const scale=material.uniforms.rootRange.value=1-sky.quality*(mobile?.16:.12);
-  const reach=drifts.scale.value=(mobile?.83:1)*(1-.085*sky.quality);
+  const scale=material.uniforms.rootRange.value=sky.fieldScale;
+  // Farther out the high-resolution surface folds under the coarse
+  // mesh. Stop submitting clusters as their terrain leaves the stream.
+  const reach=drifts.scale.value=(mobile?.83:1)*min(1.2,1+(scale-1)*(scale<1?.62:.85));
+  const rim=max(0,161-sky.terrain.uniforms.apron.value),rim2=rim*rim;
   const limit=145*reach+2;
   if(!geo.boundingSphere)geo.computeBoundingSphere();
   sphere.copy(geo.boundingSphere).applyMatrix4(mesh.matrixWorld);
@@ -590,7 +603,7 @@ function meadowBlades(T,sky,scene,batches){
   const offset=mesh.matrixWorld.elements,origin=sky.U.chartOffset.value;
   const patch=(mobile?34:41)*scale;
   const radius2=limit*limit,patch2=patch*patch,outer2=(levels[0][0]*scale+2)**2;
-  const mid2=(levels[1][0]*scale+2)**2,close2=(levels[2][0]*max(.92,scale)+2)**2;
+  const mid2=(levels[1][0]*min(scale,1.11)+2)**2,close2=(levels[2][0]*clamp(scale,.92,1)+2)**2;
   sphere.radius=2.65;
   for(let i=0;i<list.length;i+=12){
    const x=list[i]+offset[12],z=list[i+1]+offset[14];
@@ -603,7 +616,7 @@ function meadowBlades(T,sky,scene,batches){
    const m=list[i+2],id=list[i+11],thin=id===2||id===4;
    const dist=meadowRange2(horizontal,dy),stand2=max(dist,distance2*(.58*.58));
    const power=abs(list[i+3]),roadside=list[i+3]<0;
-   const banks=!thin&&!(id===9&&sphere.center.y>15)&&power>.45&&m>(mobile?.37:.22)
+   const banks=horizontal<rim2&&!thin&&!(id===9&&sphere.center.y>15)&&power>.45&&m>(mobile?.37:.22)
     &&distance2>(21*reach)**2&&distance2<(reach*(115+30*m))**2;
    if((stand2>outer2&&!banks)||!frustum.intersectsSphere(sphere))continue;
    const wear=roadside&&lanes.value?laneWear(lanes.value,x+1,z-1):0;
@@ -694,7 +707,7 @@ function meadowBlades(T,sky,scene,batches){
    const count=dist<close2?3:stand2<mid2?2:1;
    if(finest&&count===3&&eye.y-max(a,b,c,d)<11.64)accents.put(x,z,m,list[i+3],a,b,c,d,list[i+8],list[i+9],list[i+10],id);
    for(let j=0;j<count;j++){
-    if(j===0&&(stand2<(6*scale)**2||snow||id===4)||j===1&&stand2>mid2)continue;
+    if(j===0&&(stand2<(6*min(1,scale))**2||snow||id===4)||j===1&&stand2>mid2)continue;
     layers[j].put(x,z,list[i+2],list[i+3],a,b,c,d,list[i+8],list[i+9],list[i+10],list[i+11]);
    }
   }
