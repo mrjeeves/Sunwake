@@ -163,7 +163,7 @@ function foliagePaint(T,U,common){
      // Fade the individual sprays over the ridge at slightly different
      // ranges. Their sockets and full dimensions stay fixed throughout.
      float range=groundRange+8.*(fract(sizeType.w*2.07)-.5);
-     painted*=smoothstep(0.,.54,share)*(1.-smoothstep(139.,174.,range));
+     painted*=smoothstep(0.,.54,share)*(1.-smoothstep(133.,174.,range));
      painted*=1.-smoothstep(180.,205.,depth);
      // Looking down, low sprays used to become parallel streaks.
      // Transfer that detail into the ground pigment as they recede.

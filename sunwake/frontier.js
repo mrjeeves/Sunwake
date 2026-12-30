@@ -129,69 +129,27 @@ function highlands(T,sky,group,id){
  function top(x,s){
   return worldGround(x+origin.x-6,s+origin.s-35);
  }
- // Beyond the trees we can read a whole valley. These shelves sample
- // the original world grid every six metres, without any extra islands.
- // The low-detail ring batches four neighbouring tiles per draw.
- const farSize=2*size,horizonRadius=()=>392-32*sky.quality;
- function skyline(i,j,origin,top){
-  const pos=[],col=[],meadow=[],climate=[],faces=[],nx=farSize/6+1;
-  const ids=new Uint8Array(nx*nx);
-  for(let v=0;v<nx;v++)for(let u=0;u<nx;u++){
-   const x=i*farSize+6*u-origin.x,s=j*farSize+6*v+1-origin.s,h=top(x,s),k=v*nx+u;
-   ids[k]=bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0);
-   pos.push(x,h,-s);
-   if(v&&u)faces.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
+ // One survey per 60-unit plot, on the actual two-unit planting grid.
+ // Only the small planting records and ground samples survive. Both levels
+ // read them, including during a chart rebase or a change in draw distance.
+ const plots=new Map();
+ const grassOnly=1,verge=2,wooded=4,aisle=8;
+ function* planting(i,j,origin,top){
+  const key=(i+origin.x/size)+','+(j+origin.s/size);
+  if(plots.has(key))return plots.get(key);
+  const heights=new Float32Array(side*side),mask=new Uint8Array(n*n),sites=new Array(n*n);
+  const roots=[];
+  for(let t=0;t<=n;t++){
+   if(t%6===0)yield;
+   for(let r=0;r<=n;r++)heights[t*side+r]=top(i*size+r*stride,j*size+t*stride+1);
   }
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
-  geo.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(nx*nx).fill(2),1));
-  geo.setIndex(faces);geo.computeVertexNormals();
-  geo.setAttribute('climate',new T.Float32BufferAttribute(climate,3));
-  geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
-  geo.setAttribute('garden',new T.BufferAttribute(ids,1));
-  const mesh=new T.Mesh(geo,sky.terrain);
-  // The far mesh sinks underneath the near one in the overlap. Let the
-  // finished ground reject hidden fragments before running relief twice.
-  mesh.renderOrder=.5;
-  sky.ridges.seed(mesh,pos,ids,nx,origin);
-  return {mesh};
- }
- function* make(i,j,origin,top){
-  const heights=new Float32Array(side*side),pos=[],normals=[],tints=[],meadow=[],climate=[],faces=[],trees=facets(T,false,true);
-  const branches=branchWood(T,bark);
-  trees.limb=branches.limb;
-  const grove=woodland(T,sky,books[0],trees,17329+(i+origin.x/size)*293+(j+origin.s/size)*2161,true);
-  const seedBank=[],gardens=[];
-  let planted=false,leafy=false;
-  for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
+  for(let t=0;t<n;t++)for(let r=0;r<n;r++){
+   if(!r&&t%6===0)yield;
+   const cell=t*n+r;
    const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
-   const h=heights[k]=top(x,s);pos.push(x,h,-s);
-  }
-  const centres=[];
-  for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
-   const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
-   if(r===0&&t%5===0)yield;
    const X=x+origin.x-6,S=s+origin.s-35,u=X/stride,v=S/stride;
    const h=heights[k],m=landHash(u,v);
-   const west=r?heights[k-1]:top(x-stride,s),east=r<n?heights[k+1]:top(x+stride,s);
-   const south=t?heights[k-side]:top(x,s-stride),north=t<n?heights[k+side]:top(x,s+stride);
-   const grade=max(abs(west-h),abs(south-h),abs(east-h),abs(north-h));
-   const nx=west-east,nz=north-south,scale=1/hypot(nx,2*stride,nz);
-   normals.push(nx*scale,2*stride*scale,nz*scale);
-   const bowl=clamp((east+west+north+south-4*h)*.065,-.055,.27);
-   const patch=detailHill(X+12,S,13);
-   const id=bed(tints,meadow,climate,X,S,bowl,patch);
-   gardens.push(id);
-   if(r===n||t===n)continue;
-   const far=heights[k+side+1];
-   const lift=centreLift(h,east,north,far),mid=(h+far)*.5+lift;
-   if(max(h,north,east,far,mid)>0){
-    const j=pos.length/3;
-    pos.push(x+stride*.5,mid,-s-stride*.5);
-    centres.push(k);
-    faces.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
-   }
+   const east=heights[k+1],north=heights[k+side],far=heights[k+side+1];
    if(max(h,east,north,far)<.09||h>40)continue;
    // Trains need a clear canopy. The low meadow can still grow under
    // trestles and along the cutting, away from the ballast and portals.
@@ -259,6 +217,153 @@ function highlands(T,sky,group,id){
    }
    const dx=landHash(5*v,u),ds=landHash(-u,v),xx=x+dx*stride,z=-s-ds*stride;
    const base=landHeight(h,east,north,far,dx,ds);
+   mask[cell]=grassOnly|(roadside?verge:0);
+   if(h<.09||base<.085||cleared||trackClear||h>32||m<.16)continue;
+   // The scatter point can be two units nearer the viaduct than the
+   // tile origin. Reserve space for the full crown along tall piers.
+   if(railway.trackside(X+dx*stride,S+ds*stride)?.d<6.2)continue;
+   // Keep meadow cover beneath landmarks. Test the actual root
+   // position, including tile jitter, before planting a canopy.
+   if(o){
+    const tx=X-o.x+6+dx*stride,ts=S-o.s+35+ds*stride;
+    if(waters[o.id].landmarkClearings?.some(p=>abs(tx-p.x)<p.radius&&
+      (tx-p.x)**2+(ts-p.s)**2<p.radius*p.radius))continue;
+   }
+   const patch=detailHill(X+12,S,13),flow=woodlandFlow(X,S,patch);
+   const id=o&&oceanDistance(X,S,o)<47?o.id:passageAt(X,S);
+   const ice=id===2||id===9,sandstone=id===4;
+   const walk=o&&o.id!==0&&woodWalks[o.id];
+   if(walk){
+    const d=S-o.s+35+ds*stride-walk.s;
+    const across=abs(X-o.x+6+dx*stride-walk.x-.08*d-.73*sin(d*.19));
+    if(d>-34&&d<53&&across<7.73&&!(id===5&&across>4.12&&m>.71)){
+     mask[cell]|=aisle;continue;
+    }
+   }
+   mask[cell]|=wooded;
+   const west=r?heights[k-1]:top(x-stride,s),south=t?heights[k-side]:top(x,s-stride);
+   const grade=max(abs(west-h),abs(south-h),abs(east-h),abs(north-h));
+   const jitter=landHash(v+13,u);
+   let H,form,shape,twin=0;
+   if(!ice&&!sandstone&&grade<1.5&&base>1.14&&base<22&&patch+.14*flow>.54&&m<.52){
+    H=woodlandHeight(id,jitter);
+    form=woodlot(id,base,(.87*patch+.26*jitter+.14*dx+.19*flow+.05)%1);
+    shape='bough';
+   }else if(sandstone){
+    if(grade>=.81||base<=1.28||base>=7||patch<=.52||m<=.74||jitter<=.74)continue;
+    H=3+3.4*dx;form='acacia';shape='bough';
+   }else if(ice){
+    if(grade>2.44||h>24)continue;
+    const band=ramp(.39,1.82,base)*ramp(id===2?18:24,id===2?9:15,base);
+    const seed=band*ramp(2.58,1.04,grade)*ramp(.18,.65,patch+.17*jitter);
+    if(m<=1-.86*seed)continue;
+    H=(1.19+3.68*jitter)*(.52+.48*seed);
+    form='cedar';shape='fir';twin=m>.76&&seed>.69?.48*H:0;
+   }else{
+    if(grade>1.93||h>20||base<1.25||patch<.32||m<(id===1?.36:.52)||
+       id===6&&(patch<.61||grade<1.4&&patch<.7))continue;
+    H=min(4.9,(1.56+3.35*jitter)*ramp(.45,2.6,base));
+    if(H<.6)continue;
+    // Sporelight caps are scenery, never stand-in trees.
+    shape=id===5?'cap':!id&&m>.78?'fir':'sapling';
+    form=shape==='fir'?'cedar':woodlot(id,base,(patch+.11*flow+.24*jitter+1)%1);
+   }
+   sites[cell]={H,form,shape,twin};
+   if(shape==='cap')continue;
+   sky.ridges.plant(roots,id,xx+origin.x,base,z-origin.s,H,form,dx,ds,shape);
+   if(twin)sky.ridges.plant(roots,id,x+.28+origin.x,landHeight(h,east,north,far,.14,.36),
+    -s-.72-origin.s,twin,form,dx,ds,shape);
+  }
+  for(let id=1;id<origins.length;id++){
+   const walk=woodWalks[id],other=origins[id];
+   if(!walk||abs(walk.x+other.x-origin.x-i*size-30)>46||abs(walk.s+other.s-origin.s-j*size-30)>87)continue;
+   for(const tree of treesOnWalk(id,walk,i*size+origin.x-other.x,j*size+1+origin.s-other.s)){
+    const {X,S,height,h,r,side,j}=tree,fir=id===2||id===9;
+    const seed=r(),habitat=(.28*side+.137*j+1.02+.14*r())%1;
+    const form=fir?'cedar':treeForm(id,height,seed,habitat,true);
+    sky.ridges.plant(roots,id,X+other.x,height,-S-other.s,h*(fir?id===9?.84:.93:1),form,seed,habitat,fir?'fir':'bough');
+   }
+  }
+  const plot={heights,mask,sites,roots:new Float32Array(roots)};
+  plots.set(key,plot);
+  // Bound the CPU cache even if a map preview is cancelled.
+  if(plots.size>320)plots.delete(plots.keys().next().value);
+  return plot;
+ }
+ function* populate(tile,i,j,origin){
+  const top=(x,s)=>worldGround(x+origin.x-6,s+origin.s-35);
+  const parts=[];
+  for(let u=0;u<2;u++)for(let v=0;v<2;v++){
+   const plan=yield* planting(i*2+u-origin.x/size,j*2+v-origin.s/size,origin,top);
+   parts.push(plan.roots);
+  }
+  sky.ridges.seed(tile.mesh,parts);
+ }
+ // Beyond the trees we can read a whole valley. These shelves sample
+ // the original world grid every six metres, without any extra islands.
+ // The low-detail ring batches four neighbouring tiles per draw.
+ const farSize=2*size,horizonRadius=()=>392-32*sky.quality;
+ function skyline(i,j,origin,top){
+  const pos=[],col=[],meadow=[],climate=[],faces=[],nx=farSize/6+1;
+  const ids=new Uint8Array(nx*nx);
+  for(let v=0;v<nx;v++)for(let u=0;u<nx;u++){
+   const x=i*farSize+6*u-origin.x,s=j*farSize+6*v+1-origin.s,h=top(x,s),k=v*nx+u;
+   ids[k]=bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0);
+   pos.push(x,h,-s);
+   if(v&&u)faces.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  geo.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(nx*nx).fill(2),1));
+  geo.setIndex(faces);geo.computeVertexNormals();
+  geo.setAttribute('climate',new T.Float32BufferAttribute(climate,3));
+  geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
+  geo.setAttribute('garden',new T.BufferAttribute(ids,1));
+  const mesh=new T.Mesh(geo,sky.terrain);
+  // The far mesh sinks underneath the near one in the overlap. Let the
+  // finished ground reject hidden fragments before running relief twice.
+  mesh.renderOrder=.5;
+  return {mesh};
+ }
+ function* make(i,j,origin,top){
+  const {heights,mask,sites}=yield* planting(i,j,origin,top);
+  const pos=[],normals=[],tints=[],meadow=[],climate=[],faces=[],trees=facets(T,false,true);
+  const branches=branchWood(T,bark);
+  trees.limb=branches.limb;
+  const grove=woodland(T,sky,books[0],trees,17329+(i+origin.x/size)*293+(j+origin.s/size)*2161,true);
+  const seedBank=[],gardens=[];
+  let planted=false,leafy=false;
+  for(let t=0;t<=n;t++)for(let r=0;r<=n;r++)pos.push(i*size+r*stride,heights[t*side+r],-j*size-t*stride-1);
+  const centres=[];
+  for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
+   const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
+   if(r===0&&t%5===0)yield;
+   const X=x+origin.x-6,S=s+origin.s-35,u=X/stride,v=S/stride;
+   const h=heights[k],m=landHash(u,v);
+   const west=r?heights[k-1]:top(x-stride,s),east=r<n?heights[k+1]:top(x+stride,s);
+   const south=t?heights[k-side]:top(x,s-stride),north=t<n?heights[k+side]:top(x,s+stride);
+   const grade=max(abs(west-h),abs(south-h),abs(east-h),abs(north-h));
+   const nx=west-east,nz=north-south,scale=1/hypot(nx,2*stride,nz);
+   normals.push(nx*scale,2*stride*scale,nz*scale);
+   const bowl=clamp((east+west+north+south-4*h)*.065,-.055,.27);
+   const patch=detailHill(X+12,S,13);
+   const id=bed(tints,meadow,climate,X,S,bowl,patch);
+   gardens.push(id);
+   if(r===n||t===n)continue;
+   const far=heights[k+side+1];
+   const lift=centreLift(h,east,north,far),mid=(h+far)*.5+lift;
+   if(max(h,north,east,far,mid)>0){
+    const j=pos.length/3;
+    pos.push(x+stride*.5,mid,-s-stride*.5);
+    centres.push(k);
+    faces.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
+   }
+   const cell=t*n+r,use=mask[cell],site=sites[cell];
+   if(!use)continue;
+   const roadside=!!(use&verge);
+   const dx=landHash(5*v,u),ds=landHash(-u,v),xx=x+dx*stride,z=-s-ds*stride;
+   const base=landHeight(h,east,north,far,dx,ds);
    const jitter=landHash(v+13,u),paint=biomePaint[id];
    // The rock face is the ridge itself. Scree collects on low slopes
    // under a cliff. No detached pinnacles on the vertical walls.
@@ -276,42 +381,28 @@ function highlands(T,sky,group,id){
     // Sign bit flags a possible shoulder without growing the instance buffer.
     seedBank.push(x,-s,m,(roadside?-power:power)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
    }
-   if(h<.09||base<.085||cleared||trackClear||h>32||m<.16)continue;
-   // The scatter point can be two units nearer the viaduct than the
-   // tile origin. Reserve space for the full crown along tall piers.
-   if(railway.trackside(X+dx*stride,S+ds*stride)?.d<6.2)continue;
-   // Keep meadow cover beneath landmarks. Test the actual root
-   // position, including tile jitter, before planting a canopy.
-   if(o){
-    const tx=X-o.x+6+dx*stride,ts=S-o.s+35+ds*stride;
-    if(waters[o.id].landmarkClearings?.some(p=>abs(tx-p.x)<p.radius&&
-      (tx-p.x)**2+(ts-p.s)**2<p.radius*p.radius))continue;
-   }
-   // Keep the high-canopy passages open at paper-plane height.
-   const walk=o&&o.id!==0&&woodWalks[o.id];
-   if(walk){
+   if(use&aisle){
+    const o=zoneAt(X,S),walk=woodWalks[o.id];
     const t=S-o.s+35+ds*stride-walk.s;
     const across=abs(X-o.x+6+dx*stride-walk.x-.08*t-.73*sin(t*.19));
-    // Leave patches of the native mushroom colonies inside Sporelight.
-    if(t>-34&&t<53&&across<7.73&&!(id===5&&across>4.12&&m>.71)){
-     const vigour=sandstone?.57:ice?.68:1;
-     if(across>1.77+.51*flow&&m>1-.68*vigour){
-      const tint=underwood[id][jitter>.63?1:0];
-      const variety=underwood[id][2+floor(2.99*((.78*patch+.22*jitter+flow*.14+1)%1))];
-      grove.bush(xx,base,z,(.72+.94*jitter)*(.36+.64*vigour),tint,0,variety);
-      if(m>.69&&vigour===1){
-       const a=.17+dx*.48,b=.43+.38*ds;
-       grove.bush(x+2*a,landHeight(h,east,north,far,a,b),-s-2*b,.46+.71*dx,tint,0,variety);
-      }
-      leafy=true;
+    const vigour=sandstone?.57:ice?.68:1;
+    if(across>1.77+.51*flow&&m>1-.68*vigour){
+     const tint=underwood[id][jitter>.63?1:0];
+     const variety=underwood[id][2+floor(2.99*((.78*patch+.22*jitter+flow*.14+1)%1))];
+     grove.bush(xx,base,z,(.72+.94*jitter)*(.36+.64*vigour),tint,0,variety);
+     if(m>.69&&vigour===1){
+      const a=.17+dx*.48,b=.43+.38*ds;
+      grove.bush(x+2*a,landHeight(h,east,north,far,a,b),-s-2*b,.46+.71*dx,tint,0,variety);
      }
-     if(m<.17+.17*vigour){
-      grove.spray(xx,base+.287,z,1.14,.74,underwood[id][1],5);
-      leafy=true;
-     }
-     continue;
+     leafy=true;
     }
+    if(m<.17+.17*vigour){
+     grove.spray(xx,base+.287,z,1.14,.74,underwood[id][1],5);
+     leafy=true;
+    }
+    continue;
    }
+   if(!(use&wooded))continue;
    // Long curtains break up the silhouette of the exposed river walls.
    if(!ice&&!sandstone&&grade>1.21&&base>1&&base<28&&shelter>.33){
     const len=min(base+.52,1.92+3.25*jitter+.8*flow);
@@ -329,11 +420,9 @@ function highlands(T,sky,group,id){
      leafy=true;
     }
    }
-   if(!ice&&!sandstone&&grade<1.5&&base>1.14&&base<22&&shelter>.54&&m<.52){
-    // The taller trees collect on the leeward slope in small, uneven copses.
-    const H=woodlandHeight(id,jitter);
-    const family=(.87*patch+.26*jitter+.14*dx+.19*flow+.05)%1;
-    wildTree(trees,grove,id,xx,base,z,H,m,family);
+   if(!sandstone&&site?.shape==='bough'){
+    const {H,form}=site;
+    wildTree(trees,grove,id,xx,base,z,H,m,form);
     if(jitter>.63&&flow<-.08){
      const flora=underwood[id];
      grove.bush(xx,base-.05,z,.67+dx*.72,flora[0],0,flora[2+floor(2.99*ds)]);
@@ -359,8 +448,8 @@ function highlands(T,sky,group,id){
      grove.ivy(xx+nx*scale*.22,base+.08,z+nz*scale*.22,1.62+dx*.98,min(base+.26,1.85+2.26*jitter),atan2(nx,nz));leafy=true;
     }
     // A few deep-rooted trees follow the washes, leaving the dunes open.
-    if(sandstone&&grade<.81&&base>1.28&&base<7&&patch>.52&&m>.74&&jitter>.74){
-     wildTree(trees,grove,id,xx,base,z,3+3.4*dx,m,patch);
+    if(site){
+     wildTree(trees,grove,id,xx,base,z,site.H,m,site.form);
      planted=leafy=true;
     }else if(sandstone&&grade<1.7&&h<16&&patch>.49&&m>.78){
      const H=1.1+1.55*jitter;
@@ -376,14 +465,10 @@ function highlands(T,sky,group,id){
     continue;
    }
    if(ice){
-    // Dense sheltered pockets thin out towards the tree line. Smaller
-    // saplings fill the edges, with bare avalanche paths in between.
-    const band=ramp(.39,1.82,base)*ramp(id===2?18:24,id===2?9:15,base);
-    const seed=band*ramp(2.58,1.04,grade)*ramp(.18,.65,patch+.17*jitter);
-    if(m>1-.86*seed){
-     const H=(1.19+3.68*jitter)*(.52+.48*seed);
+    if(site){
+     const {H,twin}=site;
      grove.firTree(xx,base-.1,z,H,id===2||h>13.5+jitter*4);
-     if(m>.76&&seed>.69)grove.firTree(x+.28,landHeight(h,east,north,far,.14,.36)-.1,-s-.72,.48*H,id===2||h>16);
+     if(twin)grove.firTree(x+.28,landHeight(h,east,north,far,.14,.36)-.1,-s-.72,twin,id===2||h>16);
      planted=leafy=true;
     }
     continue;
@@ -419,12 +504,11 @@ function highlands(T,sky,group,id){
     }
     continue;
    }
-   if(m<(id===1?.36:.52))continue;
-   const H=min(4.9,(1.56+3.35*jitter)*ramp(.45,2.6,base)),R=.21*H+.11;
-   if(H<.6)continue;
+   if(!site)continue;
+   const {H,form:kind}=site,R=.21*H+.11;
    const leaf=paint[m>.83?7:6];
    planted=true;leafy=true;
-   if(!id&&m>.78){grove.firTree(xx,base,z,H,false);continue}
+   if(site.shape==='fir'){grove.firTree(xx,base,z,H,false);continue}
    const lean=sin(u*.85+v*.38)*.154*H,twist=cos(jitter*13)*.142*H;
    const rootX=xx+lean*.64,rootZ=z+twist*.44;
    if(id!==5){
@@ -461,7 +545,6 @@ function highlands(T,sky,group,id){
    }else{
     // Saplings inherit the fork height and crown proportions of the
     // surrounding stand, with the same four limbs as the old seedling.
-    const kind=woodlot(id,base,(patch+.11*flow+.24*jitter+1)%1);
     const [arm,cap,tall,start,taper,wind]=treeHabits[kind];
     const spread=(id===1?1.06:1)*(.86+.41*ds);
     for(let k=0;k<4;k++){
@@ -537,7 +620,9 @@ function highlands(T,sky,group,id){
    for(let j=floor((S-range)/farSize);j<=floor((S+range)/farSize);j++){
     const dx=max(0,abs((i+.5)*farSize-X)-half),ds=max(0,abs((j+.5)*farSize-S)-half);
     if(dx*dx+ds*ds>range*range)continue;
-    cache.horizon.set(i+','+j,skyline(i,j,origin,top));yield;
+    const tile=skyline(i,j,origin,top);
+    yield* populate(tile,i,j,origin);
+    cache.horizon.set(i+','+j,tile);yield;
    }
   const nearest=[];
   for(let i=floor((x-68)/size);i<=floor((x+68)/size);i++)
@@ -603,6 +688,17 @@ function highlands(T,sky,group,id){
  // streaming updates. Load before fading in, fade out before unloading.
  const ridgeEnd=sky.ridges.ridgeEnd,margin=22;
  let lastRange=0,lastTime=time;
+ // Build exact distant plots incrementally. Leave a loaded buffer around
+ // the visible woods and finish a partially surveyed plot before moving on.
+ const queued=[];
+ function extend(budget){
+  if(!queued.length)return;
+  const deadline=performance.now()+budget;
+  do{
+   const tile=queued[queued.length-1];
+   if(tile.work.next().done){tile.work=null;queued.pop()}
+  }while(queued.length&&performance.now()<deadline);
+ }
  function stream(x,s){
   if(!waiting.length){apron.value=0;return}
   const deadline=performance.now()+3;
@@ -627,6 +723,7 @@ function highlands(T,sky,group,id){
   const range=ridgeEnd.value>target-margin?lastRange:target;
   if(hypot(x-lastX,s-lastS)<13&&lastQuality===sky.quality&&lastRange===range){
    stream(x,s);
+   extend(waiting.length?1.4:3.5);
    return;
   }
   lastX=x;lastS=s;waiting=[];lastQuality=sky.quality;lastRange=range;
@@ -651,14 +748,23 @@ function highlands(T,sky,group,id){
   // Bring the nearest parts of the extended ring in first.
   waiting.sort((a,b)=>b.d-a.d);
   stream(x,s);
+  queued.length=0;
   const horizon=new Set(),half=farSize*.5,X=x+origin.x,S=s+origin.s;
   for(let i=floor((X-range)/farSize);i<=floor((X+range)/farSize);i++)
    for(let j=floor((S-range)/farSize);j<=floor((S+range)/farSize);j++){
     const dx=max(0,abs((i+.5)*farSize-X)-half),ds=max(0,abs((j+.5)*farSize-S)-half);
     if(dx*dx+ds*ds>range*range)continue;
     const key=i+','+j;horizon.add(key);
-    if(!distant.has(key)){const tile=skyline(i,j,origin,top);distant.set(key,tile);group.add(tile.mesh)}
+    if(!distant.has(key)){
+     const tile=skyline(i,j,origin,top);
+     tile.work=populate(tile,i,j,origin);
+     distant.set(key,tile);group.add(tile.mesh);
+    }
+    const tile=distant.get(key);
+    if(tile.work){tile.d=dx*dx+ds*ds;queued.push(tile)}
    }
+  queued.sort((a,b)=>b.d-a.d);
+  extend(3.5);
   for(const [key,tile] of distant)if(!horizon.has(key)){
    group.remove(tile.mesh);tile.mesh.geometry.dispose();distant.delete(key);
   }

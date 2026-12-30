@@ -36,6 +36,7 @@ function seaLight(T,camera){
  U.shadowMap1={value:null};
  U.previousSun={value:new T.Matrix4()};
  U.shadowMix={value:1};
+ U.paperDistance={value:1};
  const common=`
  uniform vec4 wish;
  uniform vec3 wishInk;
@@ -736,6 +737,7 @@ function seaLight(T,camera){
  function material(unlit=false,alpine=false){
   const paint=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:U,vertexShader:common+`
    uniform float rasterHeight;
+   ${unlit?'uniform float paperDistance;':''}
    attribute float masonry;varying vec3 masonryCoord;
    attribute vec4 bevel;varying vec4 roundover;
    varying vec3 colour,positionW,normalW;varying float paintKind;
@@ -754,6 +756,9 @@ function seaLight(T,camera){
      local.z+=u*(.14*sin(bend)+.054*sin(bend*.53)+.19*gust);
     }`:''}
     vec4 wp=modelMatrix*vec4(local,1.);
+    // The Swoop projection moves the paper along each view ray. Shade
+    // the foil, folds and shadows at their original physical distance.
+    ${unlit?'if(masonry<-.5)wp.xyz=mix(cameraPosition,wp.xyz,paperDistance);':''}
     ${alpine?`float reach=distance(cameraPosition.xz,wp.xz);
     if(masonry>1.5&&masonry<2.5)wp.y-=1.1+38.*(1.-smoothstep(134.,181.,reach));
     else wp.y-=50.*smoothstep(162.,187.,reach);`:''}

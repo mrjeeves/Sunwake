@@ -66,10 +66,42 @@ function rig(){
   const recover=feed(870,60),low=feed(120,25),full=feed(2040,60);
   return {small,start,aniso,filtered,single,pause,retreat,wait,recover,low,full};
  };
+ // Hold the world, lighting and camera still in Marigold. Perturb just
+ // the paper clearance. No distant surfaces should swap depth order.
+ window.checkSwoop=()=>{
+  const {renderer:r,camera}=world,gl=r.getContext(),e=g.coast;
+  const heading=.06,pitch=-.29;
+  Object.assign(g.bay,{launched:true,say:null,pilot:null,course:null,quest:null,pin:null,phase:23,skyHeld:true});
+  Object.assign(e,{x:200,s:160,y:44,target:44,heading,course:heading,viewpoint:null,
+   aimPitch:pitch,heldPitch:pitch,look:pitch,yaw:0,speed:sprintSpeed/chartMetres,vertical:0,
+   swoopView:1,miles:21,attitude:{pitch,grade:pitch,view:heading,heading,bend:.045,
+    buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0}});
+  g.gale=0;g.slip=1;syncWilds(e);
+  for(let j=0;j<140;j++){time+=.05;e.chart.update(e);draw()}
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,n=floor(h*.63);
+  const pixels=new Uint8Array(w*n*4),previous=pixels.slice();
+  function sweep(legacy){
+   window.legacy=legacy;
+   let changes=0;
+   for(let i=-2;i<=12;i++){
+    window.clearance=1+i*.004;draw();
+    gl.readPixels(0,floor(.33*h),w,n,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    if(i>0)for(let k=0;k<pixels.length;k+=4)
+     if(max(abs(pixels[k]-previous[k]),abs(pixels[k+1]-previous[k+1]),abs(pixels[k+2]-previous[k+2]))>=32)changes++;
+    previous.set(pixels);
+   }
+   if((camera.near<.1)!==legacy||gl.getError())throw Error('Invalid Swoop depth fixture');
+   return changes/12;
+  }
+  return {legacy:sweep(true),stable:sweep(false),area:w*n};
+ };
 }
 (async()=>{
  const html=require('../sunwake/build.cjs')
-  .replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,sky,lightPass};')
+  .replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,sky,lightPass,camera};')
+  .replace('const wingClip=', 'const wingClip=(window.clearance||1)*(')
+  .replace('1.035*paperScale)):2.25;','1.035*paperScale)):2.25);')
+  .replace('const clip=g.bay&&a.path.close','const clip=!window.legacy&&g.bay&&a.path.close')
   .replace('prelink(){renderer.compile(scatter,ortho);','view,prelink(){renderer.compile(scatter,ortho);')
   .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
  const b=await chromium.launch({channel:'chrome',headless:true});
@@ -97,6 +129,10 @@ function rig(){
    for(const key of ['pause','recover','full'])assert.deepEqual(v[key],v.start);
    for(const key of ['retreat','wait'])assert.deepEqual(v[key],[0,0]);
    assert.deepEqual(v.low,[0,2]);
+   const depth=await p.evaluate(()=>checkSwoop());
+   console.log(profile,'Swoop',depth);
+   assert(depth.stable<depth.area*.0001,'Scenery flickering during Swoop');
+   assert.deepEqual(errors,[]);
    await p.close();
   }
  }finally{await b.close()}

@@ -18,10 +18,6 @@ const fieldSurface=`
 // Shared by the ground, woodland and garden passes. Rank is fixed at
 // planting, so the fade travels across a patch without forming a ring.
 const plantRankMin=.72,fullGrass=.69,grassReach=1+fullGrass;
-// Fix mesh density for the lifetime of the scene. Use the device's
-// short edge so rotating a phone or resizing a desktop window never
-// replants the meadow. Tablets retain the existing touch profile.
-const phonePlants=matchMedia('(pointer:coarse)').matches&&min(window.screen.width,window.screen.height)<600;
 const plantCount=n=>phonePlants?round(n*.5):n;
 const plantBands=mobile=>mobile?{body:20,fine:14}:{body:25,fine:17};
 const plantBodyFloor=.22,plantFineFloor=.62;

@@ -142,8 +142,13 @@ function rig(){
   }
   if(!samples.length)throw Error('No flowers in transition');
   if(leaves.size<6||shrubs.size<6)throw Error('Repetitive planting');
-  // Reconstruct the original near-field plant from each distant root.
-  // This catches chart sign errors and mismatches at negative coordinates.
+  // The survey now also includes old growth along the forest walks and
+  // the small twin firs. These are intentionally off the jittered grid.
+  const walks=new Set();
+  for(const o of origins)if(o.id&&woodWalks[o.id]){
+   for(const {X,S} of treesOnWalk(o.id,woodWalks[o.id]))
+    walks.add(Math.fround(X+o.x)+','+Math.fround(-S-o.s));
+  }
   const ridge=scene.getObjectByName('Garden ridge').geometry;
   const {stand,hue}=ridge.attributes,eye=new T.Vector3().setFromMatrixPosition(saved);
   const offset=U.chartOffset.value;
@@ -151,11 +156,13 @@ function rig(){
   for(let i=0;i<ridge.instanceCount;i++){
    const x=stand.getX(i),z=stand.getZ(i),h=stand.getW(i),kind=hue.getW(i);
    const span=.44+kind-floor(kind);
-   if(!(h>0&&h<14&&span>.54&&span<1.43&&Number.isFinite(stand.getY(i))))throw Error('Bad skyline dimensions');
+   const old=walks.has(x+','+z);
+   if(!(h>0&&h<(old?28:14)&&span>.54&&span<1.43&&Number.isFinite(stand.getY(i))))throw Error('Bad skyline dimensions');
    const u=floor((x-6)*.5),v=floor((-z-35)*.5);
    // A float32 root on the last millimetre can round up to the next cell.
    const matches=(a,b)=>abs(2*(a+landHash(5*b,a))+6-x)<.002&&abs(2*(b+landHash(-a,b))+35+z)<.002;
-   if(!matches(u,v)&&!matches(u-1,v)&&!matches(u,v-1)&&!matches(u-1,v-1))
+   const twin=abs(2*u+6+.28-x)<.002&&abs(2*v+35+.72+z)<.002&&floor(kind)===3;
+   if(!old&&!twin&&!matches(u,v)&&!matches(u-1,v)&&!matches(u,v-1)&&!matches(u-1,v-1))
     throw Error('Crown moved across planting grid '+[x,z]);
    if(railway.trackside(x-6,-z-35)?.d<6.198)throw Error('Skyline crosses railway');
    const distance=hypot(x-offset.x-eye.x,z-offset.y-eye.z);
@@ -179,6 +186,7 @@ function rig(){
   geo.setIndex(tree.geometry.index.clone());
   const root=new T.InstancedBufferAttribute(new Float32Array([offset.x,0,offset.y,8,offset.x,0,offset.y-58,8]),4);
   geo.setAttribute('stand',root);
+  geo.setAttribute('plantedAt',new T.InstancedBufferAttribute(new Float32Array([-2,-2]),1));
   geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([.2,.5,.1,1.62,.3,.4,.2,1.62]),4));
   geo.instanceCount=1;
   const sample=new T.Mesh(geo,tree.material),target=new T.WebGLRenderTarget(48,48);
@@ -266,6 +274,17 @@ function rig(){
    settle(tier);
    const full=measure(180);
    if(full.peak<254||!full.area||measure(146).area!==full.area)throw Error('Resized inner silhouette');
+   // A plot that finishes after the camera has turned must still arrive gently.
+   const arrivals=geo.attributes.plantedAt,now=tree.material.uniforms.forestTime.value;
+   let previous=0;
+   for(let step=0;step<=22;step++){
+    arrivals.setX(0,now-step*.05);arrivals.needsUpdate=true;
+    const {peak}=measure(180);
+    if((!step&&peak)||peak<previous||peak-previous>27)throw Error('Abrupt late tree at step '+step);
+    previous=peak;
+   }
+   if(previous!==full.peak)throw Error('Late tree never reached full coverage');
+   arrivals.setX(0,-2);arrivals.needsUpdate=true;
    const poses=Array.from({length:31},(_,i)=>edge.value-4*i);
    const samples=poses.map(d=>measure(d)),weights=samples.map(m=>m.peak);
    // Peak alpha alone misses a tree growing from a speck to full size.
@@ -530,7 +549,29 @@ function rig(){
   if(recovered!==full||sky.quality)throw Error('No recovery '+recovered);
   return {full,easing,low,recovered};
  };
- window.run=async(id,high,n,tier,stress,route,dive)=>{
+ // Compare what the detailed generator actually emitted against the
+ // uploaded terrain data, including off-grid firs and old growth.
+ window.checkPlots=()=>{
+  const {x,s}=g.coast;
+  const {tiles,distant,origin,update,pending}=window.canopySurvey();
+  let steps=0;
+  while(pending()&&++steps<2000)update(x,s);
+  if(pending())throw Error('Unfinished canopy');
+  const near=[],far=[],key=(x,z)=>Math.fround(x)+','+Math.fround(z);
+  const inside=(X,Z)=>hypot(X-origin.x-x,Z+origin.s+s)<174;
+  for(const tile of tiles.values())for(const [X,Z] of tile.emitted)
+   if(inside(X,Z))near.push(key(X,Z));
+  for(const {mesh} of distant.values()){
+   const a=mesh.geometry.ridge||[];
+   for(let i=0;i<a.length;i+=8)if(inside(a[i],a[i+2]))far.push(key(a[i],a[i+2]));
+  }
+  near.sort();far.sort();
+  const i=near.findIndex((v,i)=>v!==far[i]);
+  if(i!==-1||!near.length||far.length!==near.length)
+   throw Error('Tree mismatch '+[near.length,far.length,near[i],far[i]]);
+  return {matched:near.length,steps};
+ };
+ window.run=async(id,high,n,tier,stress,route,dive,swoop)=>{
   info.reset();
   if(!g.bay||region.id!==id)bayStart(true,id);
   const e=g.coast,v=g.bay;
@@ -560,7 +601,15 @@ function rig(){
     e.x+=28;e.y=e.target=12+localGround(id,e.x,s);e.aimPitch=e.look=e.heldPitch=pitch;
     e.attitude={pitch,grade:pitch,view:e.heading,heading:e.heading,bend:.045,buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0};
    }
+   if(swoop){
+    e.speed=sprintSpeed/chartMetres;
+    const t=(d+26)/e.speed;
+    e.swoopView=clamp(min(t/.49,(swoopDuration+.56-t)/.56));
+    g.slip=e.swoopView;g.gale=0;e.miles=d+26;
+    e.attitude={pitch,grade:pitch,view:e.heading,heading:e.heading,bend:.045,buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0};
+   }
    e.chart.update(e);time+=1/60;draw();
+   if(swoop&&e.swoopView>.99&&world.camera.near<.1&&!window.baseline)throw Error('Lost Swoop precision');
   }
   for(let i=0;i<40;i++){await wait();frame(-26)}
   const rows=[],gpu=[],pending=[],batch=[],pixel=new Uint8Array(4);
@@ -576,7 +625,7 @@ function rig(){
    const q=!stress&&ext&&i%4===0?gl.createQuery():null;
    if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
    info.reset();const t=performance.now();
-   frame(-26+(high?20.31:12.656)*i/60);
+   frame(-26+(swoop?sprintSpeed/chartMetres:high?20.31:12.656)*i/60);
    rows.push([t-last,performance.now()-t,info.render.triangles,info.render.calls,window.plantMS]);
    last=t;
    if(stress&&i%8===7){
@@ -632,7 +681,16 @@ function rig(){
 (async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true}),errors=[];
  try{
-  const html=src.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
+  const test=process.env.PLOTS?src
+   .replace('return {update,sample,contours,rebase,fleet,preview,accept};','window.canopySurvey=()=>({tiles,distant,origin,update,pending:()=>waiting.length+queued.length});$&')
+   .replace('const seedBank=[],gardens=[];',`$&
+    const emitted=[],fir=grove.firTree;
+    grove.record=(x,z)=>emitted.push([Math.fround(x+origin.x),Math.fround(z-origin.s)]);
+    grove.firTree=(x,y,z,...a)=>{grove.record(x,z);fir(x,y,z,...a)};`)
+   .replace('const tones=crownInks(id,form);','grove.record?.(x,z);$&')
+   .replace('grove.stem(xx,base-.28,z,rootX','grove.record(xx,z);$&')
+   .replace('return {heights,mesh,i,j,wood,limbs,crowns};','return {emitted,heights,mesh,i,j,wood,limbs,crowns};'):src;
+  const html=test.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
    .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
    .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
   const viewport=tablet?{width:1024,height:768}:portrait?{width:390,height:844}:phone?{width:844,height:390}:
@@ -643,13 +701,15 @@ function rig(){
   await p.route('https://canopy.test/',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('https://canopy.test/');
   await p.click('#go');await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
   console.log(await p.evaluate(()=>device()));
+  if(process.env.BASE)await p.evaluate(()=>window.baseline=true);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>plantProfile()),[phone,touch]);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,10]);
   if(process.env.ADAPT)console.log('Field distance',await p.evaluate(()=>tuneField()));
   const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];
   for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
    for(const high of [false,true]){
-    const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE]);
+    const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE,!!process.env.SWOOP]);
+    if(process.env.PLOTS)console.log('Forest',id,await p.evaluate(()=>checkPlots()));
     if(process.env.SPRINGS&&high&&!process.env.BASE)console.log('Island survey',id,await p.evaluate(()=>inspectWater()));
     if(process.env.SURVEY&&high){
      const {terrain,pasture,north}=await p.evaluate(()=>landSurvey());
@@ -667,6 +727,9 @@ function rig(){
      console.log('Needles',await p.evaluate(()=>inspectTrees(true)));
     if(!process.env.BASE&&[1,6].includes(id)&&!high&&!process.env.WALKS){
      assert(result.totals?.ridge>0||process.env.STRESS);
+     // A full Swoop ends well beyond the flower bed on the woodland walk.
+     // Test the same patch regardless of the length of the timed flight.
+     if(process.env.SWOOP)await p.evaluate(()=>pose(-6,0,.04));
      console.log('Handoffs',await p.evaluate(()=>inspectTrees()));
      if(process.env.SHADE)console.log('Shadow ease',await p.evaluate(()=>checkShadowEase()));
     }

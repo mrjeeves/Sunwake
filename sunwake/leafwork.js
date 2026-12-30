@@ -175,11 +175,16 @@ function leafPrints(T){
  return tex;
 }
 
+// Fix the foliage profile at startup. Rotating a phone must never
+// replant the meadow or shift the canopy handoff.
+const phonePlants=matchMedia('(pointer:coarse)').matches&&min(window.screen.width,window.screen.height)<600;
 // Full-size foliage is kept until its projected spread is small. These
 // constants also drive the CPU cull and the complementary far paint pass.
 // Herbs use the meadow footprint, including its longer overhead reach.
 // Keep them eligible across the streamed tile until the root test.
-const crownRange=(kind,size)=>kind===4||kind===5?148:min(148,(kind===6?56:81)+size*20);
+// Lengthen the handoff outward without dropping any close detail.
+const canopyOverlap=phonePlants?4:9;
+const crownRange=(kind,size)=>kind===4||kind===5?148:min(148,(kind===6?56:81)+size*20)+canopyOverlap;
 // Keep full detail at the same distance. Spread the fine leaf blend
 // over 0.78 ranked ranges instead of the meadow's 0.31.
 const treeReach=2.16;
@@ -196,7 +201,7 @@ function crownSupport(body,dist2,span,rank,shrub){
 const crownBlend=`
  float paintedShare(float k,float span,float depth){
   float reach=min(148.,(k==6.?56.:81.)+span*20.);
-  return smoothstep(.81*reach,reach,depth);
+  return smoothstep(.81*reach,reach+${canopyOverlap}.,depth);
  }
 `;
 

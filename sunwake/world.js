@@ -58,6 +58,14 @@ function makeWorld(){
  const reflection=new T.WebGLRenderTarget(500,300,{depthBuffer:true});
  reflection.depthTexture=new T.DepthTexture(500,300,T.UnsignedIntType);
  const glider=makeGlider(T,sky),whale=whaleRig(T,sky),motherWhale=whaleRig(T,sky,true),hoops=gates(T,sky);
+ // At the tip of a Swoop the paper is centimetres from the lens. Giving
+ // the entire coast that near plane loses almost five bits of depth.
+ // Dolly just the paper and wake along their view rays for the colour
+ // pass. The camera, projected wingspan and physical wing tips stay put.
+ const paperView=new T.Matrix4();
+ function projectPaper(part){
+  if(part.isMesh)part.matrixWorld.premultiply(paperView);
+ }
  // The sea reflects the landscape and characters. Keep all objective
  // geometry out of the mirror so a reflection can never look playable.
  const objectives=new T.Group(),thread=routeThread(T,objectives),threadLight=lightThread(T,objectives,U);
@@ -316,7 +324,8 @@ function makeWorld(){
   camera.position.set(camX,camY,boom);camera.rotation.set(-dip,0,tilt);
   mirror.position.set(camX,-camY,boom);mirror.rotation.set(dip,0,-tilt);
   // Leave room for the raised wing as the eye crosses the trailing edge.
-  const clip=a.closeUp?.055:g.bay?min(.73*camD,max(.36*camD,camD-1.035*paperScale)):2.25;
+  const wingClip=a.closeUp?.055:g.bay?min(.73*camD,max(.36*camD,camD-1.035*paperScale)):2.25;
+  const clip=g.bay&&a.path.close>0&&!a.closeUp?max(.105,wingClip):wingClip;
   if(camera.near!==clip){
    camera.near=mirror.near=clip;
    camera.updateProjectionMatrix();mirror.updateProjectionMatrix();
@@ -523,7 +532,7 @@ function makeWorld(){
   const eye=camera.matrixWorld.elements;
   locate.eye.x=eye[12];locate.eye.y=eye[13];locate.eye.s=-eye[14];
   if(g.bay)plane.updateMatrixWorld(true);
-  a.wingTracks=wakeLines(glider,camera,g.coast?g.coast.miles:road,camD,home);
+  a.wingTracks=wakeLines(glider,camera,g.coast?g.coast.miles:road,camD,home,wingClip);
   p.setFromMatrixPosition(plane.matrixWorld);
   U.skimmer.value.set(p.x,p.z,f.sine,-f.c);
   partMeadow(p,g.bay?.grassTime??0,g.bay&&!home?region.id:null,mode==='fly'&&plane.visible&&!a.paper);
@@ -560,7 +569,20 @@ function makeWorld(){
   renderer.setRenderTarget(reflection);renderer.render(scene,mirror);
   sky.sea.visible=objectives.visible=true;U.reflection.value=reflection.texture;U.reflectedDepth.value=reflection.depthTexture;
   if(teaVisit)plane.visible=false;
-  if(family.bay)lightPass.render(scene,lens);
+  if(clip>wingClip&&plane.visible&&lens===camera){
+   const k=clip/wingClip;
+   paperView.makeScale(k,k,k).setPosition((1-k)*eye[12],(1-k)*eye[13],(1-k)*eye[14]);
+   plane.traverse(projectPaper);
+   for(const {ribbon} of a.wingTracks)projectPaper(ribbon);
+   U.paperDistance.value=1/k;
+   try{lightPass.render(scene,lens)}
+   finally{
+    U.paperDistance.value=1;
+    plane.updateMatrixWorld(true);
+    for(const {ribbon} of a.wingTracks)ribbon.updateMatrixWorld(true);
+   }
+  }
+  else if(family.bay)lightPass.render(scene,lens);
   else{renderer.setRenderTarget(null);renderer.render(scene,camera)}
   if(plane.visible){
    if(attitude&&g.slip>0&&!quiet){

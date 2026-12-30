@@ -2,12 +2,13 @@
 // Draw the crowns on the coarse terrain grid with the same ink as the last
 // individual tree layer. Only update the batch when a tile enters or leaves.
 function ridgeForest(T,sky,scene){
- const ridgeEnd={value:0},apron={value:0};
+ const ridgeEnd={value:0},apron={value:0},forestTime={value:0};
  const material=new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron,ridgeEnd,edgePass:{value:false}},
+  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron,ridgeEnd,forestTime,edgePass:{value:false}},
   vertexShader:sky.common+`
    attribute vec4 stand,hue;
-   uniform float apron,ridgeEnd;
+   attribute float plantedAt;
+   uniform float apron,ridgeEnd,forestTime;
    uniform bool edgePass;
    uniform vec2 chartOffset;
    varying vec3 tint,ridgeMist;
@@ -22,8 +23,11 @@ function ridgeForest(T,sky,scene){
     // or camera angle first brought this tree into view.
     float rank=fract(dot(stand.xz,vec2(.754878,.56984)));
     float entry=(ridgeEnd-24.*rank-d)/88.;
-    float veil=smoothstep(0.,1.,entry);
-    opacity=smoothstep(120.,152.,range+apron+8.*(rank-.5))*veil;
+    // If a cold start or a warp outruns streaming, ease each root in
+    // once. Looking away and back must never restart that transition.
+    float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
+    float veil=smoothstep(0.,1.,entry)*ready;
+    opacity=smoothstep(108.,155.,range+apron+14.*(rank-.5))*veil;
     if(opacity<.005||(opacity<1.)!=edgePass){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=floor(hue.w),fir=1.-step(.5,abs(3.-kind));
     // Only the outer horizon changes size. Start with a quiet silhouette
@@ -31,13 +35,16 @@ function ridgeForest(T,sky,scene){
     float h=stand.w*mix(.64,1.,smoothstep(0.,.75,entry));
     vec2 right=normalize(vec2(-look.z,look.x)+.0001);
     float wide=.44+fract(hue.w);
-    hub.y-=1.4;
+    // Extend only the stem below the root into the lowered coarse terrain.
+    // The crown keeps the same world height across the ground handoff.
+    float stem=1.35*(1.-position.y);
+    hub.y-=stem;
     hub.xz+=right*position.x*h*wide;
     hub.y+=position.y*h;
     hub.xz+=look.xz*look.y*position.y*h*.84;
     // The lower quarter carries a tapered stem. Conifers keep the
     // downward branches already painted into their atlas cell.
-    uvTree=vec2(position.x,(position.y-.22*(1.-fir))/(.78+.22*fir));
+    uvTree=vec2(position.x,(position.y-stem/h-.22*(1.-fir))/(.78+.22*fir));
     st=vec2((mod(kind,4.)+.5+position.x*.968)*.25,.51+uvTree.y*.48-.5*step(4.,kind));
     sun=pow(max(0.,dot(look,sunDir)),8.);
     vec4 sky=valleyAir(d,hub.y,sun);
@@ -58,8 +65,9 @@ function ridgeForest(T,sky,scene){
     vec4 ink=texture2D(sprigs,st);
     float cover=uvTree.y<0.?0.:smoothstep(.17,.41,ink.a);
     if(cover<.995){
-     float trunk=abs(uvTree.x-.048*(uvTree.y+.28));
-     if(uvTree.y<=.49&&trunk<=.029-.036*uvTree.y){
+     float below=max(-.3,uvTree.y);
+     float trunk=abs(uvTree.x-.048*(below+.28));
+     if(uvTree.y<=.49&&trunk<=.029-.036*below){
       gl_FragColor=vec4(ridgeMist+tint*vec3(.68,.37,.46),opacity);
       return;
      }
@@ -86,73 +94,27 @@ function ridgeForest(T,sky,scene){
   }
   return inks;
  });
- function seed(mesh,pos,ids,n,origin){
-  const roots=[];
-  for(let k=n+1;k<ids.length;k++){
-   if(k%n===0)continue;
-   const id=ids[k],ice=id===2||id===9;
-   const y=pos[3*k+1],w=pos[3*(k-1)+1],s=pos[3*(k-n)+1],sw=pos[3*(k-n-1)+1];
-   const lo=min(y,w,s,sw),hi=max(y,w,s,sw);
-   if(hi<.7||lo>(ice?24:id===4?7:22)||hi-lo>9.5)continue;
-   const x=pos[k*3],z=pos[k*3+2],X=x+origin.x-6,S=-z+origin.s-35;
-   const zone=zoneAt(X-3,S-3);
-   if(zone){
-    const region=waters[zone.id],lx=X-zone.x+3,ls=S-zone.s+32;
-    if(inWonder(region,lx,ls)||region.towns.some(t=>abs(t.x-lx)<34&&abs(t.s-ls)<34))continue;
-   }
-   // Each six-metre triangle pair covers nine of the near field's
-   // planting cells. Recover their actual roots, then resample only
-   // elevation on this mesh. Tiny understorey stays in the ground dye.
-   for(let j=0;j<9;j++){
-    const U=X-6+2*(j%3),V=S-6+2*floor(j/3),u=U*.5,v=V*.5;
-    const m=landHash(u,v);
-    if(m<.16||id===4&&m<=.74)continue;
-    const jitter=landHash(v+13,u);
-    if(jitter<.2&&(m>=.52||ice))continue;
-    const dx=landHash(5*v,u),ds=landHash(-u,v),a=(X-U-2*dx)/6,b=(S-V-2*ds)/6;
-    const floorY=y*(1-max(a,b))+sw*min(a,b)+(a>b?w:s)*abs(a-b);
-    if(floorY<(ice?.4:1.14)||floorY>(ice?24:22))continue;
-    const patch=detailHill(U+12,V,13);
-    let H,form;
-    if(ice){
-     const seed=ramp(.39,1.82,floorY)*ramp(id===2?18:24,id===2?9:15,floorY)*ramp(.18,.65,patch+.17*jitter);
-     if(m<=1-.86*seed)continue;
-     H=(1.19+3.68*jitter)*(.52+.48*seed);
-     form='cedar';
-    }else if(id===4){
-     if(patch<=.52||jitter<=.74||floorY>=7)continue;
-     H=3+3.4*dx;form='acacia';
-    }else{
-     const flow=woodlandFlow(U,V,patch);
-     if(m<.52&&patch+.14*flow>.54){
-      H=woodlandHeight(id,jitter);
-      form=woodlot(id,floorY,(.87*patch+.26*jitter+.14*dx+.19*flow+.05)%1);
-     }else{
-      if(m<(id===1?.36:.52)||patch<(id===6?.7:.32)||floorY>20)continue;
-      H=(1.56+3.35*jitter)*ramp(.45,2.6,floorY);
-      form=!id&&m>.78?'cedar':woodlot(id,floorY,(patch+.11*flow+.24*jitter+1)%1);
-     }
-    }
-    // Keep the same cuts through the trees for roads, stations and trains.
-    if(zone){
-     const key=roadKey(U-zone.x+6,V-zone.s+35);
-     if(roadBed(zone.id).get(key)?.clear||stationMargins(zone.id).get(key)<4.8)continue;
-    }
-    if(railway.trackside(U+2*dx,V+2*ds)?.d<6.2)continue;
-    const fir=form==='cedar',kind=fir?3:form==='cherry'?7:jitter>.41?1:0;
-    const height=H*(fir?1.19:1.26);
-    const span=form==='birch'||form==='poplar'?.62:fir?.71:form==='acacia'?1.31:1.13;
-    const inks=colours[id][form],dark=inks[dx<.44?0:1],bright=inks[dx<.44?1:2];
-    const tint=.15+.61*ds;
-    // The fractional part holds the crown aspect without another attribute.
-    roots.push(x+origin.x-6*a,floorY,z-origin.s+6*b,height,
-      mix(dark.r,bright.r,tint),mix(dark.g,bright.g,tint),mix(dark.b,bright.b,tint),kind+span*(.92+.16*ds)-.44);
-   }
-  }
-  if(roots.length){
-   mesh.geometry.computeBoundingSphere();
-   mesh.geometry.ridge=new Float32Array(roots);
-  }
+ // Use the detailed plot's exact roots and tree habits. Keep the same
+ // compact instancing layout for the ridge and its translucent edge.
+ function plant(roots,id,x,y,z,H,form,dx,ds,shape){
+  const fir=form==='cedar',kind=fir?3:form==='cherry'?7:ds>.41?1:0;
+  const [arm,spread,tall]=treeHabits[form];
+  const height=H*(shape==='fir'?1.06:shape==='sapling'?.87+.46*spread*tall:1+.32*spread*tall);
+  const width=shape==='fir'?.64:clamp((1.74*arm+spread*.96)*H/height,.58,1.29);
+  const inks=colours[id][form],dark=inks[dx<.44?0:1],bright=inks[dx<.44?1:2];
+  const tint=.15+.61*ds;
+  roots.push(x,y,z,height,mix(dark.r,bright.r,tint),mix(dark.g,bright.g,tint),
+   mix(dark.b,bright.b,tint),kind+width*(.94+.12*ds)-.44);
+ }
+ function seed(mesh,parts){
+  const count=parts.reduce((n,p)=>n+p.length,0);
+  if(!count)return;
+  const roots=new Float32Array(count);
+  let at=0;
+  for(const part of parts){roots.set(part,at);at+=part.length}
+  mesh.geometry.computeBoundingSphere();
+  roots.plantedAt=forestTime.value;
+  mesh.geometry.ridge=roots;
  }
  function ridgeGeometry(){
   const geo=new T.InstancedBufferGeometry();
@@ -166,7 +128,7 @@ function ridgeForest(T,sky,scene){
  fringe.frustumCulled=false;forest.add(fringe);
  forest.name='Garden ridge';forest.renderOrder=.8;
  forest.frustumCulled=false;forest.visible=false;scene.add(forest);
- let table,count=0,dirty=false;
+ let table,arrival,count=0,dirty=false;
  let lastTime;
  const selected=[];
  function gather(mesh,eye,frustum){
@@ -183,6 +145,7 @@ function ridgeForest(T,sky,scene){
   // temporary woodland recede gradually even when the queue empties.
   const cover=min(45,sky.terrain.uniforms.apron.value);
   const dt=lastTime==null?0:clamp(time-lastTime,0,.05);
+  forestTime.value+=dt;
   apron.value=lastTime==null?cover:clamp(cover,apron.value-dt*30,apron.value+dt*30);
   lastTime=time;
   forest.visible=count>0;
@@ -202,15 +165,22 @@ function ridgeForest(T,sky,scene){
    }
    const floats=2**Math.ceil(Math.log2(max(8192,size)));
    table=new T.InstancedInterleavedBuffer(new Float32Array(floats),8,1).setUsage(T.DynamicDrawUsage);
+   arrival=new T.InstancedBufferAttribute(new Float32Array(floats/8),1).setUsage(T.DynamicDrawUsage);
+   geo.setAttribute('plantedAt',arrival);
    geo.setAttribute('stand',new T.InterleavedBufferAttribute(table,4,0));
    geo.setAttribute('hue',new T.InterleavedBufferAttribute(table,4,4));
   }
   let offset=0;
-  for(const data of selected){table.array.set(data,offset);offset+=data.length}
+  for(const data of selected){
+   table.array.set(data,offset);
+   arrival.array.fill(data.plantedAt,offset/8,(offset+data.length)/8);
+   offset+=data.length;
+  }
+  arrival.updateRange.offset=0;arrival.updateRange.count=offset/8;arrival.needsUpdate=true;
   geo.instanceCount=offset/8;
   table.updateRange.offset=0;table.updateRange.count=offset;table.needsUpdate=true;
  }
- return {seed,gather,flush,ridgeEnd};
+ return {plant,seed,gather,flush,ridgeEnd};
 }
 
 // Static wood uses one indexed mesh per terrain tile. Keeping actual
@@ -406,10 +376,13 @@ function crownInks(id,form){
   form==='laurel'?['#17495a','#247e62','#71b953']:
   [paint[6],form==='poplar'?'#629e39':'#479650','#a8d852'];
 }
+function treeForm(id,y,seed,habitat,hero){
+ return hero&&id===3&&seed<.67?'willow':hero&&id===7&&seed<.61?'cherry':
+  hero&&id===8&&seed<.58?'poplar':woodlot(id,y,habitat);
+}
 function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,aisle=null){
  const r=random(56871+floor(seed*810515)),phase=TAU*r();
- const form=hero&&id===3&&seed<.67?'willow':hero&&id===7&&seed<.61?'cherry':
-  hero&&id===8&&seed<.58?'poplar':woodlot(id,y,habitat),style=leavesByName[form];
+ const form=typeof habitat==='string'?habitat:treeForm(id,y,seed,habitat,hero),style=leavesByName[form];
  const [reach,spread,tall,level,taper,sweep,girth]=treeHabits[form];
  const pale=form==='birch',spire=pale||form==='poplar',pine=form==='cedar',weeping=form==='willow';
  const cherry=form==='cherry';

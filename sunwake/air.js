@@ -170,7 +170,7 @@ function makeWakeLines(T,scene,preflight){
  // through the near plane. Interpolate the actual flight path, so even
  // that single frame gets a smooth curve and a fully transparent tail.
  const steps=16,samples=Array.from({length:steps+1},()=>({p:new T.Vector3(),fade:0}));
- function sampleFlight(path,camera,D){
+ function sampleFlight(path,camera,D,wingClip){
   const {history,n}=path;
   let used=0,distance=0,from=0;
   for(let k=1;k<n&&used<=steps;k++){
@@ -182,14 +182,14 @@ function makeWakeLines(T,scene,preflight){
     const age=used/steps,point=samples[used++];
     const p=point.p.lerpVectors(a.p,b.p,(age-from)/(to-from));
     const depth=-toward.copy(p).applyMatrix4(camera.matrixWorldInverse).z;
-    point.fade=(1-age*age)*ramp(.018,.106,(depth-camera.near)/D);
+    point.fade=(1-age*age)*ramp(.018,.106,(depth-wingClip)/D);
    }
    from=to;
   }
   if(used)samples[used-1].fade=0;
   return used;
  }
- return (glider,camera,road,D,home)=>{
+ return (glider,camera,road,D,home,wingClip)=>{
   eye.setFromMatrixPosition(camera.matrixWorld);
   const active=!quiet&&glider.fuselage.visible&&home<1&&(!g.bay||g.coast.speed>.1);
   const surge=g.bay?g.slip:0;
@@ -219,7 +219,7 @@ function makeWakeLines(T,scene,preflight){
    if(path.n>1&&head.p.distanceToSquared(history[1].p)>jump*jump)path.n=1;
    if(path.n<2)continue;
    const points=g.bay?samples:history;
-   const n=g.bay?sampleFlight(path,camera,D):path.n;
+   const n=g.bay?sampleFlight(path,camera,D,wingClip):path.n;
    if(n<2)continue;
    let j=0;
    for(;j<n;j++){

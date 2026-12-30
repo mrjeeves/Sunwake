@@ -412,7 +412,7 @@ function fieldStudy(T,sky,scene,camera){
   const plain=scale===1&&mtx[0]===1&&mtx[5]===1&&mtx[10]===1;
   if(plain)focus.set(eye.x-mtx[12],eye.y-mtx[13],eye.z-mtx[14]);
   else focus.copy(eye).applyMatrix4(inverse.copy(transform).invert());
-  if(focus.distanceToSquared(box.center)>(149/scale+box.radius)**2)return;
+  if(focus.distanceToSquared(box.center)>((149+canopyOverlap)/scale+box.radius)**2)return;
   const {position,sizeType,color}=geo.attributes,P=position.array,D=sizeType.array,C=color.array;
   const groups=geo.groves??=survey(geo),roots=geo.plantRoots;
   const shadeRange=sky.refreshShadows?68:16;
@@ -420,7 +420,7 @@ function fieldStudy(T,sky,scene,camera){
    const bounds=group.bounds,radius=bounds.radius*scale;
    const d2=focus.distanceToSquared(bounds.center)*scale*scale;
    const shadows=d2<(radius+shadeRange)**2;
-   const reach=scale===1?group.reach:148;
+   const reach=scale===1?group.reach:148+canopyOverlap;
    if(!shadows&&d2>(radius+reach)**2)continue;
    sphere.copy(bounds).applyMatrix4(transform);sphere.radius+=group.margin*scale;
    const seen=d2<=(radius+reach)**2&&frustum.intersectsSphere(sphere);
