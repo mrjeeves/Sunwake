@@ -3,13 +3,14 @@
 function islandWalk(coast,i,r,h,occupied){
  if(![0,1,3,4,5,7,9,11,15].includes(i))return;
  const [x,s,turn,,,scale=1]=coast.islands[i];
+ const lift=coast.islands[i].lift||0;
  const start=r*.614,knee=r*.82,top=h+.096;
  let best,score=Infinity;
  for(let j=0;j<36;j++){
   const angle=j*TAU/36,c=cos(angle),n=sin(angle);
   if(occupied(-n*start,c*start,.83))continue;
   const C=cos(turn+angle)*scale,S=sin(turn+angle)*scale;
-  const ground=(u,z)=>localGround(coast.id,x+C*u-S*z,s-S*u-C*z);
+  const ground=(u,z)=>localGround(coast.id,x+C*u-S*z,s-S*u-C*z)-lift;
   const high=z=>max(ground(-.83,z),ground(0,z),ground(.83,z));
   const low=z=>min(ground(-.83,z),ground(0,z),ground(.83,z));
   function offer(kind,end,y,cost){
@@ -35,7 +36,7 @@ function islandWalk(coast,i,r,h,occupied){
   }
   // Leave open water for the hull, including a little room to cast off.
   const end=max(r+3.4,knee+(top-.55)*1.69);
-  if(end<13.8){
+  if(!lift&&end<13.8){
    let open=true;
    for(let z=r+.75;z<=end+4&&open;z+=.55)
     if(max(high(z),ground(-1.72,z),ground(1.72,z))>-.44)open=false;

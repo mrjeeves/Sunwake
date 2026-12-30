@@ -162,6 +162,52 @@ function rig(){
  window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
  // Project a patch of receivers through the game's actual visibility shader.
  // Keep this separate from timed frames. The readbacks stall the GPU.
+ window.inspectWater=()=>{
+  const {id,islands,dockPaths}=region,o=origins[id];
+  let springs=0,hills=0,open=0;
+  for(const [i,site] of islands.entries()){
+   const [x,s]=site,where=id+'/'+i;
+   const bed=(u,v)=>localGround(id,u,v);
+   const lift=site.lift||0;
+   if(g.coast.chart.islands[i].obj.position.y!==lift)throw Error('Island placement '+where);
+   if(lift){
+    hills++;
+    if(dockPaths[i]?.kind==='dock')throw Error('Dry dock '+where);
+    for(let j=0;j<24;j++){
+     const y=bed(x+7*cos(j*PI/12),s+7*sin(j*PI/12));
+     if(y<lift-.31||y>lift+.88)throw Error('Detached rock garden '+where);
+    }
+    const lamp=region.lamps.indexOf(i);
+    if(lamp>=0&&(lightPose(lamp).y<lift+12||lightPose(lamp).y>82))throw Error('Beacon height '+where);
+    continue;
+   }
+   if(site.brook){
+    springs++;
+    const {reaches}=region.brooks[springs-1];
+    for(const p of reaches)for(let j=0;j<=8;j++){
+     const u=p.x+j*p.dx/8,v=p.s+j*p.ds/8;
+     if(bed(u,v)>-.4||onRoad(id,u,v))throw Error('Blocked brook '+where+' at '+[u,v]);
+     if(region.hollows.some(h=>hypot(h.x-u,h.s-v)<17))throw Error('Brook at hideaway '+where);
+     const rail=railway.trackside(o.x+u-6,o.s+v-35);
+     if(rail&&rail.d<4&&(rail.y<2||rail.tunnel))throw Error('Rail conflict '+where);
+    }
+   }else open++;
+   // Walk flooded grid edges, never jumping a diagonal or a dry sill.
+   // A little circular excavation contains fewer than 200 wet vertices.
+   const queue=[[round(x/2)*2,round((s-1)/2)*2+1]],seen=new Set();
+   let water=0;
+   for(let k=0;k<queue.length&&water<1000;k++){
+    const [u,v]=queue[k],key=roadKey(u,v);
+    if(seen.has(key))continue;
+    seen.add(key);
+    if(bed(u,v)>=-.08)continue;
+    water++;queue.push([u+2,v],[u-2,v],[u,v+2],[u,v-2]);
+   }
+   if(water<1000)throw Error('Isolated island '+where);
+  }
+  if(id===6&&dockPaths[0]?.kind!=='bridge')throw Error('Lost flower footbridge');
+  return {springs,hills,open};
+ };
  window.landSurvey=()=>{
   // Sample both axes across the cultivated bank. Count four-unit-wide
   // depressions separately from long slopes, riverbanks and high peaks.
@@ -456,6 +502,7 @@ function rig(){
   for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
    for(const high of [false,true]){
     const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE]);
+    if(process.env.SPRINGS&&high&&!process.env.BASE)console.log('Island survey',id,await p.evaluate(()=>inspectWater()));
     if(process.env.SURVEY&&id===6&&high){
      const survey=await p.evaluate(()=>landSurvey());
      console.log('Hill survey',JSON.stringify(survey));
@@ -472,6 +519,12 @@ function rig(){
      if(high&&process.env.HD)shots.push(['valley',-27,16,-.21,.44],['distance',-22,20,-.17,-.83],['ridge',-29,17,-.18,1.4],
        ['meadow',-16,5,-.21,.44,-210],['margin',-18,1,-.19,.44,-100]);
      if(high&&process.env.HD&&id===6)shots.push(['downs',-80,18,-.3,-1.25,35],['slope',112,15,-.29,-1.24,8],['orchards',-58,15,-.29,.31,0],['fields',-24,16,-.31,-1.25,-31]);
+     if(high&&process.env.SPRINGS&&id===6)shots.push(
+      ['flower',107,11,-1.17,3.335,-69],['waterway',113,31,-.91,-2.22,-59],
+      ['drift',109,3,-.6,-1.96,-54],['upland',377,27,-1.17,3.335,-11],
+      ['head',103,-6,-.45,2.12,-68],['outlet',95,53,-.99,-1.67,-84],
+      ['eddy',100,4,-.82,2.03,-74],['stream',99,13,-.69,-1.78,-56],
+      ['riverbend',116,69,-1.06,3.04,-124],['headwater',108,19,-1.24,3.335,-68]);
      if(process.env.TOUR)shots.push(...(high?[['orchard',-32,22,-.44,.18],['canopy',-38,11,-.12,.39]]:[['grove',3,2.9,.12,.11],['bank',-19,1.6,-.09,-.36]]));
      if(process.env.TOUR&&!high)shots.push(['meadow',-18,-1.1,-.18,.33,15],['slope',-7,-4.6,-.56,-.21,28],['glade',-11,-2.8,-.34,.19,-12]);
      if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);

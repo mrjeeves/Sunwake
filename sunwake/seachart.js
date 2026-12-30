@@ -203,6 +203,7 @@ function paintBay(){
   for(const a of e.chart.islands){
    const x=X(a.x),y=Y(a.s),r=a.size*mapScale;
    for(const [add,col] of [[6,'#8bfeee2b'],[2,'#f4dea8'],[0,miniColours[region.id][0]],[-3,miniColours[region.id][1]]]){
+    if(add>0&&region.islands[a.index].lift)continue;
     c.beginPath();
     for(let j=0;j<20;j++){
      const t=TAU*j/20,d=max(1,r+add)*(1+.105*cos(3*t+a.index)+.07*sin(5*t));

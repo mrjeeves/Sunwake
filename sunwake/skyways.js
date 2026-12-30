@@ -37,9 +37,10 @@ function highRoute(x,s,y,b){
    const height=19+10*ramp(5,16,abs(side));
    deck=updraft(deck,height*ramp(30,7,abs(along))*ramp(42,25,abs(side)));
   }
-  for(const [a,b,,kind] of bayIslands){
+  for(const site of bayIslands){
+   const [a,b,,kind]=site;
    const d=hypot(a-x,b-s);
-   if(d<26)deck=updraft(deck,(kind?23:17)*ramp(26,6,d));
+   if(d<26)deck=updraft(deck,((site.lift||0)+(kind?23:17))*ramp(26,6,d));
   }
   return {x,s,y:deck};
  }

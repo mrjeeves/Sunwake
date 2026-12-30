@@ -168,6 +168,7 @@ function reserveRailway(points){
     break;
    }
   }
+  planIslandBanks(r);
  }
 }
 function nearRail(r,x,s,R){

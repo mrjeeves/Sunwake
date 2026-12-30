@@ -222,7 +222,9 @@ function chartSea(T,family){
    // Upper storeys cast a long clearance slope. The actual porches and
    // stalls stop outside this surveyed lane, even for the tallest inn.
    if(a.kind==='town'&&(free||abs(side)<2.85))continue;
-   high=max(high,a.sample(side,z,free)*a.obj.scale.y+a.obj.position.y);
+   const height=a.sample(side,z,free);
+   // A raised island's empty survey cells must never lift the flight floor.
+   if(height||a.kind!=='isle')high=max(high,height*a.obj.scale.y+a.obj.position.y);
   }
   return high;
  }

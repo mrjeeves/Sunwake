@@ -566,7 +566,7 @@ function coastCompass(e){
   const x=k*(a.x-e.x),y=k*(e.s-a.s);
   if(hypot(x,y)>71)continue;
   const r=a.size*k/.84;
-  oval(x,y,r*1.18,r*1.23,'#8accc7');
+  if(!g.bay||!bayIslands[a.index].lift)oval(x,y,r*1.18,r*1.23,'#8accc7');
   oval(x,y,r,r*1.095,'#529789');
   oval(x-r*.23,y-r*.14,r*.7,r*.72,'#add887');
   if((!g.bay||layers.lights)&&coastLantern(a)){

@@ -107,7 +107,7 @@ function foamDivide(x,s,h,warp,rock){
 // strip. The lips and channel are derived from the same survey as the land.
 function springMesh(T,sky,coast,p,group,r,current,spray){
  const b=facets(T,true),leaf=woodland(T,sky,coast.book,b,3814+p.seed),paint=biomePaint[coast.id];
- const verts=[],uv=[],index=[],dots=[],seed=[],rock=paint[3],grass=paint[2];
+ const rock=paint[3],grass=paint[2];
  const W=p.width,H=p.h,L=p.length;
  const steps=p.great?76:46;
  // Wet stone breaks in uneven, overlapping strata. The outer silhouette
@@ -183,6 +183,46 @@ function springMesh(T,sky,coast,p,group,r,current,spray){
    if(j%3===1)leaf.ivy(bx-.78,top,z,1.14,1.33+3*r());
   }
  }
+ group.add(b.mesh(sky.rock),leaf.mesh());
+ springWater(T,group,p,r,current,spray,steps);
+}
+
+// Small springs use the same moving sheets and spray as the main falls.
+// Their channel begins in a cleft between two stones, close to the bank.
+function islandSpring(T,sky,coast,i,isle,current,spray){
+ const site=coast.islands[i],[x,s,turn]=site,[[a,b],[c,d]]=site.brook;
+ const angle=atan2(b-d,a-c),seed=71*coast.id+i,rand=random(7093+seed);
+ const marsh=coast.id===3,paint=biomePaint[coast.id],stone=facets(T,true);
+ const leaf=woodland(T,sky,coast.book,stone,1129+seed),group=new T.Group();
+ const height=marsh?.91+.37*rand():1.7+1.03*rand(),width=marsh?1.28:.86+.39*rand();
+ const X=a+2.18*cos(angle)-x,S=b+2.18*sin(angle)-s;
+ group.position.set(X*cos(turn)-S*sin(turn),0,-X*sin(turn)-S*cos(turn));
+ group.rotation.y=angle+turn;
+ isle.group.add(group);
+ crag(stone,1.1,-1.55,0,1.41,height+1.38,paint[3],rand);
+ crag(stone,3.53,-1.72,0,2.25,height+2.48,paint[4],rand);
+ for(const side of [-1,1]){
+  const reach=side*(width+1.44);
+  const summit=height+.29+rand()*1.23;
+  crag(stone,1,-1.64,reach,1.91,summit+1.64,paint[3],rand);
+  leaf.bush(1,summit-.26,reach,1.63,paint[6]);
+  if(!marsh)leaf.ivy(.09,summit-.24,reach,1.04,1.21);
+  // Gravel shelves trail out downstream. Unequal banks leave room for
+  // the spray, with small tussocks growing out of the shallows.
+  for(let j=0;j<9;j++){
+   const u=.11-.94*j+rand()*.43,z=side*(2.84+.71*rand()+.62*sin(j*.85+side));
+   const top=(.28+rand()*.86)*ramp(10,0,j);
+   crag(stone,u,-1.55,z,.44+rand()*.89,1.55+top,paint[j%2?4:3],rand);
+   if(j%2===0)leaf.bush(u,top-.14,z,.73+rand()*.72,paint[7]);
+   if(j%3===1)leaf.flowers(u,top-.08,z,.57);
+  }
+ }
+ group.add(stone.mesh(sky.rock),leaf.mesh());
+ springWater(T,group,{width,h:height,length:2.1,seed,mark:marsh?'w':i%2?'f':''},rand,current,spray,6);
+}
+function springWater(T,group,p,r,current,spray,steps){
+ const verts=[],uv=[],index=[],dots=[],seed=[],W=p.width,L=p.length;
+ const spring=L<3,fallSteps=spring?12:34;
  // Converge the upstream ribbons just before the lip, keeping the same
  // continuous UV strips. Spray follows their individual landing points.
  const mark=p.mark,flow=.89+W*.49;
@@ -201,8 +241,8 @@ function springMesh(T,sky,coast,p,group,r,current,spray){
    if(p.great)return [center*(.78+.48*t),1+.18*cos(k*2)];
    return [center,1];
   }
-  for(let i=-steps;i<=34;i++){
-   const t=max(0,i/34),x=max(0,-i*(L+2.7)/steps);
+  for(let i=-steps;i<=fallSteps;i++){
+   const t=max(0,i/fallSteps),x=max(0,-i*(spring?L:L+2.7)/steps);
    const [offset,span]=sheet(t),pull=ramp(4.6,0,x);
    const down=velocity*t+1.41*t*(1-t);
    const phase=i<0?-.043*x:t;
@@ -216,9 +256,9 @@ function springMesh(T,sky,coast,p,group,r,current,spray){
    if(i>-steps)index.push(j-2,j-1,j,j-1,j+1,j);
   }
   const [edge,spread]=sheet(1);
-  for(let n=0;n<(p.great?115:mark==='r'?32:54);n++){
+  for(let n=0;n<(spring?9:p.great?115:mark==='r'?32:54);n++){
    const x=-velocity+drift+.067*k-.32+r()*.7,z=(edge+(r()-.5)*.43*spread)*brookWidth(p,0)+.27*sin(k*13+6);
-   dots.push(x-r()*.71,.21,z);seed.push(r(),r()**2*(p.great?3.74:mark==='r'?.91:1.39),.43+r()*1.86);
+   dots.push(x-r()*.71,.21,z);seed.push(r(),r()**2*(spring?.47:p.great?3.74:mark==='r'?.91:1.39),(.43+r()*1.86)*(spring?.54:1));
   }
  }
  const water=new T.BufferGeometry(),cloud=new T.BufferGeometry();
@@ -226,5 +266,5 @@ function springMesh(T,sky,coast,p,group,r,current,spray){
  water.setAttribute('uv',new T.Float32BufferAttribute(uv,2));water.setIndex(index);
  cloud.setAttribute('position',new T.Float32BufferAttribute(dots,3));
  cloud.setAttribute('seed',new T.Float32BufferAttribute(seed,3));
- group.add(b.mesh(sky.rock),leaf.mesh(),new T.Mesh(water,current),new T.Points(cloud,spray));
+ group.add(new T.Mesh(water,current),new T.Points(cloud,spray));
 }

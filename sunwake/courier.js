@@ -144,8 +144,8 @@ function touched(e,prev,p,r){
  return (x-k*dx)**2+(y-k*dy)**2+(s-k*ds)**2<=r*r;
 }
 function lightPose(i){
- const [x,s]=bayIslands[region.lamps[i]];
- return {x,s,y:[14.1,20.6,19.2][i]+.58*sin(i+time*1.44)};
+ const site=bayIslands[region.lamps[i]],[x,s]=site;
+ return {x,s,y:(site.lift||0)+[14.1,20.6,19.2][i]+.58*sin(i+time*1.44)};
 }
 function airContacts(v,e,prev){
  for(let i=0;i<bayLights(v);i++){

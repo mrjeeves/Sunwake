@@ -108,6 +108,84 @@ function riverMeadow(id,x,s,h,warp,rock){
  const bed=-2.9+strand*(4.61+.58*rock+1.32*tooth)+peak;
  return mix(h,bed,ramp(316,381,across)*ramp(120,62,w)*ramp(625,542,abs(s-35)));
 }
+// Island indices follow the coast atlas. Follow low shelves to the existing
+// river or marsh. The first two points mark the spring and its downstream
+// direction. All coordinates are on the final, expanded chart.
+const islandCourses={
+ '1/3':[[46,304],[41,297],[32,289],[21,282],[19,274],[12,263]],
+ '3/0':[[-119,36],[-110,41],[-96,45],[-85,37],[-77,29]],
+ '3/1':[[143,164],[142,153],[130,145],[118,135],[103,137],[95,128],[87,120]],
+ '3/2':[[290,202],[286,211],[274,215],[260,212],[247,216],[235,205],[224,201],[211,186]],
+ '3/3':[[-104,-232],[-106,-222],[-116,-215],[-131,-201],[-150,-198],[-163,-185],[-174,-167],[-196,-155]],
+ '5/2':[[-101,-229],[-109,-227],[-120,-225],[-131,-212],[-141,-204],[-139,-189],[-140,-166]],
+ // Round the southern roots of Honeycomb House on the way to the river.
+ '6/0':[[144,-21],[136,-16],[124,-17],[112,-14],[102,-19],[94,-32],[87,-40],[73,-43],[61,-38],[46,-36],[37,-25],[18,-21]],
+ '6/3':[[-143,-119],[-147,-111],[-156,-105],[-168,-100],[-184,-96]],
+ '7/1':[[-170,181],[-163,187],[-152,185],[-142,175],[-134,168]],
+ '7/3':[[56,-136],[60,-146],[70,-151],[81,-150],[94,-155]],
+ '8/0':[[-88,-17],[-81,-11],[-70,-7],[-58,-17],[-51,-30],[-39,-37],[-31,-50]],
+ '8/2':[[-113,355],[-109,346],[-102,339],[-97,329],[-94,314]]
+};
+// These sites sit well above the valley floor. Seat their rock gardens
+// on a shoulder of the hill, keeping the landmark and its approach together.
+const hillGardens=[[],[0,1,2],[2,3,5],[],[1,2],[3,4],[1,2],[4,5],[],[0,1,2,3,4]];
+function planIslandBanks(r){
+ r.brooks=[];
+ for(const i of hillGardens[r.id]){
+  const site=r.islands[i],[x,s]=site,samples=[];
+  for(let j=0;j<9;j++){
+   const a=j*TAU/8,d=j?8:0;
+   samples.push(sculptCoast(r,x+d*cos(a),s+d*sin(a),'shelf'));
+  }
+  samples.sort((a,b)=>a-b);
+  site.lift=clamp(samples[4]-.34,1,52);
+ }
+ for(const [i,site] of r.islands.entries()){
+  const points=islandCourses[r.id+'/'+i];
+  if(!points)continue;
+  const reaches=[];
+  site.brook=points;
+  let [x,s]=points[0],length=0;
+  // Resample once, after the rail survey. No curve fitting or allocations
+  // in the terrain sampler, including during chart and collision updates.
+  for(let k=1;k<points.length;k++){
+   const a=points[max(0,k-2)],b=points[k-1],c=points[k],d=points[min(k+1,points.length-1)];
+   const steps=Math.ceil(hypot(c[0]-b[0],c[1]-b[1])/4);
+   for(let j=1;j<=steps;j++){
+    const t=j/steps,u=1-t;
+    const at=m=>b[m]*u*u*(1+2*t)+c[m]*t*t*(1+2*u)+.5*t*u*((c[m]-a[m])*u-(d[m]-b[m])*t);
+    const X=at(0),S=at(1),dx=X-x,ds=S-s,l=hypot(dx,ds);
+    reaches.push({x,s,dx,ds,l,length});
+    x=X;s=S;length+=l;
+   }
+  }
+  const xs=points.map(p=>p[0]),ss=points.map(p=>p[1]);
+  r.brooks.push({reaches,x0:min(...xs)-22,x1:max(...xs)+22,s0:min(...ss)-22,s1:max(...ss)+22});
+ }
+}
+function brookBed(r,x,s,h,warp){
+ for(const b of r.brooks){
+  if(x<b.x0||x>b.x1||s<b.s0||s>b.s1)continue;
+  let nearest=400,along=0;
+  for(const p of b.reaches){
+   const u=x-p.x,v=s-p.s;
+   if(u*u+v*v>576)continue;
+   const t=clamp((u*p.dx+v*p.ds)/(p.l*p.l));
+   const d=(u-t*p.dx)**2+(v-t*p.ds)**2;
+   if(d<nearest){nearest=d;along=p.length+t*p.l}
+  }
+  if(nearest>=400)continue;
+  // A narrow gravel throat opens into alternating runs and shallows.
+  // Ease the bank into the existing hill beyond the water's edge.
+  const width=1.69+.53*sin(along*.29)+.41*cos(along*.47)+.17*warp;
+  const bank=max(0,sqrt(nearest)-max(1.48,width));
+  const bed=-1.06+1.45*ramp(0,2.35,bank)+.82*ramp(2,5,bank)+h*ramp(2.5,15,bank);
+  // Blend the two bank profiles at confluences, avoiding sharp spits.
+  const blend=ramp(0,2,bank)*max(0,1-abs(h-bed)/1.25);
+  h=min(h,bed)-.31*blend*blend;
+ }
+ return h;
+}
 function sculptCoast(r,localX,localS,survey=false){
  let x=(localX+6)*.5,s=(localS+35)*.5;
  const id=r.id,X=x+id*793,S=s+id*251;
@@ -260,9 +338,15 @@ function sculptCoast(r,localX,localS,survey=false){
    h=min(h,-2+49*ramp(11,31+warp*.44,hypot(u*.97,v*.78))**1.48);
   }
  }
- for(const [a,b] of r.islands){
+ if(survey!=='shelf')for(const site of r.islands){
+  const [a,b]=site;
   if(abs(x-a)>32||abs(s-b)>32)continue;
-  h=mix(h,-1.1,ramp(26+warp,5,hypot(x-a,s-b)));
+  if(site.lift)continue;
+  if(site.brook){
+   const u=x-a,v=s-b,t=atan2(v,u);
+   const rim=hypot(u*.92,v)+1.42*sin(3*t+a)+.86*cos(5*t+b)+.36*warp;
+   h=min(h,-1.34+1.78*ramp(7.9,12.5,rim)+h*ramp(12,27,rim));
+  }else h=mix(h,-1.1,ramp(26+warp,5,hypot(x-a,s-b)));
  }
  for(const town of r.towns){
   const dx=(x-town.x)/townScale,ds=(s-town.s)/townScale;
@@ -285,7 +369,16 @@ function sculptCoast(r,localX,localS,survey=false){
  if(id&&s<23&&s>-17)h=min(h,-1.8+61*ramp(9,26,abs(x-15-(s-16)*Math.tan(r.dock.heading)))**2+36*ramp(-3,-17,s)+36*ramp(16,23,s));
  if(!survey)h=wonderLand(r,x,s,h,warp);
  // Ease the tallest peaks under the flight ceiling without flat tops.
- return h>48?48+29*Math.tanh((h-48)/29):max(-4,h);
+ h=h>48?48+29*Math.tanh((h-48)/29):max(-4,h);
+ if(survey==='shelf')return h;
+ for(const i of hillGardens[id]){
+  const site=r.islands[i],dx=x-site[0],ds=s-site[1];
+  if(abs(dx)>30||abs(ds)>30||!site.lift)continue;
+  const radius=hypot(dx,ds);
+  const foot=site.lift+.41+.13*sin(.49*dx+.37*ds)+.035*warp;
+  h=mix(h,foot,ramp(25+.57*warp,9,radius));
+ }
+ return r.brooks?.length?brookBed(r,x,s,h,warp):h;
 }
 function uncutGround(X,S,o=zoneAt(X,S)){
  if(!o)return hinterland(X,S);

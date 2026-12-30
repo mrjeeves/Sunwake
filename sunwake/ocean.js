@@ -15,7 +15,9 @@ function seaLight(T,camera){
  function survey(){
   banks.image.data=region.banks;banks.needsUpdate=true;
   sandbars.fill(255);
-  for(const [x,s,,,base,k=1] of bayIslands){
+  for(const site of bayIslands){
+   if(site.lift)continue;
+   const [x,s,,,,k=1]=site;
    const u=round(256+x*.5),v=round(256+(s-35)*.5);
    for(let j=-22;j<=22;j++)for(let i=-22;i<=22;i++){
     const n=(v+j)*512+u+i;

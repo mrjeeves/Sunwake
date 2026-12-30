@@ -34,6 +34,8 @@ Set `HD=1` for a 1920 by 1080 desktop viewport. The canopy test reports median, 
 
 The canopy test also follows individual flowers from partial visibility into the foreground. Their roots and dimensions must stay fixed as they come into view. Set `SURVEY=1` with Marigold enabled to check for sharp depressions and steep banks in the pasture. Use `VIEWS=6-downs,6-slope,6-orchards,6-fields` with the screenshot options above to inspect those hills.
 
+Set `SPRINGS=1` in the ten-zone canopy test to check the island water connections, spring courses, hillside foundations and beacons. For Marigold use `VIEWS=6-headwater,6-riverbend,6-upland` to see the flower island, its outlet and the hillside garden.
+
 The street check tests planting clearance on every station walk. It compares the deck, flight floor and bank at 88 landings and checks that 14 pier ends stay open. The bridges check captures both banks and the water in Marigold, plus Wren Post, a harbour bend and a high mountain crossing.
 
 The joinery check verifies the wrap on the piers and posts, the four cupboard finishes and the planting beside Sunflower Bank. It captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat the bridges or joinery check at the phone viewport.

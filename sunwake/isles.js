@@ -338,7 +338,8 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
    abs(x-u)<s*.73+margin&&abs(z-w)<s*.68+margin ||
    abs(x-u)<s*.52+margin&&z>w&&z<w+1.69*s+margin);
   const [ix,is,angle,,,scale]=bay?bayIslands[i]:[],k=scale||1;
-  const shell=homes.length&&flightShell(coast.id,'islet'+i,ix,is,0,angle);
+  const lift=bay&&bayIslands[i].lift||0;
+  const shell=homes.length&&flightShell(coast.id,'islet'+i,ix,is,lift,angle);
   // Chart the same non-uniform horizontal scale applied to the island mesh.
   const survey=shell?{block(x,z,w,l,lo,hi,kind,top=0,bottom=0){
    shell.block(x*k,z*k,w*k,l*k,lo,hi,kind,top/k,bottom/k);
@@ -361,7 +362,7 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
   const walk=bay&&islandWalk(coast,i,R,H,built);
   if(walk&&!coast.dockPaths){
    const a=angle+walk.angle;
-   const path=[walk.start,walk.knee,walk.end].map(d=>[ix-sin(a)*d*k,is-cos(a)*d*k,walk.level(d),.84*k]);
+   const path=[walk.start,walk.knee,walk.end].map(d=>[ix-sin(a)*d*k,is-cos(a)*d*k,lift+walk.level(d),.84*k]);
    dockPaths[i]={path,kind:walk.kind};
   }
   if(walk?.kind==='bridge'){
@@ -505,9 +506,9 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
   if(walk?.kind==='dock'){
    const d=walk.end+.83;
    town.skiff(-walk.n*d,walk.c*d,-walk.angle);
-  }else if(!walk&&(i+book.index)%5===0&&!ice&&!tropical)town.skiff(-side*(R+.84),6.18);
+  }else if(!lift&&!walk&&(i+book.index)%5===0&&!ice&&!tropical)town.skiff(-side*(R+.84),6.18);
   // Patches of lily pads around the low banks.
-  if(tropical&&i%2===0)for(let k=0;k<26;k++){
+  if(!lift&&tropical&&i%2===0)for(let k=0;k<26;k++){
    const a=.18+k*.092,d=R+1.532+detail()*.953;
    const x=-side*d*cos(a),z=d*sin(a),m=.209+.387*detail();
    if(onWalk(x,z,m))continue;
@@ -532,7 +533,7 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
  }
  if(bay&&!coast.dockPaths){coast.dockPaths=dockPaths;coast.streetDirectory=null}
  const peaks=bay?[]:ridges(T,light,book);
- const crossings=yield* spans(T,light,book,bay?coast.id:null),falls=yield* cataracts(T,light,book,bay?coast:null);
+ const crossings=yield* spans(T,light,book,bay?coast.id:null),falls=yield* cataracts(T,light,book,bay?coast:null,isles);
  const family={isles,peaks,crossings,falls,bay,towns:[],retreats:[],gardens:[],place:setShores(isles,peaks,crossings,falls,book)};
  if(bay){
   progress?.(.39,'Building the villages…');

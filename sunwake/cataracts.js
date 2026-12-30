@@ -1,6 +1,6 @@
 // The fan of water follows a ballistic arc off a ledge. Its foam travels
 // with gravity, breaking into spray at the pool and eddies along the bank.
-function* cataracts(T,light,book,coast){
+function* cataracts(T,light,book,coast,isles){
  const U=light.U;
  const current=new T.ShaderMaterial({uniforms:U,transparent:true,side:T.DoubleSide,depthWrite:false,
   vertexShader:`
@@ -52,6 +52,9 @@ function* cataracts(T,light,book,coast){
     float a=1.-smoothstep(.01,.5,length(gl_PointCoord-.5));
     gl_FragColor=vec4(.837,.955,1.,a*a*opacity*.52);
    }`});
+ if(coast)for(const [i,site] of coast.islands.entries())if(site.brook){
+  islandSpring(T,light,coast,i,isles[i],current,spray);
+ }
  const falls=[];
  for(let j=0;j<(coast?coast.falls.length:5);j++){
   yield;

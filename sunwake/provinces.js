@@ -91,6 +91,7 @@ function placeBay(family,coast){
  expand(family.crossings,baySpans,1);expand(family.falls,bayFalls,0);
  family.isles.forEach((obj,i)=>{
   const k=bayIslands[i][5]||1;obj.R*=k;anchor(obj.group,bayIslands[i],k);
+  obj.group.position.y=bayIslands[i].lift||0;
  });
  family.crossings.forEach((obj,i)=>anchor(obj,baySpans[i]));
  family.falls.forEach((obj,i)=>{
