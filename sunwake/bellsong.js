@@ -607,7 +607,7 @@ function* growBellsong(T,sky,scene,camera){
    float born=habit.x;
    float field=n(.77*root)+.37*n(2.2*root);
    float tuft=smoothstep(.37,.95,field);
-   float fade=1.-smoothstep(.57*range,range,d);
+    float fade=1.-smoothstep((place.w<32.?.69:.57)*range,range,d);
    float edge=1.;
    if(dye.w>0.){
     edge*=roadsideGrowth(root,field,born,false);
@@ -620,7 +620,8 @@ function* growBellsong(T,sky,scene,camera){
    vec2 bend=vec2(cos(angle),sin(angle));
    float wind=sin(dot(root,vec2(.75,.43))+field*2.-1.94*clock);
    vec2 tip=bend*(.18+.68*habit.z)+vec2(.29+.27*wind,.06*wind);
-   tip+=downwash(vec3(root.x,y,root.y));
+    vec3 brush=grassPrint(vec3(root.x,y,root.y));
+    tip+=brush.xy;
    float wide=(.009+.009*habit.z)*dye.z*fade*min(1.,edge*1.43);
    vec2 across=vec2(-bend.y,bend.x)*wide*(1.-v*.96)*side;
    vec3 arc=arcAt(tip,v,.549);
@@ -635,7 +636,7 @@ function* growBellsong(T,sky,scene,camera){
    vec3 albedo=mix(cold,glow,(.31+.73*v)*(.56+.53*born+.26*field));
    albedo+=vec3(.244,.177,.034)*v*v*sun*(.8+rim+.35*wind);
    albedo*=1.+side*.096*(1.-v);
-   colour=airWash(albedo,P);
+    colour=airWash(brushed(albedo,brush.z),P);
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
   }`,`
   varying vec3 colour,P;
@@ -650,7 +651,7 @@ function* growBellsong(T,sky,scene,camera){
  // Sample the longest-lived stems first. All three batches use one
  // translation per cell and the same two-joint bend, including on touch.
  const rng=random(7837),seedRoot=meadowRoots(rng);
- for(const [count,reach,width] of (tiny?[[24,34,2.45],[54,15,1.83],[319,6.7,1.34]]:[[34,45,2.12],[101,18,1.53],[551,7.9,1]])){
+ for(const [count,reach,width] of (tiny?[[24,34,2.45],[54,25,1.83],[319,11,1.34]]:[[34,45,2.12],[101,30,1.53],[551,13,1]])){
   const p=[],habit=[],ix=[];
   for(let i=0;i<count;i++){
    const k=p.length/3,[x,z]=seedRoot(),a=rng(),b=rng()*TAU,c=rng();
@@ -726,7 +727,7 @@ function* growBellsong(T,sky,scene,camera){
 
  // Different leaf architecture at the waterline. Ferns unfold in pairs,
  // broad leaves roll along their midrib and flowers grow in drifts.
- const fringe=material(`
+ const fringe=material(grassAir+`
   attribute vec4 place,spread,dye;
   attribute vec3 petal;
   varying vec3 tint,P;
@@ -739,6 +740,7 @@ function* growBellsong(T,sky,scene,camera){
    float fade=1.-smoothstep(34.,53.,distance(cameraPosition,place.xyz));
    p.x+=.113*p.y*p.y*w;
    P=place.xyz+p*vec3(spread.x,spread.y,spread.x)*fade;
+   P.xz+=.23*grassPrint(place.xyz).xy*max(0.,P.y-place.y);
    float sunlight=1.-occlusion(P+vec3(0.,.12,0.));
    vec3 source=petal.z<1.?mix(vec3(.06,.27,.197),petal.z<.5?dye.rgb:vec3(.47,.83,.161),v):
     petal.z>1.5?vec3(1.17,.699,.127):dye.rgb;

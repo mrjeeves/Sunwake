@@ -20,6 +20,7 @@ function makeWorld(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,2.25,650),mirror=camera.clone();
  const sky=seaLight(T,camera),{U}=sky;sky.quality=0;sky.fieldScale=1;
  const partMeadow=grassTrail(T,U);
+ Object.assign(sky.terrain.uniforms,{grassWake:U.grassWake,wakeCentre:U.wakeCentre});
  // Refresh transforms once for the three views of the same frame.
  scene.autoUpdate=false;
  sky.skyDome.layers.enable(2);
@@ -511,7 +512,7 @@ function makeWorld(){
   a.wingTracks=wakeLines(glider,camera,g.coast?g.coast.miles:road,camD,home);
   p.setFromMatrixPosition(plane.matrixWorld);
   U.skimmer.value.set(p.x,p.z,f.sine,-f.c);
-  partMeadow(p,time,mode==='fly'&&g.bay&&plane.visible&&!a.paper&&!quiet?region.id:null);
+  partMeadow(p,time,g.bay&&!home?region.id:null,mode==='fly'&&plane.visible&&!a.paper);
   // The chase target is at negative view Z. During a portrait, send the
   // positive distance to the speaker instead so foliage clears the shot.
   U.pilotView.value.set(0,0,a.closeUp?camD:0);

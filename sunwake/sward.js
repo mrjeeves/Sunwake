@@ -26,68 +26,105 @@ function meadowRange2(horizontal,dy){
  const y=max(0,dy),t=y*y,overhead=t/(12+t);
  return horizontal*(1+.62*t/(144+t))+dy*dy*(1-.972*overhead);
 }
-// A short history in scene coordinates. Sample by time, so a fast bank
-// leaves the same curved wake at 30 and 120 fps. No grass state per tile.
-function grassTrail(T,U){
- const points=Array.from({length:6},()=>new T.Vector4(0,0,0,-1));
- U.grassWake={value:points};
- U.wakeRadius2={value:0};
- let chart,last=-1,next=0;
- return (at,now,id)=>{
-  const head=points[0];
-  if(id==null||chart!==id||now<last||now-last>.25||
-     (at.x-head.x)**2+(at.y-head.y)**2+(at.z-head.z)**2>(.45+24*(now-last))**2){
-   for(const p of points)p.w=-1;
-   chart=id;last=now;next=now;
-   if(id==null){U.wakeRadius2.value=0;return}
-   head.set(at.x,at.y,at.z,0);
+// A rolling, world-aligned patch of pressed grass. One texel represents
+// a quarter chart unit. Sliding the window only clears the strips that
+// left it. The same 64 KiB supports a dot, a spiral or a whole drawing.
+const wakeSize=128,wakeDensity=4,wakeSpan=wakeSize/wakeDensity;
+function grassTrail(T,U,ground=localGround){
+ const ink=new Uint8Array(wakeSize*wakeSize*4);
+ const map=new T.DataTexture(ink,wakeSize,wakeSize,T.RGBAFormat);
+ map.minFilter=map.magFilter=T.LinearFilter;
+ map.wrapS=map.wrapT=T.RepeatWrapping;
+ map.needsUpdate=true;
+ const centre=new T.Vector3(),last=new T.Vector3();
+ U.grassWake={value:map};U.wakeCentre={value:centre};
+ const mask=wakeSize-1,half=wakeSize/2;
+ let chart,cx=0,cz=0,clock=-1,pressure=0;
+ function slide(x,z,above){
+  const X=floor(x*wakeDensity),Z=floor(z*wakeDensity);
+  if(!centre.z)ink.fill(0);
+  else{
+   for(let i=min(cx,X);i<max(cx,X);i++){
+    const col=((i+half)&mask)*4;
+    for(let k=col;k<ink.length;k+=4*wakeSize)ink[k]=ink[k+1]=ink[k+2]=ink[k+3]=0;
+   }
+   for(let i=min(cz,Z);i<max(cz,Z);i++){
+    const row=((i+half)&mask)*wakeSize*4;
+    ink.fill(0,row,row+wakeSize*4);
+   }
   }
-  const dt=now-last;
-  for(let i=1;i<points.length;i++)if(points[i].w>=0)points[i].w+=dt;
-  while(next<=now){
-   for(let i=points.length-1;i>1;i--)points[i].copy(points[i-1]);
-   const t=dt?clamp((next-last)/dt,0,1):1;
-   points[1].set(mix(head.x,at.x,t),mix(head.y,at.y,t),mix(head.z,at.z,t),now-next);
-   next+=.105;
+  const moved=cx!==X||cz!==Z;
+  cx=X;cz=Z;
+  centre.set(x,z,ramp(14,10,abs(above)));
+  return moved;
+ }
+ // Rasterise the swept segment, not a string of frame samples. Retain
+ // the strongest bend at crossings so the stroke has clean edges.
+ function press(a,b,start,end){
+  const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+  const inv=len2>1e-7?1/sqrt(len2):0;
+  const left=floor((min(a.x,b.x)-1.05)*wakeDensity),right=floor((max(a.x,b.x)+1.05)*wakeDensity);
+  const top=floor((min(a.z,b.z)-1.05)*wakeDensity),bottom=floor((max(a.z,b.z)+1.05)*wakeDensity);
+  for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+   const x=(i+.5)/wakeDensity-a.x,z=(j+.5)/wakeDensity-a.z;
+   const t=inv?clamp((x*dx+z*dz)*inv*inv,0,1):1;
+   let u=x-dx*t,v=z-dz*t;
+   const strength=round(255*mix(start,end,t)*ramp(1.09,.012,u*u+v*v));
+   const k=((j&mask)*wakeSize+(i&mask))*4;
+   if(!strength||ink[k+3]>strength)continue;
+   // A little drag along the stroke keeps its centre pressed too.
+   u+=.16*dx*inv;v+=inv?.16*dz*inv:.12;
+   const bend=.5/sqrt(.003+u*u+v*v);
+   ink[k]=round(strength*(.5+u*bend));
+   ink[k+1]=round(strength*(.5+v*bend));
+   ink[k+2]=round(strength*clamp(mix(a.y,b.y,t)/64,0,1));
+   ink[k+3]=strength;
   }
-  head.set(at.x,at.y,at.z,0);last=now;
-  let reach=0;
-  for(const p of points)if(p.w>=0)reach=max(reach,(p.x-at.x)**2+(p.y-at.y)**2+(p.z-at.z)**2);
-  U.wakeRadius2.value=(sqrt(reach)+1.16)**2;
+ }
+ return (at,now,id,drawing=true)=>{
+  if(chart!==id||now<clock){
+   centre.z=0;pressure=0;chart=id;
+  }
+  // During a cutaway the visible paper can be in camera coordinates.
+  if(id==null||!drawing){pressure=0;return}
+  const jump=last.distanceToSquared(at),dt=now-clock;
+  if(jump>=wakeSpan*wakeSpan){centre.z=0;pressure=0}
+  if(pressure&&jump<.0004)return;
+  const above=at.y-ground(id,at.x,-at.z);
+  // A higher, lighter pass must never erase a low stroke underneath.
+  const weight=ramp(1.2,.48,abs(above));
+  if(abs(above)>=14)centre.z=0;
+  if(centre.z||weight){
+   const moved=slide(at.x,at.z,above);
+   if(weight){
+    const linked=pressure&&dt<=.25&&jump<(.45+24*dt)**2;
+    press(linked?last:at,at,linked?pressure:weight,weight);
+   }
+   if(weight||moved)map.needsUpdate=true;
+  }
+  pressure=weight;last.copy(at);clock=now;
  };
 }
 const grassAir=`
- uniform vec4 grassWake[6];
- uniform float wakeRadius2;
- vec2 downwash(vec3 root){
-  vec4 a=grassWake[0];
-  vec3 delta=root-a.xyz;
-  if(a.w<0.||dot(delta,delta)>wakeRadius2)return vec2(0.);
-  // Keep the strongest part of the sweep. A blade springs upright as
-  // the tail passes, even when the plane has already turned or climbed.
-  vec2 push=vec2(0.);
-  float best=0.;
-  for(int i=1;i<6;i++){
-   vec4 b=grassWake[i];
-   if(b.w<0.)break;
-   vec3 span=b.xyz-a.xyz;
-   float t=clamp(dot(root-a.xyz,span)/max(.00001,dot(span,span)),0.,1.);
-   vec4 q=mix(a,b,t);
-   vec3 gap=root-q.xyz;
-   float strength=(1.-smoothstep(.015,1.09,dot(gap.xz,gap.xz)+.84*gap.y*gap.y))*
-                  (1.-smoothstep(.045,.414,q.w));
-   if(strength>best&&b.w>a.w){
-    // Push across the slipstream, so a plant in front of the nose
-    // doesn't reverse as it passes the wing. Use velocity, not frame size.
-    vec2 velocity=span.xz/(b.w-a.w);
-    vec2 trail=velocity*inversesqrt(.51+dot(velocity,velocity));
-    vec2 outflow=gap.xz+trail*(.083-dot(gap.xz,trail)*.96);
-    push=outflow*inversesqrt(.008+dot(outflow,outflow));
-    best=strength;
-   }
-   a=b;
-  }
-  return push*(2.84*best);
+ uniform sampler2D grassWake;
+ uniform vec3 wakeCentre;
+ vec3 grassPrint(vec3 root){
+  vec2 delta=abs(root.xz-wakeCentre.xy);
+  float edge=max(delta.x,delta.y);
+  const float boundary=${(wakeSpan/2-.5).toFixed(1)};
+  if(wakeCentre.z<=0.||edge>=boundary)return vec3(0.);
+  vec4 trail=texture2D(grassWake,root.xz/${wakeSpan.toFixed(1)});
+  if(trail.a<.035)return vec3(0.);
+  // All three channels were premultiplied by pressure, including height.
+  // Filtering at an edge mustn't pull a hillside trail down to sea level.
+  float gap=root.y-64.*trail.b/trail.a;
+  float contact=1.-smoothstep(.18,1.42,gap*gap);
+  return vec3((2.*trail.rg-trail.a)*3.42,trail.a)*contact*wakeCentre.z*(1.-smoothstep(boundary-2.5,boundary,edge));
+ }
+ // The two halves of a parted row lean in opposite directions. The
+ // hollow between them stays shaded even where those vectors cancel.
+ vec3 brushed(vec3 colour,float pressure){
+  return colour*mix(vec3(1.),vec3(.36,.56,.61),smoothstep(.18,.97,pressure));
  }
 `;
 // Two unit tangents turn around a fixed root. Neither segment changes
@@ -139,7 +176,15 @@ function meadowBlades(T,sky,scene,batches){
  const bankInks=underwood.map(([low,high])=>[new T.Color(low),new T.Color(high)]);
  const gardens=meadowInks.map(([leaf,a,b,h])=>[new T.Color(leaf),new T.Color(a),new T.Color(b),h]);
  const lanes=sky.terrain.uniforms.lanes;
+ const mobile=matchMedia('(pointer:coarse)').matches;
+ // Each row contributes unique roots. Keep the dense stands at full
+ // width for twice as long, then feather the outer third by root rank.
+ // [maximum reach, leaves per 2m square, blade half-width, starting capacity]
+ const plots=mobile?
+  [[110,3,.05,2048],[60,5,.039,1024],[42,10,.032,640],[28,26,.028,320],[20,65,.023,192],[14,145,.021,96]]:
+  [[134,3,.047,4096],[73,5,.038,2048],[52,11,.031,896],[35,36,.026,448],[25,98,.022,256],[17,221,.019,128]];
  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,lanes,apron:sky.terrain.uniforms.apron,rootRange:{value:1}},
+  defines:{FINE_RANGE:plots[5][0].toFixed(1),INNER_RANGE:plots[4][0].toFixed(1)},
   vertexShader:sky.common+fieldSurface+meadowFootprint+grassBend+`
    attribute vec4 root,dimensions,tone,bend;
    uniform vec2 chartOffset;
@@ -163,12 +208,12 @@ function meadowBlades(T,sky,scene,batches){
     float t=position.z,age=bend.z;
     float rank=fract(19.31*age+root.z);
     float range=bend.w*(.72+.28*rank)*(bend.w>=100.?rootRange:1.);
-    bool fine=bend.w<=10.;
-    float reach=max(dist,length(toEye)*(fine?.62:bend.w<=15.?.22:.58));
+    bool fine=bend.w<=FINE_RANGE;
+    float reach=max(dist,length(toEye)*(fine?.62:bend.w<=INNER_RANGE?.22:.58));
     if(reach>=range||ground<.17){
      gl_Position=vec4(0.,0.,2.,1.);return;
     }
-    float fade=1.-smoothstep(.58*range,range,reach);
+    float fade=1.-smoothstep((bend.w<=INNER_RANGE?.69:.58)*range,range,reach);
     fade*=1.-smoothstep(144.,161.,sqrt(horizontal)+apron);
     float field=n(local*.29)+.47*n(local*.84);
     float stand=fract(root.z+age);
@@ -187,7 +232,7 @@ function meadowBlades(T,sky,scene,batches){
     float h=(.136+.158*age+.076*lightBand+.069*tall)*stem;
     // A few taller grasses and broad leaves last longer on the skyline.
     // Their physical height and wind response stay fixed on approach.
-    float size=smoothstep(14.,75.,bend.w);
+    float size=smoothstep(INNER_RANGE,75.,bend.w);
     h*=1.+.44*size;
     float angle=bend.x+root.z*12.35;
     vec2 across=vec2(cos(angle),sin(angle));
@@ -209,7 +254,8 @@ function meadowBlades(T,sky,scene,batches){
      vec2 sway=resting+vec2(.21*breeze,.07*wave);
      lean=sway*length(resting)*inversesqrt(max(.00001,dot(sway,sway)));
     }
-    vec2 wash=downwash(vec3(foot.x,ground,foot.y));
+    vec3 brush=grassPrint(vec3(foot.x,ground,foot.y));
+    vec2 wash=brush.xy;
     if(!clover)lean+=wash;
     h*=growth;
     cut=vec3(sign(bend.y),t,clover?-1.:0.);
@@ -217,7 +263,7 @@ function meadowBlades(T,sky,scene,batches){
     if(clover)edge*=h*3.39;
     else edge*=min(1.,h*10.)*mix(.66,1.,smoothstep(.07,.47,growth))*(1.+overhead*.43);
     vec3 bendAt=arcAt(lean,t,.54);
-    float tilt=clover?.086*dot(wash,wash):0.;
+    float tilt=clover?.066*dot(wash,wash):0.;
     vec2 drift=clover?(lean*(1.-tilt*.62)+.38*wash)*h*t:bendAt.xy*h;
     ground+=dot(grade,edge)*(1.-t);
     vec2 blade=foot+edge+drift;
@@ -262,6 +308,7 @@ function meadowBlades(T,sky,scene,batches){
      pigment=mix(pigment,low,.27)*mix(vec3(.78,.91,1.19),vec3(1.13,1.02,.83),stand);
      pigment+=vec3(.066,.067,.019)*lightBand*t;
     }
+    pigment=brushed(pigment,brush.z);
     pigment*=mix(vec3(1.),vec3(.42,.53,.78),night);
     pigment=mix(pigment,mist(),.46*smoothstep(25.,142.,dist));
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -307,13 +354,6 @@ function meadowBlades(T,sky,scene,batches){
    }
   `});
  softenGrass(T,material);
- const mobile=matchMedia('(pointer:coarse)').matches;
- // Each row contributes new roots to the same stand. Plant the most
- // persistent ones first. Extra blades fill their gaps, never replace them.
- // [maximum reach, leaves per 2m square, blade half-width, starting capacity]
- const plots=mobile?
-  [[110,3,.05,2048],[60,5,.039,1024],[35,10,.032,512],[20,26,.028,256],[12,65,.023,96],[8,145,.021,64]]:
-  [[134,3,.047,4096],[73,5,.038,2048],[44,11,.031,768],[26,36,.026,256],[15,98,.022,128],[10,221,.019,96]];
  const r=random(85636),plant=meadowRoots(r);
  const layers=plots.map(([range,count,width,capacity],i)=>{
   const p=[],q=[],indices=[];

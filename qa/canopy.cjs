@@ -154,6 +154,10 @@ function rig(){
    const {bend:a,position:uv}=mesh.geometry.attributes;
    const reach=a.getW(0);
    if(!(reach>0&&reach<prev))throw Error('Invalid grass draw range');
+   // Check the start of the fade for the shortest-lived roots too.
+   const old=id===5?(mobile?8:10):id===4?(mobile?12:15):0;
+   if(old&&(reach!==Number(shader.defines[id===5?'FINE_RANGE':'INNER_RANGE'])||reach*.69<old*.58*1.97))
+    throw Error('Short full-density grass range');
    prev=reach;
    let tips=0;
    for(let i=0;i<a.count;i++){

@@ -143,8 +143,8 @@ function rig(){
     int i=gl_VertexID%3;
     p=arcAt(vec2(sin(t),cos(t*.7)),i==0?0.:i==1?.54:1.,.54);
     if(gl_VertexID<12){
-     vec3 foot=vec3(gl_VertexID<3?-.29:.29,gl_VertexID>=9?3.:0.,gl_VertexID<6?-.5:-3.);
-     p=arcAt(downwash(foot),i==0?0.:i==1?.54:1.,.54);
+     vec3 foot=vec3(gl_VertexID<3?-.29:.29,gl_VertexID>=9?3.:0.,gl_VertexID<6||gl_VertexID>=9?-.5:-4.);
+     p=arcAt(grassPrint(foot).xy,i==0?0.:i==1?.54:1.,.54);
     }
     gl_Position=vec4(p,1.);
    }`);
@@ -153,26 +153,58 @@ function rig(){
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const U={},track=grassTrail(THREE,U);
-  for(let i=0;i<=30;i++)track({x:0,y:.1,z:i/15-2},i/60,3);
-  const samples=U.grassWake.value;
-  gl.uniform1f(gl.getUniformLocation(program,'wakeRadius2'),U.wakeRadius2.value);
-  gl.uniform4fv(gl.getUniformLocation(program,'grassWake[0]'),samples.flatMap(p=>p.toArray()));
-  track({x:51,y:.1,z:1},.52,3);
-  if(samples.slice(1).some(p=>p.w>0))throw Error('Wake across a teleport');
-  track({x:51,y:.1,z:1},.53,null);
-  if(samples.some(p=>p.w>=0))throw Error('Wake outside flight');
+  const U={},track=grassTrail(THREE,U,()=>0);
+  const map=U.grassWake.value,{width,height,data}=map.image;
+  const tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])
+   gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);
   const points=new Float32Array(9*64),buffer=gl.createBuffer();
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
   gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ);
   gl.enable(gl.RASTERIZER_DISCARD);
-  gl.beginTransformFeedback(gl.POINTS);
-  gl.drawArrays(gl.POINTS,0,points.length/3);
-  gl.endTransformFeedback();
-  gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,points);
-  gl.deleteBuffer(buffer);gl.deleteProgram(program);
-  if(gl.getError())throw Error('Wind readback failed');
-  if(points[6]>-.55||points[15]<.55||points[24]||points[33])throw Error('Wake did not part and recover '+points.slice(0,36));
+  function probe(parted,label){
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
+   gl.uniform3fv(gl.getUniformLocation(program,'wakeCentre'),U.wakeCentre.value.toArray());
+   gl.beginTransformFeedback(gl.POINTS);
+   gl.drawArrays(gl.POINTS,0,points.length/3);
+   gl.endTransformFeedback();
+   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,points);
+   if(gl.getError())throw Error('Wind readback failed');
+   if((parted?points[6]>-.55||points[15]<.55:points[6]||points[15])||points[24]||points[33])
+    throw Error(label+' '+points.slice(0,36));
+  }
+  for(const fps of [30,120]){
+   const fly=(x,z,t,y=.1,id=3)=>track({x,y,z},t,id);
+   for(let i=0;i<=fps/2;i++)fly(0,i*4/fps-2,i/fps);
+   probe(true,'Split');
+   const version=map.version;
+   fly(0,0,8);
+   if(map.version!==version)throw Error('Hover re-uploaded the same trail');
+   probe(true,'Hover');
+   track({x:63,z:99,y:3},8.01,3,false);
+   probe(true,'Cutaway');
+   fly(4,0,8.2);fly(4,4,8.4);fly(0,4,8.6);fly(0,0,8.8);
+   probe(true,'Loop');
+   fly(0,-.5,8.94,1.09);
+   probe(true,'Lighter pass');
+   fly(0,0,9,4);
+   probe(true,'Low overflight');
+   fly(-19,0,10,4);fly(0,0,11,4);
+   probe(false,'Left drawing area');
+   fly(0,-.5,11.1);fly(0,19,11.5,4);fly(0,0,11.9,4);
+   probe(false,'Left drawing area on second axis');
+   fly(0,-.5,12);probe(true,'Stationary footprint');
+   fly(0,0,13,16);fly(0,0,14,4);
+   probe(false,'Climbed away');
+   fly(0,-.5,15);fly(0,0,16,4,7);
+   probe(false,'Chart change');
+   fly(0,-.5,17);fly(64,0,18);fly(0,0,19,4);
+   probe(false,'Teleport');
+   fly(0,-.5,20);fly(0,0,21,0,null);
+   probe(false,'Left flight');
+  }
+  gl.deleteTexture(tex);gl.deleteBuffer(buffer);gl.deleteProgram(program);
   let err=0;
   for(let i=0;i<points.length;i+=9){
    const [x,y,z,u,v,w,a,b,c]=points.subarray(i,i+9);

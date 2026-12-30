@@ -171,7 +171,7 @@ function reliefPaint(T,U,common){
     vec4 view=viewMatrix*vec4(wp,1.);
     gl_Position=projectionMatrix*view;
    }`,
-  fragmentShader:common+paintGLSL+fields+`
+  fragmentShader:common+paintGLSL+fields+grassAir+`
    uniform sampler2D plate,pasture,lanes;
    // Put the stonework in the ground material itself. No street overlays
    // and no second surface that can intersect the hill at a grazing angle.
@@ -391,6 +391,8 @@ function reliefPaint(T,U,common){
      moss=mix(moss,moss*.32+coverArt*.68,.89*growth);
     }
     rock=mix(rock,moss*(.96+.45*dust+.22*filigree),.87*lichen);
+    // Glimpses of ground between the bent stems share their contact shade.
+    if(turf>.01&&dist<38.)field=brushed(field,grassPrint(wp).z);
     vec3 col=mix(rock,field,turf);
     // Damp banks feather the shore into the water, with a thin line
     // of light sand and broken patches of darker gravel above it.

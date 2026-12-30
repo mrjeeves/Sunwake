@@ -110,7 +110,7 @@ function fieldStudy(T,sky,scene,camera){
     wp=root.xyz+vec3(w,h,w)*shape;
     if(k==4.||k==5.){
      vec3 foot=root.xyz-vec3(0.,k==5.?.41*h:0.,0.);
-     vec2 push=downwash(foot)*.23;
+     vec2 push=grassPrint(foot).xy*.23;
      float lift=max(0.,wp.y-foot.y);
      wp.xz+=push*lift;
      wp.y-=lift*.41*dot(push,push);
