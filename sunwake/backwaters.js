@@ -694,7 +694,8 @@ function* trailLandmarks(T,sky,r,sites){
   const start=site.points[0];
   const mid=site.points.reduce((p,q)=>({x:p.x+q.x/site.points.length,s:p.s+q.s/site.points.length}),{x:0,s:0});
   const center=kind==='relay'||kind==='mail'?start:mid;
-  const theta=rand()*TAU;
+  const theta=rand()*TAU,H=6.52+rand()*3.86;
+  const mill=kind==='wind'||kind==='race';
   let anchor;
   for(let i=0;i<92;i++){
    const t=theta+i*2.4,d=(kind==='race'?41:26)+i*.39;
@@ -704,15 +705,27 @@ function* trailLandmarks(T,sky,r,sites){
    if(occupied.some(([a,b])=>hypot(x-a,s-b)<34)||targets.some(q=>hypot(q.x-x,q.s-s)<17))continue;
    const y=localGround(r.id,x,s);
    if(y>start.y+7)continue;
-   anchor={x,s,y};break;
+   const yaw=atan2(center.x-x,s-center.s);
+   // Try turning before moving the tower. Keep the best legal plot if
+   // every direction in a confined valley is partially sheltered.
+   if(mill){
+    const floor=max(0,y)+1.38;
+    const bearing=millBearing(r.id,x,s,floor+H-.48,2.97,5.69,yaw);
+    for(let j=0;j<12;j++){
+     const a=j*TAU/12,h=localGround(r.id,x+3*cos(a),s+3*sin(a));
+     bearing.score=min(bearing.score,(floor+H*.47-h)/H);
+    }
+    if(!anchor||bearing.score>anchor.score)anchor={x,s,y,...bearing};
+    if(bearing.score<0)continue;
+   }else anchor={x,s,y,yaw};
+   break;
   }
   if(!anchor)continue;
   const {x,s,y}=anchor;occupied.push([x,s]);
   const g=new T.Group();
   const floorY=max(0,y)+1.38;
-  g.position.set(x,floorY,-s);g.rotation.y=atan2(center.x-x,s-center.s);
+  g.position.set(x,floorY,-s);g.rotation.y=anchor.yaw;
   const theme=biomePaint[r.id],wood='#7e4044',gold='#fbb347',paper='#fff0c2',ink='#263553',teal='#248782',red='#eb4940';
-  const H=6.52+rand()*3.86;
   const stone=theme[3],light=theme[4];
   const glass=kind==='skim'||kind==='amber';
   const observatory=kind==='orbit'||kind==='stars';
@@ -727,8 +740,7 @@ function* trailLandmarks(T,sky,r,sites){
   const foundation=()=>flightShell(r.id,'marker:'+site.id,x,s,floorY,-g.rotation.y);
   const beam=(p,q,w,col=wood)=>timber(b,p,q,w,col);
   if(!glass)wildBank(b,grove,theme,site.index*719+r.id*501+3815);
-  if(kind==='wind'||kind==='race'){
-   // Red-tiled windmill or a pair of striped starting flags.
+  if(mill){
    const tower=foundation();
    tower?.column(0,0,2.66,0,H);
    tower?.column(0,0,2.29,H,H+2.61);

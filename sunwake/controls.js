@@ -550,18 +550,26 @@ function createControls(){
  }
  // A third tap upgrades cruise even if the current charge is spent.
  function clearTaps(){taps=null;clearBeats()}
+ function pickFlightPress(start,e,touch=false){
+  const {clientX:x,clientY:y}=e;
+  start.speaker=speakerAt(x,y,touch);
+  if(!start.speaker)start.marker=flightTargetAt(x,y,touch);
+  if(!start.speaker&&!start.marker)start.pal=companionAt(x,y,touch);
+  start.hit=!!(start.speaker||start.marker||start.pal);
+ }
  function countTap(e,start,source){
   if(!g.bay||!start)return;
   const mouse=source==='mouse';
   // An interaction can't arm a cruise gesture. Keep the target picked
   // on press, even when the marker slides slightly before release.
-  if(start.speaker||start.marker){
+  if(start.hit){
    clearTaps();
    if(e.type==='pointerup'&&e.button===0&&!e.buttons&&!start.dragged&&!start.aimed&&
       e.timeStamp-start.at<520&&hypot(e.clientX-start.x0,e.clientY-start.y0)<=(mouse?6:13)){
     if(start.speaker){
      if(speakerAt(e.clientX,e.clientY,!mouse)===start.speaker)talk(start.speaker);
-    }else focusFlightTarget(start.marker);
+    }else if(start.marker)focusFlightTarget(start.marker);
+    else if(visibleFlightTargets()&&companionModels.has(start.pal))speakCompanion(start.pal);
    }
    return;
   }
@@ -634,9 +642,8 @@ function createControls(){
   // Landing anywhere on the cap is neutral. A press on the outer
   // ring still turns immediately, even without a drag.
   if(free){
-   thumb.speaker=speakerAt(e.clientX,e.clientY,true);
-   if(!thumb.speaker)thumb.marker=flightTargetAt(e.clientX,e.clientY,true);
-   if(!thumb.marker)thumb.reveal=setTimeout(placeDial,90);
+   pickFlightPress(thumb,e,true);
+   if(!thumb.marker&&!thumb.pal)thumb.reveal=setTimeout(placeDial,90);
   }
   if(free||g.bay&&hypot(thumb.x0-thumb.cx,thumb.y0-thumb.cy)<=box.width*.215){
    thumb.cx=thumb.x0;thumb.cy=thumb.y0;
@@ -763,11 +770,8 @@ function createControls(){
    // chord or long press uses the existing mouse controls exclusively.
    clickStart=e.button===0&&e.buttons===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey?
     {id:e.pointerId,at:e.timeStamp,flightAt:g.coast.age,x0:e.clientX,y0:e.clientY}:null;
-   if(clickStart){
-    clickStart.speaker=speakerAt(e.clientX,e.clientY);
-    if(!clickStart.speaker)clickStart.marker=flightTargetAt(e.clientX,e.clientY);
-   }
-   const hit=clickStart?.speaker||clickStart?.marker;
+   if(clickStart)pickFlightPress(clickStart,e);
+   const hit=clickStart?.hit;
    if(!clickStart||hit)clearTaps();
    e.preventDefault();look.press(e,!!hit);
    return;
@@ -781,13 +785,18 @@ function createControls(){
   canvas.setPointerCapture(e.pointerId);
  });
  const sensitivity=()=>17.43/min(w,h*1.83);
+ // A tap that opened a conversation on pointerup can also produce a
+ // compatibility click on a newly revealed button under the same finger.
+ canvas.addEventListener('touchend',e=>{
+  if(panel.open&&e.cancelable)e.preventDefault();
+ },{passive:false});
  canvas.addEventListener('pointermove',e=>{
   if(paused||look.dragView(e))return;
   if(thumb){if(thumb.free)positionStick(e);return}
   if(e.pointerId===clickStart?.id&&(e.buttons!==1||e.button!==-1||hypot(e.clientX-clickStart.x0,e.clientY-clickStart.y0)>6)){
    canvas.classList.remove('offering');clickStart=null;clearTaps();
   }
-  if(e.pointerId===clickStart?.id&&(clickStart.speaker||clickStart.marker))return;
+  if(e.pointerId===clickStart?.id&&clickStart.hit)return;
   if(drag){
    if(e.pointerId!==drag.id)return;
    if(offCourse()){

@@ -497,6 +497,7 @@ function questMenu(){
   if(!$('#full').hidden)options.push([full()?'Exit full screen':'Full screen',()=>{$('#full').click();resume()}]);
  }
  if(roomFlight.available)options.splice(1,0,['Flight crew',crewMenu]);
+ if(companionKeys.some(companionId))options.splice(1,0,['Companions',companionMenu]);
  options.splice(1,0,['Settings',()=>questSettings(questMenu)],['Wing trails',trailMenu]);
  if(checkpoint)options.push(['Resume story flight',()=>start(checkpoint)]);
  show(region.name,'Flight menu','<div class="deckSummary">✦ '+g.score+' sparks &nbsp; · &nbsp; '+headingText(g.coast.heading)+' &nbsp; · &nbsp; '+(g.bay.log.completed||0)+' discoveries</div>','Keep flying',resume,options);

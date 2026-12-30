@@ -49,7 +49,7 @@ function drawWisp(){
  canvas.classList.toggle('greeting',!!(mode==='home'&&!paused&&wisp.active&&canGreet(wisp.x,wisp.y)));
  if(!wisp.active||paused||!canSteer()||controls.look.active){highlightSpeaker(null);return}
  const {x,y,trail}=wisp,site=speakerAt(x,y);
- const marker=site?null:flightTargetAt(x,y);
+ const marker=site?null:flightTargetAt(x,y)||companionAt(x,y);
  highlightSpeaker(site,marker);
  if(site||marker){
   // Tiny highlights on either side leave the click point unobscured.

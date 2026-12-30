@@ -187,6 +187,34 @@ function axleRose(b,r,length,paint){
   }
  }
 }
+// Survey the rotor's lower arc and the air in front of the sails once, as
+// the landmark is built. Keep the intended view when there's open country.
+// Local +Z points south, so a positive yaw turns the mill towards the east.
+function millBearing(id,x,s,hub,shaft,radius,preferred){
+ function exposure(a){
+  const dx=sin(a),ds=-cos(a);
+  const ground=(u,d)=>localGround(id,x+dx*d-ds*u,s+ds*d+dx*u);
+  let margin=Infinity;
+  for(let i=-6;i<=6;i++){
+   const u=i/6;
+   const low=hub-radius*sqrt(1-u*u);
+   for(const d of [-.06,.06])margin=min(margin,low-ground(radius*u,shaft+d*radius)-.6);
+  }
+  for(let j=1;j<=32;j++){
+   const d=shaft+j*.25*radius;
+   for(let i=-2;i<=2;i++)margin=min(margin,hub-.18*radius-ground(i*.43*radius,d));
+  }
+  return margin/radius;
+ }
+ let best=preferred,score=exposure(best);
+ if(score>=0)return {yaw:best,score};
+ for(let i=1;i<16;i++){
+  const turn=PI/8*(i%2?(i+1)/2:-i/2),a=preferred+turn;
+  const grade=min(.5,exposure(a))-.035*abs(turn);
+  if(grade>score){best=a;score=grade}
+ }
+ return {yaw:best,score};
+}
 function windSails(q,R,dye,small=false){
  const oak='#753f33',gold='#e8a649',linen='#f4dfad',ink='#46293b',n=small?6:11;
  for(let i=0;i<4;i++){

@@ -12,6 +12,8 @@ npm install --no-save --package-lock=false playwright
 node qa/offline.cjs
 node qa/streets.cjs
 node qa/markers.cjs
+node qa/companions.cjs
+node qa/mills.cjs
 node qa/platform.cjs
 node qa/edges.cjs
 node qa/wren-bank.cjs bridges
@@ -40,6 +42,8 @@ With `ZONES=6` and `TREELINE=1`, the canopy test measures the ridge shader again
 The canopy test also follows individual flowers from partial visibility into the foreground. Their roots and dimensions must stay fixed as they come into view. Set `SURVEY=1` with Marigold enabled to check for sharp depressions and steep banks in the pasture. Use `VIEWS=6-downs,6-slope,6-orchards,6-fields` with the screenshot options above to inspect those hills.
 
 Set `SPRINGS=1` in the ten-zone canopy test to check the island water connections, spring courses, hillside foundations and beacons. For Marigold use `VIEWS=6-headwater,6-riverbend,6-upland` to see the flower island, its outlet and the hillside garden.
+
+The companion test clicks and taps the animals in flight, checks conversation changes, and dismisses and recalls individual friends across a zone reload. It checks Pip’s flight restrictions separately. The mill survey uses all 44 rendered rotors, checking terrain under the rotating sails and up to eight blade lengths ahead. Inspect `output/azure-mill.png` for the view from the valley.
 
 The street check tests all 24 station walks for grade, bends, planting clearance and connections to public streets or piers. It samples shop approaches in every town for overlaps with neighbouring paths and buildings, including direct entrances on quays. It checks land paving from curb to porch, including stair treads, garden entrances, face orientation and terrain height.
 

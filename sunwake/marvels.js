@@ -919,21 +919,28 @@ function buildWonder(K,style){
   // scale. Both the glow and the timber follow the same foundation.
   const size=2.04,base=1.06,H=(h-base)/size;
   const move=b.plot(),moveLight=lit.plot(),blueHour=id===7;
-  const place=(p,i)=>{p[i]=p[i]*size+x;p[i+1]=p[i+1]*size+base;p[i+2]=p[i+2]*size+z};
+  const [east,north]=wonderSurvey[id][j],scale=!j&&id?1.55:1;
+  const R=min(12,h-3.64),hub=h-.48*size,shaft=3.19*size;
+  const {yaw}=millBearing(id,east+x*scale,north-z*scale,wonderRise(id,j)+hub*scale,shaft*scale,R*scale,0);
+  const c=cos(yaw),n=sin(yaw);
+  const place=(p,i)=>{
+   const u=p[i]*size,v=p[i+2]*size;
+   p[i]=x+c*u+n*v;p[i+1]=p[i+1]*size+base;p[i+2]=z+c*v-n*u;
+  };
   windHouse(b,H,!blueHour&&x<0,{lit,oak:blueHour?'#573442':'#773d34',trim:x>0?hue:metal,
    lime:blueHour?'#ddd9ec':'#ffe0ba'});
   move(place);moveLight(place);
   for(let i=0;i<4;i++){
-   const a=(i+.5)*PI/2,dx=cos(a),dz=sin(a),ledge=base+.52*(h-base);
+   const a=(i+.5)*PI/2-yaw,dx=cos(a),dz=sin(a),ledge=base+.52*(h-base);
    lit.wash(x+dx*5.46,ledge-.21,z+dz*5.46,base-ledge,.98,id,blueHour?1:0);
    lit.ember(x+dx*5.38,ledge+2.44,z+dz*5.38,6.03,.93,id,blueHour?1:0);
   }
   b.masonry(38);b.drum(x,-3,z,6.03,5.73,4.16,stone,20);b.masonry(0);
   K.shell?.column(x,z,5.07,-3,base+(h-base)*.52);
   K.shell?.column(x,z,3.72,base+(h-base)*.52,h+1.57);
-  const R=min(12,h-3.64);
-  pivot(x,h-.48*size,z+3.19*size,q=>windSails(q,R,x>0?hue:metal),
-   (m,t,k)=>m.rotation.z=a+t*(.56+1.31/R)+k*1.41).name='Valley sails';
+  const wheel=pivot(x+n*shaft,hub,z+c*shaft,q=>windSails(q,R,x>0?hue:metal),
+   (m,t,k)=>m.rotation.z=a+t*(.56+1.31/R)+k*1.41);
+  wheel.rotation.y=yaw;wheel.name='Valley sails';
  }
  if(style==='castle'){sunCourt(K);return}
  if(style==='temple'){

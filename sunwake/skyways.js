@@ -350,12 +350,17 @@ function escortStep(e,dt){
   p.joy=g.joy;
   p.glance=-Math.sign(side)*(.37+.21*sin(beat)+1.76*ramp(.43,1,cos(beat*.71))+.65*g.joy);
  }
- if(g.friend&&l.hero&&!l.duel){
-  if(l.hero==='pip')swimBeside(g.bay,e,dt);
-  else follow(l.hero,'guide',1.98,.18,.448,true);
+ for(const key of companionKeys){
+  const id=companionId(key);
+  if(!id||g.bay?.log.resting?.[key]){
+   if(pals[key])delete pals[key];
+   continue;
+  }
+  if(id==='pip')swimBeside(e,dt);
+  else if(key==='guide')follow(id,key,1.98,.18,.448,true);
+  else if(id==='owl')follow(id,key,-1.98,.41,.356);
+  else follow(id,key,-1.24,-.49,.329);
  }
- if(g.owl&&l.hero!=='owl')follow('owl','rescued-owl',-1.98,.41,.356);
- if(g.turtle&&l.hero!=='turtle')follow('turtle','rescued-turtle',-1.24,-.49,.329);
 
  // A passing visitor picks a heading once at the splash or cloud break.
  // It can be overtaken or left behind, even on a tight U-turn.

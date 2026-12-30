@@ -469,16 +469,19 @@ function makeWorld(){
    motherWhale.swim(time,.17,-.84+.67*sin(.84*time),0,.08,-.4);
   }
   lanterns(road);
-  flutter(g.coast);cast.hide();flightCast.hide();
+  flutter(g.coast);cast.hide();flightCast.hide();companionModels.clear();
   if(mode==='fly'&&g.coast){
    for(const p of Object.values(g.coast.pals)){
     if(a.closeUp||!p.size)continue;
+    let actor;
     if(p.id==='pip'){
+     actor=pip;
      pip.visible=true;pip.position.set(p.x,p.y,-p.s);pip.scale.setScalar(p.size);
      pip.rotation.set(p.pitch,-p.heading,p.bank,'YXZ');
      // Pip's model points along -X. Let him peek back over one fin.
      whale.swim(time,p.joy,-PI*.5-p.glance,0,.046,-.7);
-    }else flightCast.put(p.id,p.x,p.y,-p.s,p.size,p.heading+p.glance,p.bank,p.joy,p.key,p.pitch);
+    }else actor=flightCast.put(p.id,p.x,p.y,-p.s,p.size,p.heading+p.glance,p.bank,p.joy,p.key,p.pitch);
+    if(g.bay&&companionKeys.includes(p.key))companionModels.set(p.key,actor);
    }
    routeCast(flightCast);
   }

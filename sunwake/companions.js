@@ -39,3 +39,123 @@ function troupe(T,scene,sky,camera){
  }
  return {put,prime,hide(){for(const o of actors.values())o.root.visible=false}};
 }
+
+// The quest journal owns invitations. Resting only affects the escort, never
+// the character at a quest desk, a cutscene, or a passing visitor.
+const companionKeys=['guide','rescued-owl','rescued-turtle'];
+const companionModels=new Map();
+function companionId(key){
+ const v=g.bay,hero=g.level.hero;
+ if(key==='guide'&&g.friend&&!g.level.duel){
+  if(hero==='pip'&&v&&(v.beat?.a===v.host||finishedSite(v,v.byId.home)))return null;
+  return hero;
+ }
+ if(key==='rescued-owl'&&g.owl&&hero!=='owl')return 'owl';
+ if(key==='rescued-turtle'&&g.turtle&&hero!=='turtle')return 'turtle';
+ return null;
+}
+function companionAt(x,y,touch=false){
+ if(!companionModels.size||!visibleFlightTargets()||g.bay.beat||g.bay.talking)return null;
+ world.locate.aim(x,y);
+ let best=Infinity,key=null;
+ for(const [k,actor] of companionModels){
+  if(!companionId(k)||g.bay.log.resting?.[k])continue;
+  const d=world.locate.hit(actor,touch?.24:.035);
+  if(d<best){best=d;key=k}
+ }
+ return key;
+}
+
+// Opening, a second thought, and (for guides who stay) a homecoming line.
+const companionLines={
+ pip:['I’m swimming in your shadow. If you hear three low notes, that’s Mama calling me!',
+  'I can follow you across the bay. Will you peek over the waves for Mama?'],
+ fox:['I’m watching for my key. From up here, every drop of dew looks like brass!',
+  'I’ll check the cedars as we pass. That ribbon had needles caught in the knot.',
+  'The aviary’s open! I promised the little ones I’d learn a good route for their first flight.'],
+ seal:['I’m listening for a quiet place to practise with my brother. Will you fly with me?',
+  'Let’s try the bells together. He’s braver when someone else takes the first note.',
+  'My brother sang the first note! Now I’m following your wings to find the harmony.'],
+ moth:['I’m looking for the little boats. They’ll see my light beside your wings.',
+  'I’ll watch the reeds on this side. Give me a little dip if you spot a sail!',
+  'Everyone’s home. I’m keeping a light on for you this time.'],
+ rabbit:['I’m riding in your slipstream. There’s a letter to deliver before a very first flight.',
+  'I’m looking for a red envelope. Those red roofs keep fooling me.',
+  'We got that letter there in time. Mind if I learn your shortcuts for my post rounds?'],
+ bat:['I’m listening for my family. Your wings make the caves echo all the way to the back.',
+  'If I fly beside you, I can hear the giggles bounce off both walls!',
+  'My family can hear us now. I’m teaching them the sound of your wings.'],
+ bee:['I’m scouting for the queen. Fly low with me? She might wake up if we bring her the scent of spring.',
+  'I’m checking every flower we pass. The queen always picked the ones with bent stems.',
+  'The queen’s awake! I’m flying with you to find her favourite flowers. The ones with bent stems.'],
+ cat:['I’m counting your wingbeats. We need a steady tick to start the moon clock again.',
+  'I’ll watch the clock hands. You fly a big circle so they remember how it goes.',
+  'The clock’s ticking! I’m timing our trip around the hills. No rush. I brought a spare minute.'],
+ otter:['I’m tracing the current from up here. Somewhere this river took a wrong turn on its way home.',
+  'I’ll keep an eye out for the gates. I’ve got a little song to sing to them.',
+  'The river runs home again. I’m learning the bends from your side of the water!'],
+ kiri:['I’m practising leading the flock. May I fly beside you until I’m brave enough to go first?',
+  'I’m watching how you take the updraft. The little ones will try anything I do.',
+  'I led the flock! I’m still flying with you to practise turns the smallest wings can follow.'],
+ owl:['You helped with the feathers. Now I’m your lookout. I can spot a glint in the grass from way up here!','I’m taking the next watch. You keep flying. I’ll keep an eye on the treetops.'],
+ turtle:['You helped me out, so I’m keeping you company. I know all the best places to skim the water.','I’m following your ripples. My favourite bit is when the tips of your wings nearly touch the water.']
+};
+function restCompanion(key,rest){
+ const v=g.bay,e=g.coast,id=companionId(key);
+ if(!id)return;
+ if(rest){
+  (v.log.resting??={})[key]=true;
+  delete e.pals[key];
+  companionModels.delete(key);
+ }else{
+  delete v.log.resting[key];
+  if(id==='pip')e.surfaceCheck=0;
+ }
+ storeBay();
+}
+function companionMenu(){
+ const v=g.bay;
+ show(region.short,'Companions','<div class="palList"></div>','Keep flying',resume,[['Flight menu',questMenu]]);
+ const list=$('#details .palList');
+ function populate(){
+  list.replaceChildren();
+  for(const key of companionKeys){
+   const id=companionId(key);
+   if(!id)continue;
+   const resting=!!v.log.resting?.[key],name=crew[id][0];
+   const row=document.createElement('div');
+   row.innerHTML='<button><canvas width="112" height="112" aria-hidden="true"></canvas><span><b></b><small></small></span></button><button></button>';
+   paintFace(row.querySelector('canvas'),id,!resting);
+   row.querySelector('b').textContent=name;
+   row.querySelector('small').textContent=resting?'Resting':id==='pip'?'Nearby in open water':'Flying with you';
+   row.firstChild.onclick=()=>speakCompanion(key);
+   const action=row.lastChild;
+   action.textContent=resting?'Call back':'Send home';
+   action.setAttribute('aria-label',resting?'Call '+name+' back':'Send '+name+' home');
+   const index=list.children.length;
+   action.onclick=()=>{restCompanion(key,!resting);populate();list.children[index].lastChild.focus()};
+   list.append(row);
+  }
+ }
+ populate();
+}
+function speakCompanion(key){
+ const v=g.bay,id=companionId(key);
+ if(!id)return;
+ const name=crew[id][0],resting=!!v.log.resting?.[key],lines=companionLines[id];
+ const after=key==='guide'&&reunited(v)&&lines[2];
+ const aside=!!v.chatted?.[key];
+ if(!resting)(v.chatted??={})[key]=!aside;
+ const phrase=resting?'Just give me a call and I’ll join you again.':after||lines[Number(aside)];
+ const change=()=>{
+  restCompanion(key,!resting);
+  baySay(id,resting?(id==='pip'?'Look for me low over open water!':'Right beside you!'):'Call me back from Companions in the flight menu.',4);
+  resume();
+ };
+ show('Companion',name,'<div class="request"><canvas aria-hidden="true" width="112" height="112"></canvas><div><p></p><strong></strong></div></div>',
+  'Keep flying',resume,[[resting?'Call '+name+' back':'Send '+name+' home',change],['Companions',companionMenu]]);
+ const box=$('#details .request');
+ box.querySelector('p').textContent=phrase;
+ box.querySelector('strong').textContent=id==='pip'?'Skim open water to swim together.':key==='guide'?v.chains[0].name:region.short+' flight companion';
+ paintFace(box.querySelector('canvas'),id,!resting);
+}

@@ -181,6 +181,27 @@ body.twin #ridePlay button:not([data-key=f]) b{font-size:46px;padding-bottom:9px
 #panel:has(.wingList) #options button:disabled{opacity:.46;cursor:default}
 #panel:has(.deckSummary) #options button:first-child{color:#ffe39b;border:1px solid #ffd67c77}
 .wingList{line-height:1.4;font-size:15px}
+.palList{display:grid;gap:9px;margin:12px 0 0}
+.palList>div{display:flex;align-items:center;justify-content:space-between;padding:8px;gap:6px;border-radius:18px;background:#0e193b99;border:1px solid #fff3ad33}
+.palList button{display:flex;align-items:center;gap:10px;min-height:44px;color:#fff5dc;text-align:left}
+.palList canvas{width:clamp(40px,7vmin,57px);border-radius:50%;border:1px solid #ffd57e}
+#details .palList span{margin:0}
+#details .palList b{font:bold 19px Georgia,serif}
+.palList small{font-size:13px;color:#a9efdf;line-height:1.2;margin-top:3px}
+.palList button+button{flex:none;border-radius:22px;padding:6px 12px;font-size:15px;background:#ffd6751c;border:1px solid #ffd67599;color:#ffe09c}
+.palList button:hover{color:white;text-decoration:underline}
+@media(max-height:480px){
+ #panel:has(.palList) #panelContent{padding:8px 14px}
+ #panel:has(.palList) #heading{font-size:25px;margin:0}
+ #panel:has(.palList) .sunButton{margin:8px 0 0;height:40px}
+ .palList{gap:4px;margin-top:6px}
+ .palList>div{padding:2px 8px}
+}
+@media(max-width:370px){
+ #panel:has(.palList) #panelContent{padding-inline:10px}
+ .palList button{gap:5px}
+ .palList button+button{padding:5px 8px;font-size:14px}
+}
 #crewRadio{font-size:14px;color:#b3f7ea;margin:8px auto 0;max-width:38ch;text-wrap:pretty}
 #wingmates.onAir,#panel:has(.wingList) #options button.onAir{box-shadow:inset 0 0 0 2px #9affe4,0 0 10px #50ecc955;color:#afffe7;background:#18494e}
 @media(max-height:450px){

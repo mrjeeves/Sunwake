@@ -8,6 +8,7 @@ function tapPractice(){
 }
 const instrumentGuide=[
  ['Flight markers','Click or tap a marker or its label to track it and turn toward it.'],
+ ['Companions','Tap a travelling friend to chat or send them home. Call them back from Companions in the flight menu.'],
  ['− / +','Resize the minimap'],
  ['Active Game','Use the medal beside the minimap to pick a game, check your level or switch games off. Games use Relax at 30 m/s.'],
  ['Sun or moon','Check the time. Solo pilots and hosts can set it or hold the sky still while everyone keeps flying.'],

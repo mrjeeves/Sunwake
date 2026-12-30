@@ -89,9 +89,8 @@ const mamaSurface=()=>.26+.062*sin(time*1.61);
 const pipSurface=()=>.17+.04*sin(time*2.25);
 // Pip surfaces alongside a low flight. When the courier climbs or reaches
 // the beach he dives in the last safe patch, never interpolating across land.
-function swimBeside(v,e,dt){
+function swimBeside(e,dt){
  const pals=e.pals;
- if(v&&(v.beat?.a===v.host||finishedSite(v,v.byId.home))){delete pals.guide;return}
  const a=e.course,x=e.x+2.15*cos(a)+.63*sin(a),s=e.s-2.15*sin(a)+.63*cos(a);
  let p=pals.guide;
  const low=e.y<9;
