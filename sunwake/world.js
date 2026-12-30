@@ -20,6 +20,7 @@ function makeWorld(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,2.25,650),mirror=camera.clone();
  const sky=seaLight(T,camera),{U}=sky;sky.quality=0;sky.fieldScale=1;
  const partMeadow=grassTrail(T,U);
+ U.meadowWind={value:new T.Vector2()};
  Object.assign(sky.terrain.uniforms,{grassWake:U.grassWake,wakeCentre:U.wakeCentre});
  // Refresh transforms once for the three views of the same frame.
  scene.autoUpdate=false;
@@ -331,6 +332,10 @@ function makeWorld(){
   const front=g.bay?.front;
   U.shelf.value.set(front?.x||0,front?.z||0,front?.cover||0,front?.breaks||0);
   U.storm.value=max(front?.cover||0,g.gale||0,l?.boss?.7:l?.biome==='rain'||l?.weather==='rain'?.64:0);
+  // Keep the sign of the bay's crosswind. Rain strengthens the passing
+  // waves even beyond the small area where gusts steer the glider.
+  if(quiet)U.meadowWind.value.set(0,0);
+  else U.meadowWind.value.set(.078+.52*clamp(g.wind,-1,1),1+.48*U.storm.value+.35*min(1,U.gust.value));
   if(climate){
    const amount=ramp(0,4.5,time-climate.at);
    U.chill.value=mix(climate.chill,U.chill.value,amount);

@@ -127,9 +127,30 @@ const grassAir=`
   return colour*mix(vec3(1.),vec3(.36,.56,.61),smoothstep(.18,.97,pressure));
  }
 `;
+// The long wave follows the one painted on the distant pasture. Only
+// the short ripple varies between neighbouring shoots. Sample at the
+// root so the two edges and tip of a leaf all see the same wind.
+const grassWind=`
+ uniform vec2 meadowWind;
+ vec3 meadowBreeze(vec2 p,float field,float seconds,float seed){
+  float wave=sin(dot(p,vec2(.58,.41))+2.8*field-seconds*1.88);
+  float ripple=sin(dot(p,vec2(.73,1.11))-seconds*3.09+1.18*seed);
+  vec2 wind=vec2(meadowWind.x,0.)+meadowWind.y*vec2(.19*wave+.065*ripple,.135*wave-.048*ripple);
+  return vec3(wind,wave);
+ }
+ // The shortest turf is sheltered. Slender seed heads catch the most
+ // wind, while wide, coarse stems resist it. Never use faded width.
+ float stemFlex(float growth,float head,float coarse,float seed){
+  float reach=.31+.76*smoothstep(.09,.87,growth)+.49*head;
+  return reach*(1.-.52*coarse)*(.86+.28*seed);
+ }
+ vec2 leafWind(vec2 wind,float flex,float pressure){
+  return wind*flex*(1.-.87*pressure);
+ }
+`;
 // Two unit tangents turn around a fixed root. Neither segment changes
 // length with the wind. x/y are the ground plane and z is lift.
-const grassBend=grassAir+`
+const grassBend=grassAir+grassWind+`
  uniform sampler2D lanes;
  vec3 arcAt(vec2 lean,float t,float joint){
   return normalize(vec3(.31*lean,1.))*min(t,joint)
@@ -236,13 +257,15 @@ function meadowBlades(T,sky,scene,batches){
     h*=1.+.44*size;
     float angle=bend.x+root.z*12.35;
     vec2 across=vec2(cos(angle),sin(angle));
-    float wave=sin(dot(local,vec2(.58,.41))+2.8*field-clock*1.88);
-    float breeze=.083+.186*wave+.067*sin(dot(local,vec2(.73,1.11))-clock*3.09+.39*age)+.224*gust;
+    vec3 breeze=meadowBreeze(local,field,clock,stand);
+    float wave=breeze.z;
+    vec3 brush=grassPrint(vec3(foot.x,ground,foot.y));
+    vec2 wind=leafWind(breeze.xy,clover?.235:stemFlex(age,tall,size,stand),brush.z);
     vec2 away=vec2(across.y,-across.x);
     // Neighbouring leaves bend with one another. Independent full-circle
     // leans turned the whole understory into a mesh of crossing needles.
     vec2 flow=vec2(.63*(field-.68),.78*(colony-.5));
-    vec2 lean=vec2(breeze,.14*wave)+flow+away*(.13+.28*stand);
+    vec2 lean=wind+flow+away*(.13+.28*stand);
     // Grow out of the bank before turning towards the light. Bias a
     // whole tuft downhill so its tips don't reappear as clipped shards.
     vec2 grade=.25*vec2(d.y+d.w-d.x-d.z,d.x+d.y-d.z-d.w);
@@ -251,10 +274,9 @@ function meadowBlades(T,sky,scene,batches){
     if(clover){
      h=(.128+.097*age+.052*lightBand)*(1.+.49*size)*(.58+.42*stem)*smoothstep(0.,.14,abs(root.w));
      vec2 resting=away*(.72+.21*age)-.23*grade;
-     vec2 sway=resting+vec2(.21*breeze,.07*wave);
+     vec2 sway=resting+wind;
      lean=sway*length(resting)*inversesqrt(max(.00001,dot(sway,sway)));
     }
-    vec3 brush=grassPrint(vec3(foot.x,ground,foot.y));
     vec2 wash=brush.xy;
     if(!clover)lean+=wash;
     h*=growth;

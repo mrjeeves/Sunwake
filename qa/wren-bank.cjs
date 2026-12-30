@@ -139,13 +139,19 @@ function rig(){
   shader(gl.VERTEX_SHADER,grassBend+`
    out vec3 p;
    void main(){
-    float t=float(gl_VertexID/3)*.1;
     int i=gl_VertexID%3;
-    p=arcAt(vec2(sin(t),cos(t*.7)),i==0?0.:i==1?.54:1.,.54);
+    vec2 lean;
     if(gl_VertexID<12){
      vec3 foot=vec3(gl_VertexID<3?-.29:.29,gl_VertexID>=9?3.:0.,gl_VertexID<6||gl_VertexID>=9?-.5:-4.);
-     p=arcAt(grassPrint(foot).xy,i==0?0.:i==1?.54:1.,.54);
+     lean=grassPrint(foot).xy;
+    }else{
+     // Same wind and blade length for each profile at ten times.
+     int sampleId=gl_VertexID/3-4,kind=sampleId%6;
+     vec2 wind=meadowBreeze(vec2(1.,2.),.63,float(sampleId/6)*.37,.5).xy;
+     float flex=stemFlex(kind==0?.08:kind==1?.78:.98,kind>=2?1.:0.,kind==3?1.:0.,.5);
+     lean=leafWind(wind,kind==4?.235:flex,kind==5?1.:0.);
     }
+    p=arcAt(lean,i==0?0.:i==1?.54:1.,.54);
     gl_Position=vec4(p,1.);
    }`);
   shader(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(1.);}');
@@ -204,13 +210,33 @@ function rig(){
    fly(0,-.5,20);fly(0,0,21,0,null);
    probe(false,'Left flight');
   }
+  function motion(cross,power){
+   gl.uniform2f(gl.getUniformLocation(program,'meadowWind'),cross,power);
+   probe(false,'Wind profile');
+   return Array.from({length:6},(_,kind)=>{
+    let sum=0,lo=Infinity,hi=-Infinity;
+    for(let i=(4+kind)*9+6;i<points.length;i+=6*9){
+     sum+=points[i]**2+points[i+1]**2;
+     lo=Math.min(lo,points[i]);hi=Math.max(hi,points[i]);
+    }
+    if(power&&hi-lo<.02)throw Error('Unmoving wind profile '+kind);
+    if(!power&&cross&&lo*cross<=0)throw Error('Crosswind direction lost');
+    return Math.sqrt(sum/10);
+   });
+  }
+  const still=motion(0,0),normal=motion(.078,1),gust=motion(.45,1.65);
+  motion(-.36,0);
+  if(still.some(x=>x!==0)||!normal.every((x,i)=>gust[i]>x))throw Error('Wind strength ignored');
+  const [low,fine,head,coarse,clover,pressed]=normal;
+  if(!(clover<low&&low*1.5<coarse&&coarse<fine*.85&&head>1.25*fine&&pressed<low))
+   throw Error('Grass profiles lost their different responses '+normal);
   gl.deleteTexture(tex);gl.deleteBuffer(buffer);gl.deleteProgram(program);
   let err=0;
   for(let i=0;i<points.length;i+=9){
    const [x,y,z,u,v,w,a,b,c]=points.subarray(i,i+9);
    err=Math.max(err,Math.hypot(x,y,z),Math.abs(Math.hypot(u,v,w)-.54),Math.abs(Math.hypot(a-u,b-v,c-w)-.46));
   }
-  return {err,swing:Math.abs(points[5*9+6]-points[42*9+6])};
+  return {err,normal,gust};
  };
  window.woodViews=Object.entries(woodWalks).map(([id,w])=>[w.x,w.s,1.1,4,.09,.14,+id]);
  // A flat field isolates changes of direction or height caused by the
@@ -381,8 +407,9 @@ function rig(){
   const joinery=process.argv[2]==='joinery',verge=process.argv[2]==='verge';
   if(joinery)assert.equal(await p.evaluate(()=>checkJoinery()),4);
   if(verge){
-   const {err,swing}=await p.evaluate(()=>checkBend());
-   assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
+   const {err,normal,gust}=await p.evaluate(()=>checkBend());
+   assert(err<.00001,'Wind must bend the grass at fixed segment lengths');
+   console.log('RMS tip offset in blade lengths',normal.map((x,i)=>x.toFixed(3)+' / '+gust[i].toFixed(3)));
   }
   const organs=process.argv[2]==='organs';
   const bridges=process.argv[2]==='bridges';

@@ -34,7 +34,7 @@ The joinery check verifies the wrap on the piers and posts, the four cupboard fi
 
 The courts check matches guide lights to their stone, enamel, glass and roof geometry across all ten zones. It checks compass clearance and captures Goldfinch Cairn by day and night, the Fig Tree Inn, Maple Shrine and Puffin Light. Use `MOBILE=1` to check phone framing.
 
-The verge check measures blade segment lengths and reads the grass wake back from the GPU at 30 and 120 samples per second. It checks that hovering and doubling back preserve the trail, and that flying away or changing areas clears it. It also checks the Marigold road mask, stable nearby plants under load and bent blades in Bellsong Wood. It accepts `MOBILE=1`.
+The verge check reads blade lengths and wind response from the GPU. It compares short grass, fine grass, seed heads, coarse stems, clover and pressed grass in still air, a breeze and a gust. It samples the grass wake at 30 and 120 steps per second to check that hovering and doubling back preserve the trail, and that leaving the area clears it. It also checks the Marigold road mask, stable nearby plants under load and bent blades in Bellsong Wood. It accepts `MOBILE=1`.
 
 The woods check sweeps through planted trunks at speed, tests streaming and unloading, samples 160 routes and runs the Ride controller through a low passage in each zone. A flat clearing checks that the route returns to its original course at ground level.
 

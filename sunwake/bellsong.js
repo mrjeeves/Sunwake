@@ -585,6 +585,7 @@ function* growBellsong(T,sky,scene,camera){
  // No grass cards. Each stem has its own root, taper, bow and azimuth.
  // Project that root on the same four triangles the pilot collides with.
  const grassMat=material(grassBend+`
+  uniform vec2 chartOffset;
   attribute vec4 place,spread,dye;
   attribute vec3 habit;
   varying vec3 colour,P;
@@ -618,10 +619,11 @@ function* growBellsong(T,sky,scene,camera){
    v=max(0.,v-.01);
    float angle=habit.y+place.z*6.283;
    vec2 bend=vec2(cos(angle),sin(angle));
-   float wind=sin(dot(root,vec2(.75,.43))+field*2.-1.94*clock);
-   vec2 tip=bend*(.18+.68*habit.z)+vec2(.29+.27*wind,.06*wind);
-    vec3 brush=grassPrint(vec3(root.x,y,root.y));
-    tip+=brush.xy;
+   vec3 breeze=meadowBreeze(root+chartOffset,field,clock,habit.z);
+   vec3 brush=grassPrint(vec3(root.x,y,root.y));
+   float sedge=1.-smoothstep(.02,.46,y-wet);
+   float flex=stemFlex(born,step(.9,born),sedge,habit.z);
+   vec2 tip=bend*(.18+.68*habit.z)+vec2(.21,0.)+leafWind(breeze.xy,flex,brush.z)+brush.xy;
    float wide=(.009+.009*habit.z)*dye.z*fade*min(1.,edge*1.43);
    vec2 across=vec2(-bend.y,bend.x)*wide*(1.-v*.96)*side;
    vec3 arc=arcAt(tip,v,.549);
@@ -634,7 +636,7 @@ function* growBellsong(T,sky,scene,camera){
    vec3 gold=mix(vec3(.244,.616,.171),vec3(.768,.883,.175),tuft);
    vec3 glow=mix(vec3(.046,.389,.32),gold,.43+.57*sun);
    vec3 albedo=mix(cold,glow,(.31+.73*v)*(.56+.53*born+.26*field));
-   albedo+=vec3(.244,.177,.034)*v*v*sun*(.8+rim+.35*wind);
+   albedo+=vec3(.244,.177,.034)*v*v*sun*(.8+rim+.35*breeze.z);
    albedo*=1.+side*.096*(1.-v);
     colour=airWash(brushed(albedo,brush.z),P);
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -727,7 +729,8 @@ function* growBellsong(T,sky,scene,camera){
 
  // Different leaf architecture at the waterline. Ferns unfold in pairs,
  // broad leaves roll along their midrib and flowers grow in drifts.
- const fringe=material(grassAir+`
+ const fringe=material(grassAir+grassWind+`
+  uniform vec2 chartOffset;
   attribute vec4 place,spread,dye;
   attribute vec3 petal;
   varying vec3 tint,P;
@@ -736,11 +739,11 @@ function* growBellsong(T,sky,scene,camera){
    float a=place.w;
    p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
    float v=petal.x;
-   float w=sin(place.x*.69+place.z*.49-clock*1.81)+.32*sin(clock*3.28+a);
+   vec2 wind=meadowBreeze(place.xz+chartOffset,.7,clock,fract(a)).xy;
+   vec3 brush=grassPrint(place.xyz);
    float fade=1.-smoothstep(34.,53.,distance(cameraPosition,place.xyz));
-   p.x+=.113*p.y*p.y*w;
    P=place.xyz+p*vec3(spread.x,spread.y,spread.x)*fade;
-   P.xz+=.23*grassPrint(place.xyz).xy*max(0.,P.y-place.y);
+   P.xz+=(leafWind(wind,spread.z,brush.z)+.23*brush.xy)*max(0.,P.y-place.y);
    float sunlight=1.-occlusion(P+vec3(0.,.12,0.));
    vec3 source=petal.z<1.?mix(vec3(.06,.27,.197),petal.z<.5?dye.rgb:vec3(.47,.83,.161),v):
     petal.z>1.5?vec3(1.17,.699,.127):dye.rgb;
@@ -812,14 +815,15 @@ function* growBellsong(T,sky,scene,camera){
   if(p.y<bellLevel(t)-.06)continue;
   const colony=.45*sin(.38*t+u)+.28*cos(1.31*t-u)+.27*sin(t*.87);
   const size=.32+.54*plants();
-  if(j%5===1)instance(ferns,p,size*1.33,size*1.24,1,plants()<.5?'#acdc41':'#72dd87');
-  else instance(dock,p,size*.8,size,1,colony>.08?'#72d337':colony<-.43?'#439f86':'#2eaa51');
+  // In the fringe shader spread.z carries the plant's flexibility.
+  if(j%5===1)instance(ferns,p,size*1.33,size*1.24,.48,plants()<.5?'#acdc41':'#72dd87');
+  else instance(dock,p,size*.8,size,.22,colony>.08?'#72d337':colony<-.43?'#439f86':'#2eaa51');
   if(colony>.26||j%8===0){
    const ink=sin(t*.47+u*.19)>.53?'#ff8b65':cos(t*.35)>.2?'#9ea8ff':sin(t*.71)>.1?'#ffe07f':'#fffade';
    for(let i=0;i<5;i++){
     const f=at(u+.96*(plants()-.5),t+1.9*(plants()-.5),-.02);
     if(f.y<=bellLevel(-f.z-392)+.024)continue;
-    instance(flowers,f,.21+.22*plants(),.32+.46*plants(),1,i===3?'#fff4c5':ink);
+    instance(flowers,f,.21+.22*plants(),.32+.46*plants(),.64,i===3?'#fff4c5':ink);
    }
   }
   if(off>1.35&&j%3===0){

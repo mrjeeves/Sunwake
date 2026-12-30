@@ -44,7 +44,7 @@ function fieldStudy(T,sky,scene,camera){
  const mobile=matchMedia('(pointer:coarse)').matches;
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{...sky.U,leaves:{value:leafPrints(T)}},
-  vertexShader:sky.common+crownBlend+grassAir+`
+  vertexShader:sky.common+crownBlend+grassAir+grassWind+`
    attribute vec4 root,dimensions,tone,brush;
    varying vec4 leafUV,base,lobe;
    varying vec4 dryBrush;
@@ -80,10 +80,9 @@ function fieldStudy(T,sky,scene,camera){
      p.x+=.049*sin(7.*seed+5.*p.y);
     }
     p.xz=mat2(ca,sa,-sa,ca)*p.xz;
-    painted=k==4.||k==5.?0.:paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
+    bool herb=k==4.||k==5.;
+    painted=herb?0.:paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
     float fine=tone.w;
-    float windPhase=dot(root.xz+chartOffset,vec2(.49,.28))-clock*1.49;
-    float gustWave=sin(windPhase)+.33*sin(2.12*windPhase+a);
     float flex=(k==6.?.5-position.y:position.y+.5);
     // Interpolate the radius before normalising. Normalising at the
     // sockets pinned the light to the triangles on each side of a spray.
@@ -94,11 +93,15 @@ function fieldStudy(T,sky,scene,camera){
     }else outward=normalize(outward);
     float vigor=clamp(.62*flex+.38*brush.w,0.,1.);
     if(k==6.)vigor*=.75+1.17*flex;
-    if(k==5.||brush.z>2.5&&brush.z<6.5)vigor=brush.z==6.?p.y:flex;
-    if(k==4.&&brush.z==7.)vigor=brush.w;
+    if(brush.z>2.5&&brush.z<6.5)vigor=brush.z==6.?p.y:flex;
     // One slow movement for the bough and one for its bright outer leaves.
-    vec3 delta=vec3(.63,.18,.34)*gustWave*(.032+gust*.044)*vigor;
-    if(brush.z<2.5||brush.z>6.5&&k!=5.)delta.y+=.021*sin(clock*2.83+dot(p.xz,vec2(6.,4.))+a)*brush.w;
+    vec3 delta=vec3(0.);
+    if(!herb){
+     float windPhase=dot(root.xz+chartOffset,vec2(.49,.28))-clock*1.49;
+     float gustWave=sin(windPhase)+.33*sin(2.12*windPhase+a);
+     delta=vec3(.63,.18,.34)*gustWave*(.032+gust*.044)*vigor;
+     if(brush.z<2.5||brush.z>6.5)delta.y+=.021*sin(clock*2.83+dot(p.xz,vec2(6.,4.))+a)*brush.w;
+    }
     // Undeformed crown coordinates keep paint attached as leaves sway.
     vec3 shape=p+delta;
     if(fine<1.){
@@ -108,12 +111,17 @@ function fieldStudy(T,sky,scene,camera){
      shape.xz*=fine;
     }
     wp=root.xyz+vec3(w,h,w)*shape;
-    if(k==4.||k==5.){
-     vec3 foot=root.xyz-vec3(0.,k==5.?.41*h:0.,0.);
-     vec2 push=grassPrint(foot).xy*.23;
+    if(herb){
+     // A flower's petals, leaves and stem share one response. Keep the
+     // broad rosettes close to the ground and let fern fans sway more.
+     vec3 foot=root.xyz-vec3(0.,k==5.?.42*h:brush.z==3.?.36*h:0.,0.);
+     vec3 imprint=grassPrint(foot);
+     vec2 wind=meadowBreeze(foot.xz+chartOffset,.7,clock,seed).xy;
+     float response=k==5.?.64:brush.z==7.?.22:.48;
+     vec2 push=leafWind(wind,response,imprint.z)+imprint.xy*.23;
      float lift=max(0.,wp.y-foot.y);
-     wp.xz+=push*lift;
-     wp.y-=lift*.41*dot(push,push);
+     delta=vec3(push.x,-.41*dot(push,push),push.y)*lift;
+     wp+=delta;
     }
     // Share filtered shadow values across the leaves on a single bough.
     // Keep the little dapples attached to the branch as it flexes.
