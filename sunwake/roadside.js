@@ -249,6 +249,58 @@ function packBridge(T,sky,id,path,start,end){
   return [p[0]-ds*k,p[2]+.063,-p[1]-dx*k];
  }
  const up=([x,y,z],h)=>[x,y+h,z],between=(a,z,t)=>a.map((v,k)=>mix(v,z[k],t));
+ // Join the last board to the road on a stone abutment. The whole
+ // support sits landward of the posts, leaving the span open below.
+ function landing(i){
+  const sill=bridgeLanding(path,i);
+  if(!sill)return false;
+  const {x,s,h,dx,ds,width:w,grade,run}=sill;
+  const top=h+.063,fall=grade-.066/run;
+  const point=(t,r,y=0)=>[x+t*dx-r*ds,top+t*fall+y,-s-t*ds-r*dx];
+  const frost=id===2||id===9,stone=frost?'#81809b':'#a37664';
+  const shell=flightShell(id,'abutment'+x+'/'+s,x,s,top,atan2(-ds,dx));
+  shell?.block(run/2,0,run,w*2,-4-top,run*.5*fall,'floor',fall);
+  b.masonry(38);
+  const corners=[point(0,-w),point(run,-w),point(run,w),point(0,w)];
+  const foot=([x,,z])=>[x,-4,z];
+  for(let k=0;k<4;k++){
+   const a=corners[k],c=corners[(k+1)%4];
+   b.quad(foot(a),a,c,foot(c),stone);
+  }
+  // A dark timber threshold, then two courses of worn flagstones.
+  // The bevels share their low edge rather than exposing a crack.
+  b.masonry(19);
+  b.quad(corners[0],point(.32,-w),point(.32,w),corners[3],wood);
+  const blocks=max(3,round(2*w/1.18)),unit=2*w/blocks;
+  const colour=frost?'#84869c':'#b68463';
+  b.masonry(90);
+  for(let row=0;row<2;row++)for(let j=0;j<blocks+row;j++){
+   const a=mix(.32,run,row/2),c=mix(.32,run,(row+1)/2);
+   const left=max(-w,-w+(j-row*.5)*unit),right=min(w,-w+(j+1-row*.5)*unit);
+   const tile=(d,y)=>[point(a+d,left+d,y),point(c-d,left+d,y),point(c-d,right-d,y),point(a+d,right-d,y)];
+   const base=tile(0,0),face=tile(.037,.026);
+   b.quad(...face,colour,.76+.07*((j*5+row+i)%4));
+   for(let k=0;k<4;k++){
+    const n=(k+1)%4;
+    b.quad(base[k],base[n],face[n],face[k],colour,k<2?.42:.86);
+   }
+  }
+  b.masonry(19);
+  // The low returns outside the track taper into the verge.
+  for(const d of [-1,1]){
+   const lip=(t,r=0)=>point(t,d*(w-.16)+r,.34-.08*t);
+   const beam=t=>[point(t,d*(w-.16)-.16),lip(t,-.16),lip(t,.16),point(t,d*(w-.16)+.16)];
+   const A=beam(0),B=beam(run-.12);
+   for(let j=0;j<3;j++)b.quad(A[j],B[j],B[j+1],A[j+1],wood);
+   b.quad(...A,wood);b.quad(...B.reverse(),wood);
+   for(const t of [.42,run-.53]){
+    const [X,Y,Z]=lip(t);
+    b.brass(X,Y-.055,Z,.087,.069,.101,brass,8);
+   }
+  }
+  return true;
+ }
+ const head=landing(start),tail=landing(end);
  for(let i=start;i<=end;i++){
   for(const d of [-1,1]){
    const [x,y,z]=rim(i,d*.96);
@@ -280,8 +332,8 @@ function packBridge(T,sky,id,path,start,end){
    p=u;q=v;
   }
   for(const [p,q] of [[a,c],[d,z]])b.quad(p,up(p,-.16),up(q,-.16),q,wood);
-  if(i===start)b.quad(z,up(z,-.16),up(a,-.16),a,wood);
-  if(i+1===end)b.quad(c,up(c,-.16),up(d,-.16),d,wood);
+  if(i===start&&!head)b.quad(z,up(z,-.16),up(a,-.16),a,wood);
+  if(i+1===end&&!tail)b.quad(c,up(c,-.16),up(d,-.16),d,wood);
  }
  o.add(b.mesh(sky.rock),lit.mesh(sky.bright));return o;
 }

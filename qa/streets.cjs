@@ -2,8 +2,46 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 function audit(){
  function check(ok,why){if(!ok)throw Error(why)}
- let count=0,privatePaths=0,walks=0;
+ let count=0,privatePaths=0,walks=0,landings=0,piers=0;
+ const T=window.THREE,rock=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const ray=new T.Raycaster();ray.ray.direction.set(0,-1,0);
+ function checkBridge(id,path,first,last){
+  const group=packBridge(T,{rock,bright:rock},id,path,first,last);
+  const [mesh]=group.children;
+  for(const k of [first,last]){
+   const [x,s,h]=path[k],tag=id+' at '+x+','+s;
+   const chart=flightChart(id),key='abutment'+x+'/'+s;
+   if(!k||k===path.length-1){
+    check(!chart.done.has(key),'Solid fill under pier '+tag);piers++;continue;
+   }
+   const {dx,ds,run,width}=bridgeLanding(path,k);
+   const X=x+dx*run/2,S=s+ds*run/2;
+   const slab=chart.cells.get(roomCell(X,S))?.find(p=>p.kind==='floor'&&hypot(p.cx-X,p.cs-S)<.01);
+   check(slab&&abs(slab.b-width)<.001,'Missing bank collision '+tag);
+   // Check both sides of the last board, not just the centreline.
+   // Sample the actual mesh and the same terrain triangles used in flight.
+   for(let j=-5;j<=5;j++){
+    const r=(width-.45)*j/5;
+    for(const u of [-.08,.06,run*.5,run-.01]){
+     const a=x+dx*u-ds*r,b=s+ds*u+dx*r;
+     ray.ray.origin.set(a,h+2,-b);
+     const y=ray.intersectObject(mesh,false)[0]?.point.y;
+     const floor=slab.hi+slab.top*(u-run*.5);
+     const gap=y-localGround(id,a,b);
+     check(abs(y-floor)<.05&&gap>.005,'Break in threshold '+tag+' at '+[u,r,y,floor,gap]);
+     if(u>run-.02)check(gap<.14,'Open seam at road '+tag+' gap '+gap);
+    }
+   }
+   landings++;
+  }
+  for(const m of group.children)m.geometry.dispose();
+ }
  for(const r of waters){
+  for(const path of postRoads[r.id].paths)for(let i=0;i<path.length-1;i++)if(path[i][5]){
+   const start=i;
+   while(path[i][5])i++;
+   checkBridge(r.id,path,start,i);
+  }
   const dir=streetDirectory(r),nodes=streetJunctions(dir);
   const mask=laneAtlas(window.THREE,r.id),margins=stationMargins(r.id);
   for(const call of localCalls(r.id)){
@@ -84,7 +122,9 @@ function audit(){
  c.moveTo=()=>moves++;c.lineTo=()=>lines++;
  traceStreet(streetPin(110,335));
  check(moves===2&&lines>postRoads[6].paths[3].length,'Street trace should extend into town without a connecting chord');
- return {regions:waters.length,posts:count,privatePaths,walks};
+ rock.dispose();
+ check(landings===88&&piers===14,'Incomplete bridge survey '+[landings,piers]);
+ return {regions:waters.length,posts:count,privatePaths,walks,landings,piers};
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});

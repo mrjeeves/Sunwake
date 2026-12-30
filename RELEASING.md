@@ -11,6 +11,7 @@ node sunwake/build.cjs
 npm install --no-save --package-lock=false playwright
 node qa/offline.cjs
 node qa/streets.cjs
+node qa/wren-bank.cjs bridges
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
 node qa/wren-bank.cjs courts
@@ -27,7 +28,9 @@ node qa/fleet-resume.cjs
 
 Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across the whole world. The phone profile emulates touch, viewport and pixel ratio on the local GPU. The resume test simulates AMS transport and save transfer. Check real devices separately.
 
-The street check tests planting clearance on every station walk. The joinery check verifies the wrap on the piers and posts, the four cupboard finishes and the planting beside Sunflower Bank. It captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat it at the phone viewport.
+The street check tests planting clearance on every station walk. It compares the deck, flight floor and bank at 88 landings and checks that 14 pier ends stay open. The bridges check captures both banks and the water in Marigold, plus Wren Post, a harbour bend and a high mountain crossing.
+
+The joinery check verifies the wrap on the piers and posts, the four cupboard finishes and the planting beside Sunflower Bank. It captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat the bridges or joinery check at the phone viewport.
 
 The courts check matches guide lights to their stone, enamel, glass and roof geometry across all ten zones. It checks compass clearance and captures Goldfinch Cairn by day and night, the Fig Tree Inn, Maple Shrine and Puffin Light. Use `MOBILE=1` to check phone framing.
 

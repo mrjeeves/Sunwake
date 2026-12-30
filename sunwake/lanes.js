@@ -68,6 +68,19 @@ function stationMargins(id){
  },walkSection);
  return survey.margins=margins;
 }
+// A road/deck transition has a landward neighbour. The open ends at
+// quays and Wren Post have none and must remain over water. Measure the
+// landing square to the last pair of rails, even when the road bends.
+function bridgeLanding(path,k){
+ const p=path[k];
+ if(!k||k===path.length-1||p[5]===path[k-1][5])return;
+ const [x,s,h,w,,deck]=p,q=path[deck?k+1:k-1],road=path[deck?k-1:k+1];
+ const L=hypot(x-q[0],s-q[1]),dx=(x-q[0])/L,ds=(s-q[1])/L;
+ const along=(road[0]-x)*dx+(road[1]-s)*ds;
+ const grade=(road[2]-h)*max(0,along)/((road[0]-x)**2+(road[1]-s)**2);
+ // Span a whole terrain cell even when crossing its diagonal.
+ return {x,s,h,dx,ds,grade,slope:(h-q[2])/L,width:w+.33,run:3};
+}
 function roadBed(id){
  const survey=postRoads[id];
  if(survey.bed)return survey.bed;
@@ -81,24 +94,6 @@ function roadBed(id){
   if(prev&&prev.rank<rank)return;
   bed.set(k,{rank,h:bridge?h-.53:h-.064*min(1,d/w)**2,strength,bridge,clear:edge<2.55});
  });
- // Grade a short sill where a footpath meets a deck. The bridge itself
- // never raises land under the water, including at the offshore mail pier.
- for(const lane of survey.paths)for(let k=1;k<lane.length-1;k++){
-  const [x,s,h,,,deck]=lane[k];
-  if(deck===lane[k-1][5]||(!lane.trail&&(id||!bellsongPlot(x,s))))continue;
-  const q=lane[deck?k+1:k-1],L=hypot(q[0]-x,q[1]-s);
-  for(let j=2*floor((s-7)/2)+1;j<=s+6;j+=2)for(let i=2*floor((x-6)/2);i<=x+6;i+=2){
-   const d=hypot(i-x,j-s);
-   if(d>6)continue;
-   const key=roadKey(i,j),old=bed.get(key);
-   // The two sills mustn't dam a narrow brook between them.
-   const u=((i-x)*(q[0]-x)+(j-s)*(q[1]-s))/L;
-   const t=lane.trail?ramp(6,2.76,d):ramp(3.9,1.78,d)*ramp(1.48,.51,u);
-   if(!t)continue;
-   const y=h-.09+max(0,u)*(q[2]-h)/L-.19*max(0,u-1.5);
-   bed.set(key,{rank:old.rank,h:mix(old.h,y,t),strength:max(old.strength,t),clear:true});
-  }
- }
  for(const [x,s,y,a,type] of survey.lots){
   const R=type==='estate'?16:11;
   for(let j=2*floor((s-R-10)/2)+1;j<s+R+11;j+=2)for(let i=2*floor((x-R-10)/2);i<x+R+11;i+=2){
@@ -109,17 +104,40 @@ function roadBed(id){
    bed.set(k,{h:p?mix(p.h,y,t):y,strength:max(p?.strength||0,t),clear:d<2.7||p?.clear});
   }
  }
+ // Grade the full threshold across the two-metre terrain grid. Feather
+ // the shoulders into the original bank, never across the channel.
+ for(const lane of survey.paths)for(let k=1;k<lane.length-1;k++){
+  const sill=bridgeLanding(lane,k);
+  if(!sill)continue;
+  const {x,s,h,dx,ds,grade,slope,width,run}=sill;
+  for(let j=2*floor((s-11)/2)+1;j<=s+10;j+=2)for(let i=2*floor((x-10)/2);i<=x+10;i+=2){
+   const u=(i-x)*dx+(j-s)*ds,side=abs((j-s)*dx-(i-x)*ds)-width;
+   const t=ramp(-6.5,-4.9,u)*ramp(run+4.5,run+1.6,u)*ramp(3.6,1.65,side);
+   if(!t)continue;
+   const p=bed.get(roadKey(i,j));
+   if(!p)continue;
+   // On an inside bend the road can climb through the outer rail.
+   // Under the bridge only cut high spots, never lift the riverbed.
+   p.landing=h+(u<0?u*slope:u*grade)-.065;
+   p.blend=u<0?-t:t;
+   if(side<.5)p.clear=true;
+  }
+ }
  return bed;
 }
-function gradeRoad(id,x,s,land){
+function gradeRoad(id,x,s,land,cut){
  const p=roadBed(id).get(roadKey(x,s));
- const graded=p?mix(land,p.bridge?min(land,p.h):p.h,p.strength):land;
+ let graded=p?mix(land,p.bridge?min(land,p.h):p.h,p.strength):land;
  // Raised road ends predate the stone court. Join it flush, including
  // the path that runs right through the two gates in Lantern Marsh.
  const post=bellPosts[id];
- if(!post||abs(x-post.x)>24||abs(s-post.s)>27)return graded;
- const court=max(abs(x-post.x)-16,abs(s-post.s)-20);
- return mix(graded,wonderRise(id,post.j)+1.16,ramp(6,0,court));
+ if(post&&abs(x-post.x)<=24&&abs(s-post.s)<=27){
+  const court=max(abs(x-post.x)-16,abs(s-post.s)-20);
+  graded=mix(graded,wonderRise(id,post.j)+1.16,ramp(6,0,court));
+ }
+ if(cut)graded=mix(graded,cut.foot?cut.h:min(graded,cut.h),cut.blend);
+ if(p?.blend)graded=mix(graded,p.blend<0?min(graded,p.landing):p.landing,abs(p.blend));
+ return graded;
 }
 function onRoad(id,x,s){return !!roadBed(id).get(roadKey(x,s))?.clear}
 function laneAtlas(T,id){

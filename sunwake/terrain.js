@@ -302,8 +302,7 @@ function worldGround(X,S){
  // Cut the brook first so the post road meets its bridge flush. Only
  // the two abutments can raise the bank. Water continues under the span.
  const raw=uncutGround(X,S,o);
- const land=gradeRoad(o.id,x+6,s+35,o.id===0&&!cut?bellsongBank(x+6,s+35,raw):raw);
- const bed=cut?mix(land,cut.foot?cut.h:min(land,cut.h),cut.blend):land;
+ const bed=gradeRoad(o.id,x+6,s+35,o.id===0&&!cut?bellsongBank(x+6,s+35,raw):raw,cut);
  const h=min(bed,railway.railBed(X,S));grid[k]=h;return h;
 }
 // A centre sample splits a two-metre cell into four triangles. It softens

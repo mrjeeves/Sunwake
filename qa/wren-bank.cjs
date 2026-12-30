@@ -330,12 +330,19 @@ function rig(){
    assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
   }
   const organs=process.argv[2]==='organs';
+  const bridges=process.argv[2]==='bridges';
   const courts=process.argv[2]==='courts',checked=new Set();
   const woods=process.argv[2]==='woods';
   if(woods)await p.evaluate(()=>checkOpening());
   const shore=process.argv[2]==='shore';
   if(shore)await p.evaluate(()=>window.shore=true);
-  const views=process.env.POSES?JSON.parse(process.env.POSES):courts?[
+  const views=process.env.POSES?JSON.parse(process.env.POSES):bridges?[
+   // Marigold from each bank and the water, then the pier, the inside
+   // of the harbour bend and the highest approach in the snow.
+   [-28,-98,2.7,126,.43,.18,6],[-10.53,-120.37,4,-14.58,.52,.16,6],
+   [-31,-108,4,75,.25,.16,6],[-19,-107,4,-156.8,.52,.16,0],
+   [-325,245.17,4,-147.73,.52,.16,0],[257,192,4,-66.8,.52,.16,2]
+  ]:courts?[
    [-193.33,174.18,1.57,140,.235,.13,6],[-193.33,174.18,1.57,140,.235,.96,6],
    [-187,188,6.5,165,.33,.17,6],[10,267,33,38,.11,.91,0],
    [91,196,9,87,.09,.14,1],[53,299,18,126,.12,.17,2],
@@ -394,7 +401,7 @@ function rig(){
     assert(wear[0]===1&&wear.at(-1)===0&&wear.filter(v=>v>0&&v<1).length>=3&&
      wear.every((v,j)=>!j||v<=wear[j-1]),'Missing gradual transition along the Blue Basket approach '+wear);
    }
-   if(!process.env.POSES&&!joinery&&!verge&&!organs&&!shore&&!courts){
+   if(!process.env.POSES&&!joinery&&!verge&&!organs&&!shore&&!courts&&!bridges){
     if(i<5)assert(result.shrubs>0&&result.shoots>0,'Missing bank detail');
     else{
      assert(result.grass&&result.flowers,'Missing meadow or flowers');
@@ -402,7 +409,7 @@ function rig(){
     }
    }
    if(courts&&i>=6)continue;
-   const prefix=(joinery||verge||organs||shore||courts)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
+   const prefix=(joinery||verge||organs||shore||courts||bridges)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
    await p.screenshot({path:'output/'+prefix+'-'+i+'.jpg',quality:95});
   }
   if(courts&&!process.env.POSES)assert.equal(checked.size,10);
