@@ -343,35 +343,30 @@ function branchForm(T,type){
    }
   }
  }else{
-  // Carry the same five cupped wildflowers into the distance. The far
-  // mesh drops the folds and stamens without moving a single flower.
-  const thin=type===11,roll=random(78953);
-  for(let j=0;j<5;j++){
+  // Garden clusters and meadow pairs share the same folded petals,
+  // leaves and stamens. Keep the cluster intact throughout a flyby.
+  const count=type===11?2:3,roll=random(78953);
+  for(let j=0;j<count;j++){
    const a=j*2.4,d=.12+.32*roll(),x=cos(a)*d,z=sin(a)*d,H=.44+roll()*.37,y=H-.42;
    const ax=x*.37,az=z*.37;
    limb(x-ax,-.42,z-az,a,d*.37,H,0,.009,.16,5,1);
-   if(!thin){
-    const h=y-H*.42;
-    for(const side of [-1,1]){
-     const dx=cos(a+side*1.13),dz=sin(a+side*1.13);
-     const leaf=(t,v)=>point(x-ax*.42+.168*t*dx-.049*v*dz,h+.117*t+.033*v,z-az*.42+.168*t*dz+.049*v*dx,v,t,7,t);
-     const o=leaf(0,0),l=leaf(.33,-.83),r=leaf(.37,.86),u=leaf(.68,-.97),v=leaf(.67,.89),t=leaf(1,0);
-     faces.push(o,l,r,l,u,r,r,u,v,u,t,v);
-    }
+   const h=y-H*.42;
+   for(const side of [-1,1]){
+    const dx=cos(a+side*1.13),dz=sin(a+side*1.13);
+    const leaf=(t,v)=>point(x-ax*.42+.168*t*dx-.049*v*dz,h+.117*t+.033*v,z-az*.42+.168*t*dz+.049*v*dx,v,t,7,t);
+    const o=leaf(0,0),l=leaf(.33,-.83),r=leaf(.37,.86),u=leaf(.68,-.97),v=leaf(.67,.89),t=leaf(1,0);
+    faces.push(o,l,r,l,u,r,r,u,v,u,t,v);
    }
    const R=.091+.061*roll();
    const core=point(x,y,z,0,0,3,.22);
    for(let i=0;i<6;i++){
     const angle=a+i*TAU/6,dx=cos(angle),dz=sin(angle),lift=.18+.26*roll()+.16*sin(angle+j);
     const bud=(t,w,l,k=3)=>point(x+R*(dx*t-dz*w),y+R*(l+t*lift),z+R*(dz*t+dx*w),t,w,k,t);
-    if(thin)faces.push(core,bud(1.09,-.76,.082),bud(1.09,.76,.12));
-    else{
-     // Two lifted shoulders roll away from a crease at the throat.
-     // The painted outline cuts the notch and the round lip.
-     const l=bud(.56,-.431,.066),b=bud(.56,.431,.1),u=bud(1.085,-.39,.185),v=bud(1.085,.39,.127);
-     faces.push(core,l,b,l,b,u,b,u,v);
-     faces.push(bud(0,0,.24,4),bud(.18,-.105,.118,4),bud(.18,.105,.118,4));
-    }
+    // Two lifted shoulders roll away from a crease at the throat.
+    // The painted outline cuts the notch and the round lip.
+    const l=bud(.56,-.431,.066),b=bud(.56,.431,.1),u=bud(1.085,-.39,.185),v=bud(1.085,.39,.127);
+    faces.push(core,l,b,l,b,u,b,u,v);
+    faces.push(bud(0,0,.24,4),bud(.18,-.105,.118,4),bud(.18,.105,.118,4));
    }
   }
  }

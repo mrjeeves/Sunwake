@@ -593,19 +593,22 @@ function* growBellsong(T,sky,scene,camera){
    vec2 u=fract(position.xy+place.z*vec2(17.433,8.311));
    vec4 a=spread;
    vec2 root=place.xy+u*vec2(2.,-2.);
-   float d=distance(cameraPosition.xz,root);
+   float range=place.w*(.73+.27*fract(13.19*habit.x+place.z));
    float y=a.x*(1.-max(u.x,u.y))+a.w*min(u.x,u.y)+(u.x>u.y?a.y:a.z)*abs(u.x-u.y);
    y+=clamp((a.y+a.z-a.w-a.x)*.25,-.63,.63)*2.*min(min(u.x,u.y),1.-max(u.x,u.y));
    float wet=mix(dye.x,dye.y,u.y);
+   vec3 delta=cameraPosition-vec3(root.x,y,root.y);
+   float d=length(delta*vec3(1.,.65,1.));
    // A submerged or faded blade shares one root across all its vertices.
    // Skip texture lookups and wind/shadow work for the entire blade.
-   if(d>=place.w||y-wet<=-.105){
+   if(d>=range||y-wet<=-.105){
     colour=P=vec3(0.);gl_Position=vec4(0.,0.,2.,1.);return;
    }
    float born=habit.x;
    float field=n(.77*root)+.37*n(2.2*root);
    float tuft=smoothstep(.37,.95,field);
-   float edge=1.-smoothstep(.72*place.w,place.w,d);
+   float fade=1.-smoothstep(.57*range,range,d);
+   float edge=1.;
    if(dye.w>0.){
     edge*=roadsideGrowth(root,field,born,false);
     if(edge<.038+.18*habit.z){gl_Position=vec4(0.,0.,2.,1.);return;}
@@ -618,7 +621,7 @@ function* growBellsong(T,sky,scene,camera){
    float wind=sin(dot(root,vec2(.75,.43))+field*2.-1.94*clock);
    vec2 tip=bend*(.18+.68*habit.z)+vec2(.29+.27*wind,.06*wind);
    tip+=downwash(vec3(root.x,y,root.y));
-   float wide=(.009+.009*habit.z)*dye.z*min(1.,edge*1.43);
+   float wide=(.009+.009*habit.z)*dye.z*fade*min(1.,edge*1.43);
    vec2 across=vec2(-bend.y,bend.x)*wide*(1.-v*.96)*side;
    vec3 arc=arcAt(tip,v,.549);
    vec2 xz=root+len*arc.xy+across;
@@ -644,15 +647,17 @@ function* growBellsong(T,sky,scene,camera){
    gl_FragColor=vec4(colour,coverage);
   }`);
  softenGrass(T,grassMat);
- for(const [count,reach,width] of (tiny?[[497,6.7,1.34],[172,15,1.83],[85,34,2.45]]:[[872,7.9,1],[321,18,1.53],[113,45,2.12]])){
-  const p=[],habit=[],ix=[],rng=random(7837+count);
+ // Sample the longest-lived stems first. All three batches use one
+ // translation per cell and the same two-joint bend, including on touch.
+ const rng=random(7837),seedRoot=meadowRoots(rng);
+ for(const [count,reach,width] of (tiny?[[24,34,2.45],[54,15,1.83],[319,6.7,1.34]]:[[34,45,2.12],[101,18,1.53],[551,7.9,1]])){
+  const p=[],habit=[],ix=[];
   for(let i=0;i<count;i++){
-   const k=p.length/3,x=rng(),z=rng(),a=rng(),b=rng()*TAU,c=rng();
-   for(const h of (reach<10?[-.01,.01,-.559,.559,1.01]:[-.01,.01,1.01])){
+   const k=p.length/3,[x,z]=seedRoot(),a=rng(),b=rng()*TAU,c=rng();
+   for(const h of [-.01,.01,-.559,.559,1.01]){
     p.push(x,z,h);habit.push(a,b,c);
    }
-   if(reach<10)ix.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4);
-   else ix.push(k,k+1,k+2);
+   ix.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4);
   }
   const geo=geometry({position:[p,3],habit:[habit,3]},ix,true);
   const obj=mesh(geo,grassMat,'grass');
@@ -661,19 +666,19 @@ function* growBellsong(T,sky,scene,camera){
   const data=new T.InstancedInterleavedBuffer(new Float32Array(span*12),12).setUsage(T.DynamicDrawUsage);
   for(const [key,start] of [['place',0],['spread',4],['dye',8]])
    geo.setAttribute(key,new T.InterleavedBufferAttribute(data,4,start));
-  beds.push({data,obj,reach,width,rng,total:0});
+  beds.push({data,obj,reach,width,total:0});
   yield;
  }
  // All blade densities grow from the same ground cells. Sample the land
- // and test visibility once. Keep each density's original seed sequence.
+ // and test visibility once. The per-plot seed moves the whole pattern.
  const plots=[];
  for(let t=-43;t<68;t+=2){
   if((t+43)%16===0)yield;
   const z=-392-t,u=bellBend(t),v=bellBend(t+2),a=bellLevel(t),b=bellLevel(t+2);
   for(let x=-68;x< -4;x+=2){
    if(!bellsongPlot(x+1,393+t))continue;
-   const plot=new Float32Array([x,z,0,0,ground(x,z),ground(x+2,z),ground(x,z-2),ground(x+2,z-2),
-    a-ramp(4,8,abs(x+44-u))*9,b-ramp(4,8,abs(x+44-v))*9,0,0,...beds.map(b=>b.rng())]);
+   const plot=new Float32Array([x,z,rng(),0,ground(x,z),ground(x+2,z),ground(x,z-2),ground(x+2,z-2),
+    a-ramp(4,8,abs(x+44-u))*9,b-ramp(4,8,abs(x+44-v))*9,0,0]);
    plot[11]=verge.has(roadKey(x+1,393+t))?1:0;
    if(max(plot[4],plot[5],plot[6],plot[7])>min(plot[8],plot[9])-.105)plots.push(plot);
   }
@@ -697,20 +702,19 @@ function* growBellsong(T,sky,scene,camera){
    core.visible=d<164;
   }
   detail();
-  const scale=1-.12*sky.quality;
-  const limit=(beds[2].reach*scale+1.45)**2;
+  const limit=(beds[0].reach+1.45)**2;
   for(const plot of plots){
    const x=plot[0]+1,z=plot[1]-1;
    const d2=(eye.x-x)**2+(eye.z-z)**2;
    if(d2>limit)continue;
    cell.center.set(x,(plot[4]+plot[5]+plot[6]+plot[7])*.25+.18,z);cell.radius=2.4;
    if(!frustum.intersectsSphere(cell))continue;
-   for(let i=2;i>=0;i--){
-    const bed=beds[i],radius=i?bed.reach*scale:bed.reach;
-    if(d2>(radius+1.45)**2||abs(cell.center.y-eye.y)>radius+2)break;
+   const range2=d2+(.65*(cell.center.y-eye.y))**2;
+   for(const bed of beds){
+    if(range2>(bed.reach+2.4)**2)break;
     const dst=bed.total++*12,data=bed.data.array;
     for(let j=0;j<10;j++)data[dst+j]=plot[j];
-    data[dst+2]=plot[12+i];data[dst+3]=radius;data[dst+10]=bed.width;data[dst+11]=plot[11];
+    data[dst+3]=bed.reach;data[dst+10]=bed.width;data[dst+11]=plot[11];
    }
   }
   for(const bed of beds){
@@ -753,7 +757,7 @@ function* growBellsong(T,sky,scene,camera){
    if(hidesPilot(P,gl_FragCoord.xy))discard;
    gl_FragColor=vec4(tint,.29);
   }`);
- function tuft(kind,thin=false){
+ function tuft(kind){
   const p=[],data=[],ix=[],rng=random(78951+kind);
   function add(x,y,z,q,edge,part){
    p.push(x,y,z);data.push(q,edge,part);return p.length/3-1;
@@ -764,14 +768,13 @@ function* growBellsong(T,sky,scene,camera){
    for(const side of [-1,1])add(x+dx*l*.54-dz*w*side,y+h*.61+bow*(.84+.15*side),z+dz*l*.54+dx*w*side,.53*light,side*.7,part);
    add(x+dx*l*.57,y+h*.61+bow*.68,z+dz*l*.57,.74*light,1,part);
    add(x+dx*l,y+h,z+dz*l,light,.41,part);
-   if(thin)ix.push(k,k+1,k+2,k+1,k+2,k+4);
-   else ix.push(k,k+1,k+3,k+3,k+1,k+4,k,k+3,k+2,k+2,k+3,k+4);
+   ix.push(k,k+1,k+3,k+3,k+1,k+4,k,k+3,k+2,k+2,k+3,k+4);
   }
-  if(kind===0)for(let j=0;j<11;j++){
+  if(kind===0)for(let j=0;j<8;j++){
    const a=j*2.4+.42*rng(),h=.098+.78*rng(),l=(1-.55*h)*(.53+.45*rng());
    blade(0,0,0,a,.102+.119*rng(),l,h,.21,0,.7+.3*rng());
   }
-  if(kind===1)for(let j=0;j<6;j++){
+  if(kind===1)for(let j=0;j<4;j++){
    const a=j*2.4,dx=cos(a),dz=sin(a),l=.38+.62*rng(),h=.96-.66*l;
    const span=t=>h*t+.34*sin(t*2.74);
    let u;
@@ -783,7 +786,7 @@ function* growBellsong(T,sky,scene,camera){
      blade(x,y,z,a+d*(1.34-.54*t),.041*(1.24-.55*t),(.24-.12*t)*(.75+.32*rng()),.2-.25*t,.021,0,.66+t*.32);
    }
   }
-  if(kind===2)for(let j=0;j<5;j++){
+  if(kind===2)for(let j=0;j<2;j++){
    const a=j*2.4,l=.13+.59*rng(),h=.5+.63*rng(),x=l*cos(a),z=l*sin(a);
    blade(.66*x,0,.66*z,a,.024,.34*l,h,0,.6,1);
    for(let k=0;k<6;k++){
@@ -791,11 +794,10 @@ function* growBellsong(T,sky,scene,camera){
     const b=add(x,h,z,.015,0,1);
     for(const [u,v,tip] of [[.1,-.086,.49],[.185,-.064,.93],[.215,0,1],[.185,.064,.96],[.1,.086,.58]]){
      const n=add(x+dx*u-dz*v,h+tip*rise,z+dz*u+dx*v,tip,.41,1);
-     if(!thin&&n>b+1)ix.push(b,n-1,n);
+     if(n>b+1)ix.push(b,n-1,n);
     }
-    if(thin)ix.push(b,b+2,b+4);
    }
-   if(!thin)for(let k=0;k<3;k++)blade(x,h+.03,z,k*2.09,.06,.065,.13,.036,2,1);
+   for(let k=0;k<3;k++)blade(x,h+.03,z,k*2.09,.06,.065,.13,.036,2,1);
   }
   return geometry({position:[p,3],petal:[data,3]},ix,true);
  }
@@ -824,10 +826,10 @@ function* growBellsong(T,sky,scene,camera){
     colony>0?'#8acf39':colony<-.51?'#1b9788':'#4aa838',1,true);
   }
  }
- plant(tuft(0),dock,fringe,'sorrel',53,tuft(0,true),15);
- plant(tuft(1),ferns,fringe,'ferns',53,tuft(1,true),15);
+ plant(tuft(0),dock,fringe,'sorrel',53);
+ plant(tuft(1),ferns,fringe,'ferns',53);
  yield;
- plant(tuft(2),flowers,fringe,'flowers',53,tuft(2,true),16);
+ plant(tuft(2),flowers,fringe,'flowers',53);
  yield;
 
  // The bell tree. A bent trunk carries the chimes above the deep pool.

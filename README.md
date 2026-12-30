@@ -22,7 +22,7 @@ node prepare.mjs --check
 Open `Sunwake.html` in a WebGL 2 browser to play offline. The build also writes the same page to `sunwake/index.html`. Both files are generated. No package install or AMS account is needed to build or play solo.
 
 * [Game source](sunwake/) includes the page template, styles, gameplay, renderers and shaders. [build.cjs](sunwake/build.cjs) lists the script order and embeds the artwork and pinned Three.js runtime.
-* The eight WebP sheets in [sunwake/](sunwake/) are the game’s painted assets. [pigments.js](sunwake/pigments.js) maps the sheets to materials. [leafwork.js](sunwake/leafwork.js) and [sward.js](sunwake/sward.js) draw the leaves and meadow textures at runtime.
+* The eight WebP sheets in [sunwake/](sunwake/) are the game’s painted assets. [pigments.js](sunwake/pigments.js) maps the sheets to materials. [leafwork.js](sunwake/leafwork.js) and [sward.js](sunwake/sward.js) generate leaves, flowers and bent grass blades at runtime.
 * [sunwake-ams.json](sunwake-ams.json) and [icon.png](icon.png) define the AMS app. [prepare.mjs](prepare.mjs) checks the packaged page byte for byte against a fresh build, including embedded art, and verifies the manifest, icon and download metadata.
 
 See [testing and release instructions](RELEASING.md) for the browser checks and package workflow. The hosted browser game and fleet installations update separately.

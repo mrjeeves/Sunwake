@@ -142,53 +142,52 @@ function rig(){
   if(painted!==ink.length/4||strokes<painted*.12||strokes>painted*.88)throw Error('Missing pasture underpaint or blade contrast');
   if(coverage.some(n=>n<12||n>69))throw Error('Check leaf detail '+coverage);
   const seeds=new Map();
-  let tips=0,midTips=0;
-  const midColumns=new Set();
-  for(const name of ['grass0','grass1','grass2','fineGrass']){
-   const geo=scene.getObjectByName('Garden '+name).geometry;
-   const a=geo.attributes.bend,uv=geo.attributes.position,cells=new Set();
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  const budget=mobile?[3,5,10,26,65,145]:[3,5,11,36,98,221];
+  const shader=scene.getObjectByName('Garden meadow0').material;
+  if(shader.uniforms.comb||scene.getObjectByName('Garden drifts'))throw Error('Grass prints still enabled');
+  const cells=new Set();
+  let prev=Infinity;
+  for(const [id,count] of budget.entries()){
+   const name='Garden meadow'+id,mesh=scene.getObjectByName(name);
+   if(mesh.material!==shader)throw Error('Meadow changed shader');
+   const {bend:a,position:uv}=mesh.geometry.attributes;
+   const reach=a.getW(0);
+   if(!(reach>0&&reach<prev))throw Error('Invalid grass draw range');
+   prev=reach;
+   let tips=0;
    for(let i=0;i<a.count;i++){
-    if(name!=='grass0'){
-     if(a.getW(i)<=0)throw Error('Card in the close grass');
-     if(uv.getZ(i)===1){
-      const key=uv.getX(i)+'/'+uv.getY(i);
-      const angle=a.getX(i),clover=angle>8;
-      if(clover){
-       if(a.getY(i)>0)continue;
-       if(a.getY(i)>=0||i+1>=a.count||a.getY(i+1)!==-a.getY(i)||uv.getZ(i+1)!==1||a.getX(i+1)!==angle)
-        throw Error('Pinched clover tip');
-       if(name==='grass1')midColumns.add(Math.floor(uv.getX(i)*4));
-      }else if(a.getY(i)!==0)throw Error('Blunt blade');
-      if(!(uv.getZ(i-1)>0&&uv.getZ(i-1)<1))throw Error('Missing blade bend');
-      const root=seeds.get(key)??{name,clover,range:a.getW(i),angles:new Set()};
-      if(root.name!==name||root.angles.has(angle)||root.clover!==clover||root.range!==a.getW(i))
-       throw Error('Duplicated blade or split rosette between grass levels');
-      root.angles.add(angle);seeds.set(key,root);
-      if(name==='grass1')midTips++;else tips++;
-     }
-    }else if(a.getZ(i)<1)continue;
-    if(name==='grass0'&&a.getW(i)>=0)throw Error('Invalid short grass stamp');
+    if(a.getW(i)!==reach)throw Error('Split grass range');
+    if(uv.getZ(i)===1){
+     const key=uv.getX(i)+'/'+uv.getY(i);
+     const angle=a.getX(i),clover=angle>8;
+     if(clover){
+      if(a.getY(i)>0)continue;
+      if(a.getY(i)>=0||i+1>=a.count||a.getY(i+1)!==-a.getY(i)||uv.getZ(i+1)!==1||a.getX(i+1)!==angle)
+       throw Error('Pinched clover tip');
+     }else if(a.getY(i)!==0)throw Error('Blunt blade');
+     if(!(uv.getZ(i-1)>0&&uv.getZ(i-1)<1))throw Error('Missing blade bend');
+     const root=seeds.get(key)??{name,clover,range:a.getW(i),angles:new Set()};
+     if(root.name!==name||root.angles.has(angle)||root.clover!==clover||root.range!==a.getW(i))
+      throw Error('Duplicated blade or split rosette between grass levels');
+     root.angles.add(angle);seeds.set(key,root);
+     tips++;
+    }
     cells.add(Math.floor(uv.getX(i)*4)+4*Math.floor(uv.getY(i)*4));
    }
-   if(cells.size<12)throw Error('Underplanting too sparse '+name+' '+cells.size);
+   if(tips!==count)throw Error('Blade count changed in '+name);
   }
-  const mobile=matchMedia('(pointer:coarse)').matches;
-  const budget=mobile?353:545;
-  if(tips!==budget)throw Error('Grass and clover exceeded budget or lost blades');
-  if(midTips!==(mobile?36:54))throw Error('Middle grass budget changed');
-  if(midColumns.size<3)throw Error('Clover roots lined up in rows');
-  let rosettes=0,midRosettes=0;
-  for(const {name,clover,angles} of seeds.values()){
+  if(cells.size!==16)throw Error('Gaps in patch');
+  for(const {clover,angles} of seeds.values()){
    if(angles.size!==(clover?3:1))throw Error('Incomplete clover or overlapping blades');
-   if(clover){if(name==='grass1')midRosettes++;else rosettes++}
   }
-  if(rosettes!==Math.floor((budget+10)/13)||midRosettes!==Math.floor((midTips+4)/7))throw Error('Missing ground cover');
-  const banks=scene.getObjectByName('Garden drifts');
-  if(banks.geometry.index.count!==24||new Set(banks.geometry.attributes.position.array.filter((_,i)=>i%3===2)).size!==4)
-   throw Error('Expected four independent meadow fans in eight triangles');
-  const prints=banks.material.uniforms.comb.value.image;
-  const pigment=prints.getContext('2d').getImageData(0,0,prints.width,prints.height).data;
-  if(!pigment.some((v,i)=>i%4===2&&v>150))throw Error('Missing flowers on distant slopes');
+  // Both cluster sizes must have leaves, cupped petals and raised centres.
+  for(const [name,count] of [['flowers',3],['florets',2]]){
+   const {brush}=scene.getObjectByName('Garden '+name).geometry.attributes;
+   let stamens=0;
+   for(let i=0;i<brush.count;i++)if(brush.getZ(i)===4)stamens++;
+   if(stamens!==18*count)throw Error('Incomplete '+name);
+  }
   if(meadowRange2(0,18)>5*5||meadowRange2(0,60)<9*9||meadowRange2(100,0)!==100)
    throw Error('Unbounded or missing overhead grass');
   const choices=new Set(woodlots.flat());
@@ -209,7 +208,7 @@ function rig(){
   };
   const a=grow(),b=grow();
   if(!a.length||a.length!==b.length||a.some((v,i)=>!Number.isFinite(v)||v!==b[i]))throw Error('Planting changed on replay');
-  return [treeTypes,coppice,meadowPrints].map(list=>new Set(list.map(v=>Array.isArray(v)?v[0]:v)).size);
+  return [treeTypes,coppice,meadowInks].map(list=>new Set(list.map(v=>Array.isArray(v)?v[0]:v)).size);
  };
  // Drive the production frame controller independently of the test
  // machine's refresh rate. Leave the field at full reach for the flight.
@@ -315,7 +314,7 @@ function rig(){
    e.attitude={pitch,grade:pitch,view:e.heading,heading:e.heading,bend:.045,buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0};
    e.chart.update(e);draw();
    const samples={};
-   for(const name of ['grass2','grass1','grass0','drifts','flowers','florets']){
+   for(const name of ['meadow0','meadow4','meadow5','flowers','florets']){
     const geo=scene.getObjectByName('Garden '+name)?.geometry;
     if(geo)samples[name]=geo.instanceCount;
    }
@@ -337,7 +336,7 @@ function rig(){
   await p.route('https://canopy.test/',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('https://canopy.test/');
   await p.click('#go');await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
   console.log(await p.evaluate(()=>device()));
-  if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,12]);
+  if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,10]);
   if(process.env.ADAPT)console.log('Field distance',await p.evaluate(()=>tuneField()));
   const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];
   for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
@@ -363,9 +362,9 @@ function rig(){
       if(opts[5]!=null){
        // Wait for the streamed terrain around the new site.
        sample=await p.evaluate(async a=>{for(let i=0;i<26;i++){await new Promise(requestAnimationFrame);pose(...a)}return pose(...a)},opts);
-       if(!process.env.BASE)assert(sample.drifts>0,'Missing ground cover across the water');
+       if(!process.env.BASE)assert(sample.meadow0>0,'Missing ground cover across the water');
       }
-      if(!process.env.BASE&&id===6&&key==='below')assert(sample.grass2&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
+      if(!process.env.BASE&&id===6&&key==='below')assert(sample.meadow4&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
       if(key==='below'||key==='banking')console.log(key,id,sample);
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
      }

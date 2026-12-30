@@ -6,7 +6,7 @@ function rig(){
  sound=false;resize();draw();
  window.ready=Promise.all(booksOfPaint.map(img=>img.decode()));
  window.checkCoast=()=>{
-  const count=()=>world.scene.getObjectByName('Garden grass0').geometry.instanceCount;
+  const count=()=>world.scene.getObjectByName('Garden meadow0').geometry.instanceCount;
   const run=(n,dt)=>{
    for(let i=0;i<n;i++)world.draw.pace(dt);
    draw();return count();
@@ -98,12 +98,31 @@ function rig(){
   return site.name;
  };
  window.checkVerge=()=>{
-  const {geometry,material}=world.scene.getObjectByName('Garden grass2');
+  const {geometry,material}=world.scene.getObjectByName('Garden meadow4');
   const sheet=material.uniforms.lanes.value;
   const wear=Array.from({length:10},(_,i)=>laneWear(sheet,109+i,-351));
   let shoulders=0;
   for(let i=0;i<geometry.instanceCount;i++)if(geometry.attributes.root.getW(i)<0)shoulders++;
   return {wear,shoulders};
+ };
+ // Simulate the full range of the budget controller at a fixed camera.
+ // Check every instance attribute, not just the number of stems.
+ window.steadyMeadow=()=>{
+  const {scene,sky}=world,initial=sky.fieldScale;
+  const plots=['meadow1','meadow2','meadow3','meadow4','meadow5','sorrel','florets'].map(name=>
+   scene.getObjectByName('Garden '+name).geometry);
+  const planted=geo=>geo.attributes.root.data.array.subarray(0,geo.instanceCount*12);
+  const baseline=plots.map(geo=>planted(geo).slice());
+  try{
+   for(const scale of [1.32,.68,1]){
+    sky.fieldScale=scale;draw();
+    for(const [i,geo] of plots.entries()){
+     const a=planted(geo),b=baseline[i];
+     if(a.length!==b.length||a.some((v,j)=>v!==b[j]))throw Error('Meadow shifted under load in patch '+i);
+    }
+   }
+  }finally{sky.fieldScale=initial;draw()}
+  return baseline.map(a=>a.length/12);
  };
  // Exercise the actual wind function across a gust. A fixed camera
  // alone can't distinguish a bend from a change of blade length.
@@ -297,14 +316,18 @@ function rig(){
   // Production spreads the wood over several frames as we approach.
   if(id===0&&bellsongPlot(x,s)){
    for(let i=0;i<160&&!scene.getObjectByName('Bellsong Wood');i++)draw();
-   if(!scene.getObjectByName('Bellsong grass')?.geometry.instanceCount)throw Error('Missing Bellsong grass');
+   const beds=[];
+   scene.traverse(m=>{if(m.name==='Bellsong grass')beds.push(m)});
+   if(beds.length!==3||!beds.some(m=>m.geometry.instanceCount))throw Error('Missing Bellsong grass');
+   for(const {geometry:geo} of beds)
+    if(geo.attributes.position.count*9!==geo.index.count*5)throw Error('Unbent Bellsong grass');
   }
   info.autoReset=false;info.reset();draw();
   const tri=info.render.triangles,calls=info.render.calls;
   info.autoReset=true;
   const instances=name=>scene.getObjectByName('Garden '+name).geometry.instanceCount;
-  return {id,x,s,y,tri,calls,shrubs:instances('shrubs'),shoots:instances('shoots'),grass:instances('grass2'),
-   fine:instances('fineGrass'),flowers:instances('flowers'),gl:renderer.getContext().getError()};
+  return {id,x,s,y,tri,calls,shrubs:instances('shrubs'),shoots:instances('shoots'),grass:instances('meadow4'),
+   fine:instances('meadow5'),flowers:instances('florets')+instances('flowers'),gl:renderer.getContext().getError()};
  };
 }
 (async()=>{
@@ -396,6 +419,7 @@ function rig(){
    if(!process.env.POSES&&joinery&&(i===2||i===3))
     assert(result.grass&&result.fine&&result.flowers,'Bare station banks');
    if(!process.env.POSES&&verge&&i===0){
+    console.log('Stable meadow',await p.evaluate(()=>steadyMeadow()));
     const {wear,shoulders}=await p.evaluate(()=>checkVerge());
     assert(shoulders&&result.grass&&result.fine,'Missing individual verge blades');
     assert(wear[0]===1&&wear.at(-1)===0&&wear.filter(v=>v>0&&v<1).length>=3&&

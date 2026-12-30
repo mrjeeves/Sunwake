@@ -151,6 +151,8 @@ function foliagePaint(T,U,common){
     vec3 right=normalize(vec3(eye.z,0.,-eye.x));
     vec2 q=uv-.5;
     kind=sizeType.z;
+    // The field renderer owns ferns and wildflowers at every distance.
+    if(bay>.5&&(kind==4.||kind==5.)){gl_Position=vec4(2.,2.,2.,1.);return;}
     float flex=kind==6.?1.-uv.y:uv.y;
     float phase=dot(centre.xz,vec2(.29,.442))+clock*1.54;
     float motion=(.018+.039*gust)*flex*(sin(phase)+.337*sin(phase*2.3+sizeType.w));

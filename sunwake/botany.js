@@ -6,7 +6,7 @@ function plantBatch(T,scene,geo,material,name,capacity){
  mesh.visible=false;mesh.frustumCulled=false;mesh.name='Garden '+name;
  // Opaque roofs, hills and wood can reject hidden foliage before any
  // leaf paint is sampled. Draw close detail ahead of the wider sprays.
- mesh.renderOrder=name==='drifts'?3:name==='bough'||name==='shrubs'||name==='fir'||name==='grass0'?2:1;
+ mesh.renderOrder=name==='bough'||name==='shrubs'||name==='fir'?2:1;
  scene.add(mesh);
  let buffer;
  function allocate(n){
@@ -80,7 +80,7 @@ function fieldStudy(T,sky,scene,camera){
      p.x+=.049*sin(7.*seed+5.*p.y);
     }
     p.xz=mat2(ca,sa,-sa,ca)*p.xz;
-    painted=paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
+    painted=k==4.||k==5.?0.:paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
     float fine=tone.w;
     float windPhase=dot(root.xz+chartOffset,vec2(.49,.28))-clock*1.49;
     float gustWave=sin(windPhase)+.33*sin(2.12*windPhase+a);
@@ -439,7 +439,16 @@ function fieldStudy(T,sky,scene,camera){
     if(cell===6){
      angle=-TAU*(a-floor(a))-(plain?0:atan2(mtx[8],mtx[10]));
     }
-    batches[shrub?8:batch===6&&distance2>(mobile?10:14)**2?11:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],1);
+    // Low plants keep their real leaves and petals. Thin the planting at
+    // its outer edge without introducing a second camera-facing image.
+    if(cell===4||cell===5){
+     const fade=ramp(reach,reach*(.57+.21*(seed%1)),sqrt(distance2));
+     if(fade<.012)continue;
+     tmp.y-=height*(1-fade)*(cell===5?.42:.36);
+     batches[batch].put(tmp.x,tmp.y,tmp.z,angle,width*fade,height*fade,cell,seed,C[k],C[k+1],C[k+2],1);
+     continue;
+    }
+    batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],1);
     if(batch===0||batch===2){
      const scale=(mobile?.87:1)*(1-.14*sky.quality+.49*max(0,sky.fieldScale-1))*(.87+.26*(seed%1));
      const full=min(83,23+13.2*span)*scale;
