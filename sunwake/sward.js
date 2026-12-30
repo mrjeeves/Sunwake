@@ -256,8 +256,8 @@ const grassSilk=`
   return mix(dye,face,detail);
  }
 `;
-// Keep depth testing and opaque draw order. Blend only the fractional
-// fringe against the underlying turf, preserving the film's AO channel.
+// Blend foliage coverage against the underlying colour without replacing
+// the film's AO channel. Keep depth testing and opaque draw order.
 function softenGrass(T,material){
  material.blending=T.CustomBlending;
  material.blendSrc=T.SrcAlphaFactor;material.blendDst=T.OneMinusSrcAlphaFactor;
@@ -312,7 +312,7 @@ function meadowBlades(T,sky,scene,batches){
    uniform float rootRange,apron;
    varying vec3 pigment,wp;
    varying vec3 cut;
-   varying float sunlight;
+   varying float sunlight,bladeAlpha;
    void main(){
     vec2 uv=fract(position.xy+vec2(root.z*9.31,root.z*13.67));
     bool clover=bend.x>8.;
@@ -337,6 +337,7 @@ function meadowBlades(T,sky,scene,batches){
     }
     float fade=dense?fullBedFade(reach,range):1.-smoothstep(.58*range*stretch,range*stretch,reach);
     fade*=1.-smoothstep(144.,161.,sqrt(horizontal)+apron);
+    bladeAlpha=fade;
     float field=n(local*.29)+.47*n(local*.84);
     float stand=fract(root.z+age);
     float growth=root.w<0.?roadsideGrowth(foot,field,stand,fine):1.;
@@ -383,7 +384,7 @@ function meadowBlades(T,sky,scene,batches){
     h*=growth;
     float chord=stretch>1.&&!clover?straightBlade(eyeDist):0.;
     cut=vec3(sign(bend.y)*(1.-chord*t),t,clover?-1.-stand:stand);
-    vec2 edge=across*bend.y*fade;
+    vec2 edge=across*bend.y;
     if(clover)edge*=h*3.39;
     else edge*=min(1.,h*10.)*mix(.66,1.,smoothstep(.07,.47,growth))*(1.+overhead*.43);
     vec3 bendAt=arcAt(lean,t,.54);
@@ -448,7 +449,7 @@ function meadowBlades(T,sky,scene,batches){
   `,fragmentShader:sky.common+grassSilk+`
    varying vec3 pigment,wp;
    varying vec3 cut;
-   varying float sunlight;
+   varying float sunlight,bladeAlpha;
    void main(){
     // Blade lighting is interpolated from the root, bend and tip.
     if(hidesPilot(wp,gl_FragCoord.xy))discard;
@@ -473,14 +474,14 @@ function meadowBlades(T,sky,scene,batches){
      vec3 light=pigment*vec3(.27,.22,.07)+vec3(.029,.034,.009);
      dye+=light*(rib*(1.-v)+.64*veins+.85*smoothstep(.78,1.,rim)*v);
      dye+=light*(1.-smoothstep(.0,.114,abs(arc-.62-.12*seed+.05*ink.b)))*v*(1.36+.77*ink.r);
-     gl_FragColor=vec4(dye,coverage);return;
+     gl_FragColor=vec4(dye,coverage*bladeAlpha);return;
     }
     // Ease the taper through the middle joint of the strip.
     float u=cut.x/max(.05,1.-cut.y*cut.y);
     float px=max(.01,fwidth(u));
     float coverage=clamp(.5+(.93-abs(u))/px,0.,1.);
     if(coverage<.09)discard;
-    gl_FragColor=vec4(bladeWash(pigment,u,cut.y,cut.z,sunlight,px),coverage);
+    gl_FragColor=vec4(bladeWash(pigment,u,cut.y,cut.z,sunlight,px),coverage*bladeAlpha);
    }
   `});
  softenGrass(T,material);
@@ -591,21 +592,21 @@ function meadowBlades(T,sky,scene,batches){
        // Drooping willow fronds grow into the slope. Use broad,
        // flowering elders in those pockets, with the same local inks.
        const [name,span,rise]=coppice[variant===3?2:variant];
-       const size=body*spread*(.74+.35*seed+.15*sin(field+j))*height;
+       const size=spread*(.74+.35*seed+.15*sin(field+j))*height;
        const width=1.74*size*span,h=size*rise,py=H+.29*h;
        const style=leavesByName[name]+seed;
        const red=.71*ink.r+.22*leaf.r,green=.72*ink.g+.28*leaf.g,blue=.93*ink.b+.034;
-       shrubs.put(px,py,pz,angle,width,h,1,style,red,green,blue,1);
-       sprays.put(px,py,pz,angle,width,h,1,style,red,green,blue,1);
+       shrubs.put(px,py,pz,angle,width,h,1,style,red,green,blue,body);
+       sprays.put(px,py,pz,angle,width,h,1,style,red,green,blue,body);
        const tips=plantFade(fine2,bands.fine,seed);
-       if(tips)shoots.put(px,py,pz,angle,width,h,1,style,red,green,blue,tips);
+       if(tips)shoots.put(px,py,pz,angle,width,h,1,style,red,green,blue,min(body,tips));
        if(j===1||j===3){
         const tint=garden[seed>.43?2:1],bloom=size*(.79+.19*seed);
-        flowers.put(px,H+.41*bloom,pz,angle,bloom*.87,bloom,5,11+m,tint.r,tint.g,tint.b,1);
+        flowers.put(px,H+.41*bloom,pz,angle,bloom*.87,bloom,5,11+m,tint.r,tint.g,tint.b,body);
        }
        if(j===0||j===2){
         const fern=size*(.8+.42*seed);
-        sorrel.put(px,H-.035,pz,angle,fern,fern*.93,4,seed,leaf.r,leaf.g,leaf.b,1);
+        sorrel.put(px,H-.035,pz,angle,fern,fern*.93,4,seed,leaf.r,leaf.g,leaf.b,body);
        }
       }
      }
@@ -621,19 +622,19 @@ function meadowBlades(T,sky,scene,batches){
      const X=.09+.82*((m*31.3+j*.36)%1),Z=.09+.82*((m*46.16+j*.61)%1),H=landHeight(a,b,c,d,X,Z);
      if(H<.4)continue;
      const px=x+2*X,pz=z-2*Z,angle=11*m+2.4*j;
-     const w=sizeAtCentre*(mature?(j===0?1.76:j===1?1.29:1):1)*fade
+     const w=sizeAtCentre*(mature?(j===0?1.76:j===1?1.29:1):1)
       *(roadside&&lanes.value?ramp(.63,.13,laneWear(lanes.value,px,pz)):1);
      if(w<.025)continue;
      if(j===0||j===3){
       if(j===0&&field<-.1&&!thin&&m<.26){
-       bracken.put(px,H-.034,pz,angle,w*1.36,w*1.17,4,m,.47,.77,.32,1);
+       bracken.put(px,H-.034,pz,angle,w*1.36,w*1.17,4,m,.47,.77,.32,fade);
       }else{
        const size=w*(j?.52:thin?1.29:.82);
-       sorrel.put(px,H-.044,pz,angle,size*(creek?.57:1.06),size*(creek?1.45:.84),4,m,leaf.r,leaf.g,leaf.b,1);
+       sorrel.put(px,H-.044,pz,angle,size*(creek?.57:1.06),size*(creek?1.45:.84),4,m,leaf.r,leaf.g,leaf.b,fade);
       }
      }else if((field>-.15||id===4)&&m>.21){
       const colour=garden[rank>.55||j===2?2:1],h=w*(.87+.29*((m*7+j*.313)%1));
-      flowers.put(px,H+.49*h,pz,angle,h*1.02,h*1.21,5,11+m,colour.r,colour.g,colour.b,1);
+      flowers.put(px,H+.49*h,pz,angle,h*1.02,h*1.21,5,11+m,colour.r,colour.g,colour.b,fade);
      }
     }
    }

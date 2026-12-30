@@ -107,6 +107,31 @@ function rig(){
     camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
    }
   }
+  // Track the same flowers from the middle of their fade into the near
+  // field. The colour weight must change without lifting or scaling them.
+  const flowers=scene.getObjectByName('Garden florets').geometry;
+  const samples=[];
+  const stem=(a,i)=>[a.root.getX(i),a.root.getZ(i),a.root.getW(i)].join(',');
+  for(let i=0;i<flowers.instanceCount&&samples.length<12;i++){
+   const a=flowers.attributes,w=a.tone.getW(i);
+   if(w>.15&&w<.83)samples.push({key:stem(a,i),w,point:new T.Vector3().fromBufferAttribute(a.root,i),
+    width:a.dimensions.getX(i),height:a.dimensions.getY(i)});
+  }
+  try{
+   for(const sample of samples){
+    camera.matrixWorld.setPosition(new T.Vector3().setFromMatrixPosition(saved).lerp(sample.point,.55));
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
+    const a=flowers.attributes;
+    let j=0;
+    while(j<flowers.instanceCount&&stem(a,j)!==sample.key)j++;
+    if(j===flowers.instanceCount||a.tone.getW(j)<=sample.w)throw Error('Flower lost on approach');
+    if(a.root.getY(j)!==sample.point.y||a.dimensions.getX(j)!==sample.width||a.dimensions.getY(j)!==sample.height)
+     throw Error('Flower moved or resized on approach');
+   }
+  }finally{
+   camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
+  }
+  if(!samples.length)throw Error('No flowers in transition');
   if(leaves.size<6||shrubs.size<6)throw Error('Repetitive planting');
   // Reconstruct the original near-field plant from each distant root.
   // This catches chart sign errors and mismatches at negative coordinates.
@@ -132,11 +157,26 @@ function rig(){
    }
   }
   if(!broad||!narrow)throw Error('Missing stand variety on distant ridge');
-  return {checked,roots,leaves:leaves.size,shrubs:shrubs.size,far,broad,narrow};
+  return {checked,flowers:samples.length,roots,leaves:leaves.size,shrubs:shrubs.size,far,broad,narrow};
  };
  window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
  // Project a patch of receivers through the game's actual visibility shader.
  // Keep this separate from timed frames. The readbacks stall the GPU.
+ window.landSurvey=()=>{
+  // Sample both axes across the cultivated bank. Count four-unit-wide
+  // depressions separately from long slopes, riverbanks and high peaks.
+  let points=0,cuts=0,steep=0,worst=0;
+  for(let s=-320;s<=320;s+=4)for(let x=80;x<316;x+=4){
+   const h=localGround(6,x,s);
+   if(h<3||h>24)continue;
+   const a=localGround(6,x+2,s),b=localGround(6,x-2,s),c=localGround(6,x,s+2),d=localGround(6,x,s-2);
+   const cut=(a+b+c+d)*.25-h;
+   points++;if(cut>.7)cuts++;
+   if(Math.max(Math.abs(a-h),Math.abs(b-h),Math.abs(c-h),Math.abs(d-h))>1.5)steep++;
+   worst=Math.max(cut,worst);
+  }
+  return {points,cuts,steep,worst};
+ };
  window.checkShadowEase=()=>{
   const T=window.THREE,e=g.coast,output=new T.WebGLRenderTarget(96,96);
   const origin=new T.Vector3(e.x,e.y,-e.s),lens=new T.OrthographicCamera(-1,1,1,-1,0,1);
@@ -416,6 +456,11 @@ function rig(){
   for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
    for(const high of [false,true]){
     const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE]);
+    if(process.env.SURVEY&&id===6&&high){
+     const survey=await p.evaluate(()=>landSurvey());
+     console.log('Hill survey',JSON.stringify(survey));
+     if(!process.env.BASE)assert(survey.points>6000&&survey.cuts<40&&survey.steep<500,'Marigold gullies');
+    }
     console.log(JSON.stringify(result));assert(!result.gl&&result.triangles[0]>10000);
     if(!process.env.BASE&&[1,6].includes(id)&&!high&&!process.env.WALKS){
      assert(result.totals?.ridge>0||process.env.STRESS);
@@ -426,6 +471,7 @@ function rig(){
      const shots=high?[['vista',-31,38,-.27],['hill',-19,14,-.31,.28]]:[['trail',-16,.2,.02],['brush',-4,-.83,.028,.79]];
      if(high&&process.env.HD)shots.push(['valley',-27,16,-.21,.44],['distance',-22,20,-.17,-.83],['ridge',-29,17,-.18,1.4],
        ['meadow',-16,5,-.21,.44,-210],['margin',-18,1,-.19,.44,-100]);
+     if(high&&process.env.HD&&id===6)shots.push(['downs',-80,18,-.3,-1.25,35],['slope',112,15,-.29,-1.24,8],['orchards',-58,15,-.29,.31,0],['fields',-24,16,-.31,-1.25,-31]);
      if(process.env.TOUR)shots.push(...(high?[['orchard',-32,22,-.44,.18],['canopy',-38,11,-.12,.39]]:[['grove',3,2.9,.12,.11],['bank',-19,1.6,-.09,-.36]]));
      if(process.env.TOUR&&!high)shots.push(['meadow',-18,-1.1,-.18,.33,15],['slope',-7,-4.6,-.56,-.21,28],['glade',-11,-2.8,-.34,.19,-12]);
      if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);

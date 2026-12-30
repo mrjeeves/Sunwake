@@ -80,7 +80,7 @@ function summitRelief(id,x,s,h,warp,rock){
  const rib=1-abs(sin(.094*v-.032*abs(q)+1.51*crest+.35*rock));
  const tooth=.5+.5*cos(.062*v+.05*q+warp*.16);
  const mass=ridge*(13+tooth*19+6*rib)+rib*6.4+rock*1.26;
- const strength=cold?1.12:id===0?.94:id===3||id===6?.26:id===4?.43:.69;
+ const strength=cold?1.12:id===0?.94:id===6?.075:id===3?.26:id===4?.43:.69;
  return h+strength*exposure*(mass+max(0,h-11)*.51);
 }
 // The range behind the last falls rises above the northern arm of the bay.

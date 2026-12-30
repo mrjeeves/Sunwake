@@ -151,36 +151,26 @@ function foliagePaint(T,U,common){
     if(bay>.5&&(kind==4.||kind==5.)){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 centre=(modelMatrix*vec4(position,1.)).xyz;
     float groundRange=distance(cameraPosition.xz,centre.xz);
-    if(bay>.5&&groundRange>=189.){gl_Position=vec4(2.,2.,2.,1.);return;}
-    if(abs(sizeType.w)>100.)centre.y-=50.*smoothstep(162.,187.,groundRange);
+    if(bay>.5&&groundRange>=167.){gl_Position=vec4(2.,2.,2.,1.);return;}
     float growth=length(modelMatrix[1].xyz);
-    // Streamed grasses grow out of their roots at the edge of the near field.
-    if(abs(sizeType.w)>240.){
-     float falloff=1.-smoothstep(72.,104.,groundRange);
-     centre.y-=sizeType.y*.4*(1.-falloff);
-     growth*=falloff;
-    }
+    painted=abs(sizeType.w)>240.?1.-smoothstep(72.,104.,groundRange):1.;
     vec3 ray=cameraPosition-centre;
     float depth=max(.001,length(ray));
     vec3 eye=ray/depth;
-    painted=1.;
     if(bay>.5){
-     painted=paintedShare(kind,growth*max(sizeType.x,sizeType.y),depth);
-     if(painted<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-     // At the tree line let the last distant silhouettes settle into
-     // the pigment of the hills instead of dissolving into visible dots.
-     float limit=smoothstep(154.,189.,groundRange);
-     centre.y-=growth*sizeType.y*.36*limit;
-     growth*=1.-limit;
+     // Establish a full-size backdrop before the near branches fade.
+     float share=paintedShare(kind,growth*max(sizeType.x,sizeType.y),depth);
+     painted*=smoothstep(0.,.54,share)*(1.-smoothstep(151.,167.,groundRange));
      // Looking down, low sprays used to become parallel streaks.
      // Transfer that detail into the ground pigment as they recede.
      float low=1.-smoothstep(.82,1.71,growth*sizeType.y);
      float overhead=smoothstep(.34,.82,abs(eye.y));
-     growth*=(1.-low*overhead)*mix(1.13,1.,low);
+     painted*=1.-low*overhead;
+     growth*=mix(1.13,1.,low);
     }
     // Skip orientation and wind for crowns fully represented in 3D,
     // hidden low sprays, and exhausted tiles.
-    if(growth<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(painted<.01){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 right=vec3(ray.z,0.,-ray.x)/max(.001,groundRange);
     vec2 q=uv-.5;
     float flex=kind==6.?1.-uv.y:uv.y;
@@ -209,12 +199,11 @@ function foliagePaint(T,U,common){
     lightness=.022*sin(sizeType.w+clock*.821)+.162*uv.y;
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
    }`,
-  fragmentShader:common+paintGLSL+crownBlend+`
+  fragmentShader:common+paintGLSL+`
    uniform sampler2D sprigs;
    varying vec2 texCoord;varying vec3 tint,wp;
    varying float dist,lightness,kind,painted;
    void main(){
-    if(painted<1.&&leafScreen(gl_FragCoord.xy)>=painted)discard;
     if(pilotView.z>0.&&hidesPilot(wp,gl_FragCoord.xy))discard;
     vec4 art=texture2D(sprigs,texCoord);
     float aa=clamp(fwidth(art.a)*.62,.06,.34);
@@ -273,9 +262,9 @@ function foliagePaint(T,U,common){
      vec3 fogColor=mix(mist()+solar()*.071,mix(vec3(.479,.532,.747),vec3(.16,.226,.491),night),.685*(1.-towards*.87)*(1.-smoothstep(68.,168.,dist)));
      col=mix(col,fogColor,fog);
     }
-    gl_FragColor=vec4(col,coverage);
+    gl_FragColor=vec4(col,coverage*painted);
    }`});
- mat.alphaToCoverage=true;
+ softenGrass(T,mat);
  mat.userData.foliage=true;
  return mat;
 }
@@ -404,7 +393,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   geo.setIndex([0,1,2,2,1,3]);geo.instanceCount=p.length/3;
   geo.computeBoundingSphere();geo.boundingSphere.radius+=8;
   const crowns=new T.Mesh(geo,light.foliage);
-  crowns.renderOrder=3;
+  crowns.renderOrder=1;
   return crowns;
  }
  function plot(){

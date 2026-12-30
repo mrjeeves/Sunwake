@@ -259,6 +259,7 @@ function* growBellsong(T,sky,scene,camera){
   varying vec2 st;
   varying vec3 P,colour;
   varying vec4 light,air;
+  varying float opacity;
   void main(){
    float a=place.w;
    vec3 p=position;
@@ -271,10 +272,8 @@ function* growBellsong(T,sky,scene,camera){
    float breeze=sin(.52*at.x+.32*at.z-clock*1.46);
    p.x+=.039*breeze*(.72+tip)*(.34+gust);
    p.z+=.021*sin(p.y*2.+a+clock*1.91)*tip;
-   // Only the extra sprays open. Older branches stay at full span
-   // through both changes of index buffer, with the same wind phase.
-   float growth=tier==0.?1.:tier==1.?spread.w:dye.w;
-   p=mix(vec3(0.,mix(-.134,.49,hang),0.),p,growth);
+   // All tiers share their mature position and wind phase.
+   opacity=tier==0.?1.:tier==1.?spread.w:dye.w;
    P=at+p*vec3(spread.x,spread.y,spread.x);
    float vis=1.-occlusion(P+vec3(0.,.11,0.));
    float form=dot(norm,sunDir);
@@ -291,9 +290,10 @@ function* growBellsong(T,sky,scene,camera){
   varying vec2 st;
   varying vec3 P,colour;
   varying vec4 light,air;
+  varying float opacity;
   void main(){
    vec4 dab=texture2D(sprigs,st);
-   if(dab.a<light.w||hidesPilot(P,gl_FragCoord.xy))discard;
+   if(opacity<.012||dab.a<light.w||hidesPilot(P,gl_FragCoord.xy))discard;
    float paint=dab.r/max(.51,dab.a);
    // Keep the pigment attached to the waving spray.
    float paper=texture2D(grain,st*.83).r;
@@ -308,8 +308,9 @@ function* growBellsong(T,sky,scene,camera){
    col*=.82+.36*paint;
    col+=vec3(.148,.119,.036)*max(0.,dab.g-.42)*(.37+.63*sun);
    col*=mix(vec3(.79,.953,1.09),vec3(1.1,1.038,.87),smoothstep(.19,.85,.38*paper+.62*paint));
-   gl_FragColor=vec4(applyAir(col,air),.44);
+   gl_FragColor=vec4(applyAir(col,air),opacity);
   }`);
+ softenGrass(T,leafMat);
  // Cast the silhouette of the same cut leaves into the game's shadow atlas.
  const leafShadow=material(sprayVertex.replace('1.-occlusion(P+vec3(0.,.11,0.))','1.'),`
   uniform sampler2D sprigs;
@@ -422,7 +423,7 @@ function* growBellsong(T,sky,scene,camera){
      const data=target.buf.array,dst=target.count++*12;
      for(let k=0;k<12;k++)data[dst+k]=rows[i+k];
      if(leaf){data[dst+7]=body;data[dst+11]=tips}
-     if(herb){data[dst+4]*=body;data[dst+5]*=body}
+     if(herb)data[dst+7]=body;
     }
    }
    flush(full);if(mid)flush(mid);if(distant)flush(distant);
@@ -612,6 +613,7 @@ function* growBellsong(T,sky,scene,camera){
   attribute vec3 habit;
   varying vec3 colour,P;
   varying vec4 lip;
+  varying float bladeAlpha;
   void main(){
    vec2 u=fract(position.xy+place.z*vec2(17.433,8.311));
    vec4 a=spread;
@@ -633,6 +635,7 @@ function* growBellsong(T,sky,scene,camera){
    float field=n(.77*root)+.37*n(2.2*root);
    float tuft=smoothstep(.37,.95,field);
    float fade=dense?fullBedFade(d,range):1.-smoothstep(.58*range,range,d);
+   bladeAlpha=fade;
    float edge=1.;
    if(dye.w>0.){
     edge*=roadsideGrowth(root,field,born,false);
@@ -648,7 +651,7 @@ function* growBellsong(T,sky,scene,camera){
    float sedge=1.-smoothstep(.02,.46,y-wet);
    float flex=stemFlex(born,step(.9,born),sedge,habit.z);
    vec2 tip=bend*(.18+.68*habit.z)+vec2(.21,0.)+leafWind(breeze.xy,flex,brush.z)+brush.xy;
-   float wide=(.009+.009*habit.z)*dye.z*fade*min(1.,edge*1.43);
+   float wide=(.009+.009*habit.z)*dye.z*min(1.,edge*1.43);
    float chord=dense?straightBlade(length(delta)):0.;
    vec2 across=vec2(-bend.y,bend.x)*wide*mix(1.-v*.96,1.-v,chord)*side;
    vec3 arc=arcAt(tip,v,.549);
@@ -669,12 +672,13 @@ function* growBellsong(T,sky,scene,camera){
   }`,grassSilk+`
   varying vec3 colour,P;
   varying vec4 lip;
+  varying float bladeAlpha;
   void main(){
    float u=lip.x/max(.04,1.-lip.y);
    float px=max(.01,fwidth(u));
    float coverage=clamp(.5+(.93-abs(u))/px,0.,1.);
    if(coverage<.09||hidesPilot(P,gl_FragCoord.xy))discard;
-   gl_FragColor=vec4(bladeWash(colour,u,lip.y,lip.z,lip.w,px),coverage);
+   gl_FragColor=vec4(bladeWash(colour,u,lip.y,lip.z,lip.w,px),coverage*bladeAlpha);
   }`);
  softenGrass(T,grassMat);
  // Sample the longest-lived stems first. All three batches use one
@@ -771,7 +775,9 @@ function* growBellsong(T,sky,scene,camera){
   attribute vec4 place,spread,dye;
   attribute vec3 petal;
   varying vec3 tint,P;
+  varying float opacity;
   void main(){
+   opacity=spread.w;
    vec3 p=position;
    float a=place.w;
    p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
@@ -794,10 +800,12 @@ function* growBellsong(T,sky,scene,camera){
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
   }`,`
   varying vec3 tint,P;
+  varying float opacity;
   void main(){
-   if(hidesPilot(P,gl_FragCoord.xy))discard;
-   gl_FragColor=vec4(tint,.29);
+   if(opacity<.012||hidesPilot(P,gl_FragCoord.xy))discard;
+   gl_FragColor=vec4(tint,opacity);
   }`);
+ softenGrass(T,fringe);
  function tuft(kind){
   const p=[],data=[],ix=[],rng=random(78951+kind);
   function add(x,y,z,q,edge,part){

@@ -194,14 +194,11 @@ const crownBlend=`
   float reach=min(148.,(k==6.?56.:81.)+span*20.);
   return smoothstep(.81*reach,reach,depth);
  }
- float leafScreen(vec2 pixel){
-  return fract(52.982*fract(dot(pixel,vec2(.06711056,.00583715))));
- }
 `;
 
 // Model-space boughs, independently tilted so the crown still reads from
 // above, through a bank and from inside the canopy. The inner branches are
-// retained at all 3D ranges. The fine spray opens gradually on approach.
+// retained at all 3D ranges. The fine spray fades in gradually on approach.
 function branchForm(T,type){
  const p=[],brush=[],faces=[],r=random(519+type*533),fine=type===1||type===3;
  const point=(x,y,z,u,v,key,tip)=>{

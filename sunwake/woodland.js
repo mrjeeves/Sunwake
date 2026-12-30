@@ -10,7 +10,7 @@ function ridgeForest(T,sky,scene){
    uniform vec2 chartOffset;
    varying vec3 tint,ridgeMist;
    varying vec2 st,uvTree;
-   varying float sun,bloom;
+   varying float sun,bloom,opacity;
    void main(){
     vec3 hub=stand.xyz-vec3(chartOffset.x,0.,chartOffset.y);
     vec3 look=hub-cameraPosition;
@@ -18,10 +18,10 @@ function ridgeForest(T,sky,scene){
     look/=max(.01,d);
     // Meet the outgoing crowns before the detailed terrain sinks. Keep
     // the full skyline until atmospheric perspective has taken it away.
-    float grow=smoothstep(137.,165.,range+min(apron,45.));
-    if(grow<=0.||d>370.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    opacity=smoothstep(137.,155.,range+min(apron,45.))*(1.-smoothstep(335.,370.,d));
+    if(opacity<.01){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=floor(hue.w),fir=1.-step(.5,abs(3.-kind));
-    float h=stand.w*grow;
+    float h=stand.w;
     vec2 right=normalize(vec2(-look.z,look.x)+.0001);
     float wide=.44+fract(hue.w);
     hub.y-=1.4;
@@ -46,19 +46,20 @@ function ridgeForest(T,sky,scene){
    uniform sampler2D sprigs;
    varying vec3 tint,ridgeMist;
    varying vec2 st,uvTree;
-   varying float sun,bloom;
+   varying float sun,bloom,opacity;
    void main(){
     vec4 ink=texture2D(sprigs,st);
     if(uvTree.y<0.||ink.a<.29){
      float trunk=abs(uvTree.x-.048*(uvTree.y+.28));
      if(uvTree.y>.49||trunk>.029-.036*uvTree.y)discard;
-     gl_FragColor=vec4(ridgeMist+tint*vec3(.68,.37,.46),.4);
+     gl_FragColor=vec4(ridgeMist+tint*vec3(.68,.37,.46),opacity);
      return;
     }
     ink.rgb/=max(.48,ink.a);
     vec3 flower=vec3(.49,.341,.33)*ink.b*bloom;
-    gl_FragColor=vec4(ridgeMist+tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower,.4);
+    gl_FragColor=vec4(ridgeMist+tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower,opacity);
    }`});
+ softenGrass(T,material);
  const colours=woodlots.map((forms,id)=>{
   const inks={};
   for(const form of new Set([...forms,'willow','cedar'])){
@@ -140,7 +141,7 @@ function ridgeForest(T,sky,scene){
  geo.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3));
  geo.setIndex([0,1,2,2,1,3]);
  const forest=new T.Mesh(geo,material);
- forest.name='Garden ridge';forest.renderOrder=4;
+ forest.name='Garden ridge';forest.renderOrder=.8;
  forest.frustumCulled=false;forest.visible=false;scene.add(forest);
  let table,count=0,dirty=false;
  const selected=[];
@@ -179,25 +180,26 @@ function ridgeForest(T,sky,scene){
 // Static wood uses one indexed mesh per terrain tile. Keeping actual
 // positions also lets the existing depth pass cast accurate branch shadows.
 function heartwood(T,sky){
- return new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:sky.U,
+ const material=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:sky.U,
   vertexShader:sky.common+`
    uniform vec2 chartOffset;
    attribute float rootWet;
-   varying float damp;
+   varying float damp,opacity;
    varying vec3 wp,bark,N,grainPoint;
    void main(){
     wp=(modelMatrix*vec4(position,1.)).xyz;
     float reach=distance(wp.xz,cameraPosition.xz);
     grainPoint=wp+vec3(chartOffset.x,0.,chartOffset.y);
-    wp.y-=18.*smoothstep(153.,174.,reach)+50.*smoothstep(162.,187.,reach);
+    opacity=1.-smoothstep(151.,167.,reach);
     N=normal;
     bark=color;damp=rootWet;
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
    }`,
   fragmentShader:sky.common+`
    varying vec3 wp,bark,N,grainPoint;
-   varying float damp;
+   varying float damp,opacity;
    void main(){
+    if(opacity<.01)discard;
     if(hidesPilot(wp,gl_FragCoord.xy))discard;
     vec3 normal=normalize(N),eye=wp-cameraPosition;
     float d=length(eye);
@@ -241,8 +243,10 @@ function heartwood(T,sky){
     col+=solar()*(.035+.16*rim*rim)*sun;
     col*=mix(vec3(1.),vec3(.39,.52,.77),night);
     vec4 air=valleyAir(d,wp.y,pow(max(0.,dot(eye,sunDir)),8.));
-    gl_FragColor=vec4(col*air.w+air.rgb,.39);
+    gl_FragColor=vec4(col*air.w+air.rgb,opacity);
    }`});
+ softenGrass(T,material);
+ return material;
 }
 function branchWood(T,material){
  const p=[],normal=[],tint=[],damp=[],tiers=[[],[],[],[]],colours=new Map(),rings=[];

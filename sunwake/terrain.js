@@ -179,9 +179,10 @@ function sculptCoast(r,localX,localS,survey=false){
   }
   case 6:{
    const farm=min(d-9,abs(x+112+17*sin(s*.064))-6);
-   const band=4*n+1.4*b+3*sin(s*.041+x*.017)+farm*.084+3;
-   const step=floor(band/2)+smooth((band%2-1.5)*2);
-   h=-1.6+ramp(-1,11,farm)*(2.97+.225*band+1.42*step+.119*rock);
+   // Round shoulders between the two rivers. Keep the bank at the waterline
+   // but let the broad inland swells rise over a longer run.
+   const roll=4*n+1.22*b+2.8*sin(s*.041+x*.017)+farm*.084+3+.78*sin(x*.065-s*.035+1.8*n);
+   h=-1.6+ramp(-1,11,farm)*(2.95+.18*roll+.09*rock)+ramp(1,23,farm)*(.74*roll-.4);
    break;
   }
   case 7:{
@@ -215,8 +216,11 @@ function sculptCoast(r,localX,localS,survey=false){
  }
  x=localX;s=localS;
  if(!id)h=whaleSounds(x,s,h,warp,rock);
- // Native-scale ridgelines and little gullies cut the larger watershed.
- if(h>1){
+ // Pasture folds in Marigold, exposed ridgelines and gullies elsewhere.
+ if(id===6&&h>1){
+  const swell=detailHill(x+34*id,s,38);
+  h+=ramp(1,12,h)*(.74+(swell-.45)*3.25+.39*(detailHill(x,s,14)-.5));
+ }else if(h>1){
   const g=detailHill(x+34*r.id,s,19),f=detailHill(x,s,7);
   const run=abs(g+.13*f-.54);
   h+=ramp(1,12,h)*(1.7+(g-.48)*5.6+1.75*(f-.5)-5.6*ramp(.101,.013,run));
