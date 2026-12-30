@@ -166,7 +166,7 @@ function fieldStudy(T,sky,scene,camera){
      stamp=texture2D(leaves,leafUV.xy);
      float mass=smoothstep(5.,44.,depth);
      if(stamp.a<.384-.188*mass)discard;
-     stamp.rgb/=max(.57-.16*mass,stamp.a);
+     stamp.rgb/=max(.52-.14*mass,stamp.a);
      // As the camera brushes through a branch open the gaps from the
      // shadows outwards. Keep the facing, sunlit tips in the foreground.
      float brushNear=clamp(.55+.17*abs(leafUV.w),.67,1.57);
@@ -181,8 +181,11 @@ function fieldStudy(T,sky,scene,camera){
      vec2 local=fract(leafUV.xy*4.)-.5;
      vec2 curl=local*vec2(.42,.26);
      vec2 tangent=normalize(vec2(axis.z,-axis.x)+vec2(.0002,0.));
-     axis.xz+=tangent*(curl.x+.062*(stamp.r-.44));
-     axis.y+=.085-.61*dot(local,local)+.094*(stamp.r-.42)+.034*stamp.g;
+     // Use the painted fold to roll highlights off the midrib. Sample
+     // once for both pigment and relief, with the same filtered edge.
+     float relief=stamp.g-.43*stamp.r;
+     axis.xz+=tangent*(curl.x+.09*(stamp.r-.44)+.26*relief);
+     axis.y+=.085-.61*dot(local,local)+.16*(stamp.r-.42)+.14*relief;
     }
     vec3 normal=normalize(axis);
     float light=dot(normal,l);
@@ -213,6 +216,14 @@ function fieldStudy(T,sky,scene,camera){
     col=mix(col,mix(layer,hot,.79*pool*sun),.71);
     float silver=stamp.g*.79+.36*smoothstep(.79,.95,stamp.r);
     col+=vec3(.158,.138,.046)*silver*(.29+.71*visibility);
+    if(part<2.5){
+     float turn=smoothstep(.16,.85,.59*dapple+.24*seed+.17*tip);
+     col*=mix(vec3(.73,.954,1.11),vec3(1.12,1.04,.91),turn);
+     // Thin margins transmit sun. Keep a blue-green bounce under
+     // overlapping leaves and retain the crown's cast shadow.
+     col+=vec3(.135,.101,.032)*stamp.g*visibility*(.38+through+.47*silhouette);
+     col+=vec3(.012,.042,.047)*(1.-sun)*tip*(1.-stamp.g);
+    }
     if(k==7.||k==6.||style==13.||style==15.||style==3.){
      vec3 petals=mix(vec3(.753,.268,.421),vec3(1.,.88,.813),.62*wash+.38*sun);
      if(style==13.)petals=mix(vec3(.77,.69,.44),vec3(1.,.994,.82),wash);
@@ -253,30 +264,30 @@ function fieldStudy(T,sky,scene,camera){
      }
      else{
       float vein=1.-smoothstep(.018,.082+fwidth(leafUV.x),abs(leafUV.x));
-      if(k==4.||k==1.){
+      if(k!=5.){
        // Curve the cut edge inside the folded mesh. A cool half-leaf,
        // soft side veins and a narrow broken highlight follow its bend.
-       float t=leafUV.y,u=leafUV.x+.23*(t-.38)*t;
-       float contour=2.31*t*(1.-t)*(1.21-.43*t);
+       float t=leafUV.y,u=leafUV.x+(.43*seed-.17)*(t-.38)*t;
+       float contour=(k==4.?2.31:2.76)*t*(1.-t)*(1.21-.43*t);
        float rim=abs(u)-contour;
        if(rim>0.)discard;
        vec3 shade=base.rgb*vec3(.19,.45,.64)+vec3(.026,.065,.105);
        vec3 young=base.rgb*vec3(.93,1.08,.79)+vec3(.129,.172,.065);
-       col=mix(shade,young,.14+.51*tip+.24*wash+.085*light);
-       float lines=t*29.-9.*abs(u)-2.6*t*t;
-       col*=.86+.13*smoothstep(-.07,.04,u)+.048*cos(lines)*(1.-smoothstep(.4,2.8,fwidth(lines)));
-       col+=vec3(.133,.119,.048)*smoothstep(-.057,0.,rim)*tip*(.3+.7*sun);
-      }else if(k==5.){
+       vec3 surface=mix(shade,young,.14+.51*tip+.24*wash+.085*light);
+       col=mix(surface,col,k==4.?.0:.37);
+       float lines=t*34.-abs(u)*(9.8-4.*t)-2.6*t*t;
+       float dp=fwidth(lines);
+       float detail=1.-smoothstep(.42,3.,dp);
+       vec2 grainUV=vec2(u*13.+seed*89.,lines*.53+seed*43.);
+       float grainWash=texture2D(grain,grainUV/256.).g-.5;
+       float veinLight=smoothstep(.4,1.,cos(lines+.63*grainWash))*detail;
+       col*=.78+.24*smoothstep(-.09,.08,u)+.21*grainWash;
+       col+=vec3(.092,.119,.048)*veinLight*(.35+.65*tip);
+       col+=vec3(.166,.15,.052)*smoothstep(-.09,0.,rim)*t*(.3+.7*sun);
+      }else{
        float seam=leafUV.y*22.-5.*abs(leafUV.x);
        col=mix(vec3(.051,.212,.167),vec3(.52,.776,.186),.38*wash+.52*tip);
        col+=vec3(.033,.065,.017)*cos(seam)*(1.-smoothstep(.41,2.9,fwidth(seam)));
-      }
-      else{
-       // A small cupped leaf instead of the solid diamond at a twig tip.
-       float limb=leafUV.y;
-       float broad=1.-(2.*limb-1.)*(2.*limb-1.);
-       if(abs(leafUV.x+.094*sin(limb*5.))>.78*broad)discard;
-       col=mix(col,bright,.19*tip+.21*broad);
       }
       col*=.95+.13*leafUV.x;
       col+=vec3(.18,.16,.035)*vein*(1.-leafUV.y);

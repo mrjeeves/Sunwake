@@ -85,7 +85,7 @@ function* bellPrint(T){
   c.restore();
   yield;
  }
- const tex=new T.CanvasTexture(page);tex.anisotropy=4;return tex;
+ const tex=new T.CanvasTexture(page);tex.premultiplyAlpha=true;tex.anisotropy=4;return tex;
 }
 function bellsongWood(T,sky,scene,camera){
  let garden,pending;
@@ -289,7 +289,8 @@ function* growBellsong(T,sky,scene,camera){
    vec4 dab=texture2D(sprigs,st);
    if(dab.a<light.w||hidesPilot(P,gl_FragCoord.xy))discard;
    float paint=dab.r/max(.51,dab.a);
-   float paper=n(vec2(.93*P.x+P.z,P.y)*10.);
+   // Keep the pigment attached to the waving spray.
+   float paper=texture2D(grain,st*.83).r;
    float tone=.63*light.y+.58*paint+.16*paper-.17;
    float sun=light.x*smoothstep(.13,.83,tone);
    vec3 cold=vec3(.024,.069,.139)+colour*vec3(.114,.246,.267);
@@ -299,7 +300,8 @@ function* growBellsong(T,sky,scene,camera){
    col+=vec3(.48,.348,.086)*light.z*(.23+.77*light.x)*smoothstep(.36,.88,paint);
    col+=vec3(.33,.256,.093)*smoothstep(.71,.96,paint)*(.16+.84*sun);
    col*=.82+.36*paint;
-   col+=vec3(.103,.094,.03)*max(0.,dab.g-.42)*(.37+.63*sun);
+   col+=vec3(.148,.119,.036)*max(0.,dab.g-.42)*(.37+.63*sun);
+   col*=mix(vec3(.79,.953,1.09),vec3(1.1,1.038,.87),smoothstep(.19,.85,.38*paper+.62*paint));
    gl_FragColor=vec4(applyAir(col,air),.44);
   }`);
  // Cast the silhouette of the same cut leaves into the game's shadow atlas.
@@ -589,7 +591,7 @@ function* growBellsong(T,sky,scene,camera){
   attribute vec4 place,spread,dye;
   attribute vec3 habit;
   varying vec3 colour,P;
-  varying vec2 lip;
+  varying vec4 lip;
   void main(){
    vec2 u=fract(position.xy+place.z*vec2(17.433,8.311));
    vec4 a=spread;
@@ -602,13 +604,14 @@ function* growBellsong(T,sky,scene,camera){
    float d=length(delta*vec3(1.,.65,1.));
    // A submerged or faded blade shares one root across all its vertices.
    // Skip texture lookups and wind/shadow work for the entire blade.
-   if(d>=range||y-wet<=-.105){
+   bool dense=place.w<32.;
+   if(d>=range*(dense?${grassReach}:1.)||y-wet<=-.105){
     colour=P=vec3(0.);gl_Position=vec4(0.,0.,2.,1.);return;
    }
    float born=habit.x;
    float field=n(.77*root)+.37*n(2.2*root);
    float tuft=smoothstep(.37,.95,field);
-    float fade=1.-smoothstep((place.w<32.?.69:.57)*range,range,d);
+   float fade=dense?fullBedFade(d,range):1.-smoothstep(.57*range,range,d);
    float edge=1.;
    if(dye.w>0.){
     edge*=roadsideGrowth(root,field,born,false);
@@ -625,12 +628,14 @@ function* growBellsong(T,sky,scene,camera){
    float flex=stemFlex(born,step(.9,born),sedge,habit.z);
    vec2 tip=bend*(.18+.68*habit.z)+vec2(.21,0.)+leafWind(breeze.xy,flex,brush.z)+brush.xy;
    float wide=(.009+.009*habit.z)*dye.z*fade*min(1.,edge*1.43);
-   vec2 across=vec2(-bend.y,bend.x)*wide*(1.-v*.96)*side;
+   float chord=dense?straightBlade(length(delta)):0.;
+   vec2 across=vec2(-bend.y,bend.x)*wide*mix(1.-v*.96,1.-v,chord)*side;
    vec3 arc=arcAt(tip,v,.549);
+   if(v>0.&&v<1.)arc=mix(arc,arcAt(tip,1.,.549)*v,chord);
    vec2 xz=root+len*arc.xy+across;
    P=vec3(xz.x,y-.018+len*arc.z,xz.y);
-   lip=vec2(side*(1.-v),v);
    float sun=1.-occlusion(vec3(root.x,y+.11,root.y));
+   lip=vec4(side*(1.-v),v,habit.z,sun);
    float rim=pow(max(0.,dot(normalize(P-cameraPosition),sunDir)),3.);
    vec3 cold=vec3(.028,.196,.145);
    vec3 gold=mix(vec3(.244,.616,.171),vec3(.768,.883,.175),tuft);
@@ -640,38 +645,48 @@ function* growBellsong(T,sky,scene,camera){
    albedo*=1.+side*.096*(1.-v);
     colour=airWash(brushed(albedo,brush.z),P);
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
-  }`,`
+  }`,grassSilk+`
   varying vec3 colour,P;
-  varying vec2 lip;
+  varying vec4 lip;
   void main(){
    float u=lip.x/max(.04,1.-lip.y);
-   float coverage=clamp(.5+(.93-abs(u))/max(.01,fwidth(u)),0.,1.);
+   float px=max(.01,fwidth(u));
+   float coverage=clamp(.5+(.93-abs(u))/px,0.,1.);
    if(coverage<.09||hidesPilot(P,gl_FragCoord.xy))discard;
-   gl_FragColor=vec4(colour,coverage);
+   gl_FragColor=vec4(bladeWash(colour,u,lip.y,lip.z,lip.w,px),coverage);
   }`);
  softenGrass(T,grassMat);
  // Sample the longest-lived stems first. All three batches use one
  // translation per cell and the same two-joint bend, including on touch.
  const rng=random(7837),seedRoot=meadowRoots(rng);
  for(const [count,reach,width] of (tiny?[[24,34,2.45],[54,25,1.83],[319,11,1.34]]:[[34,45,2.12],[101,30,1.53],[551,13,1]])){
-  const p=[],habit=[],ix=[];
+  const p=[],habit=[],ix=[],outer=[];
   for(let i=0;i<count;i++){
    const k=p.length/3,[x,z]=seedRoot(),a=rng(),b=rng()*TAU,c=rng();
    for(const h of [-.01,.01,-.559,.559,1.01]){
     p.push(x,z,h);habit.push(a,b,c);
    }
    ix.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4);
+   outer.push(k,k+1,k+4);
   }
-  const geo=geometry({position:[p,3],habit:[habit,3]},ix,true);
-  const obj=mesh(geo,grassMat,'grass');
-  obj.frustumCulled=false;
-  const span=Math.ceil((reach+4)**2);
-  const data=new T.InstancedInterleavedBuffer(new Float32Array(span*12),12).setUsage(T.DynamicDrawUsage);
-  for(const [key,start] of [['place',0],['spread',4],['dye',8]])
-   geo.setAttribute(key,new T.InterleavedBufferAttribute(data,4,start));
-  beds.push({data,obj,reach,width,total:0});
+  function bedBatch(indices,range,name){
+   const geo=geometry({position:[p,3],habit:[habit,3]},indices,true);
+   const obj=mesh(geo,grassMat,name);
+   obj.frustumCulled=false;
+   const span=Math.ceil((range+4)**2);
+   const data=new T.InstancedInterleavedBuffer(new Float32Array(span*12),12).setUsage(T.DynamicDrawUsage);
+   for(const [key,start] of [['place',0],['spread',4],['dye',8]])
+    geo.setAttribute(key,new T.InterleavedBufferAttribute(data,4,start));
+   return {data,obj,total:0};
+  }
+  const range=reach<32?reach*grassReach:reach;
+  const near=bedBatch(ix,reach<32?bladeJoint+3:reach,'grass');
+  const far=reach<32?bedBatch(outer,range,'grass outer'):null;
+  beds.push({near,far,reach,width,range});
   yield;
  }
+ const bedBatches=beds.flatMap(b=>b.far?[b.near,b.far]:[b.near]);
+ const limit=(max(...beds.map(b=>b.range))+2.4)**2;
  // All blade densities grow from the same ground cells. Sample the land
  // and test visibility once. The per-plot seed moves the whole pattern.
  const plots=[];
@@ -705,22 +720,23 @@ function* growBellsong(T,sky,scene,camera){
    core.visible=d<164;
   }
   detail();
-  const limit=(beds[0].reach+1.45)**2;
   for(const plot of plots){
    const x=plot[0]+1,z=plot[1]-1;
    const d2=(eye.x-x)**2+(eye.z-z)**2;
    if(d2>limit)continue;
    cell.center.set(x,(plot[4]+plot[5]+plot[6]+plot[7])*.25+.18,z);cell.radius=2.4;
    if(!frustum.intersectsSphere(cell))continue;
-   const range2=d2+(.65*(cell.center.y-eye.y))**2;
+   const dy=cell.center.y-eye.y,range2=d2+(.65*dy)**2;
+   const outer=d2+dy*dy>(bladeJoint+cell.radius)**2;
    for(const bed of beds){
-    if(range2>(bed.reach+2.4)**2)break;
-    const dst=bed.total++*12,data=bed.data.array;
+    if(range2>(bed.range+2.4)**2)continue;
+    const batch=outer&&bed.far?bed.far:bed.near;
+    const dst=batch.total++*12,data=batch.data.array;
     for(let j=0;j<10;j++)data[dst+j]=plot[j];
     data[dst+3]=bed.reach;data[dst+10]=bed.width;data[dst+11]=plot[11];
    }
   }
-  for(const bed of beds){
+  for(const bed of bedBatches){
    const {obj,total,data}=bed;bed.total=0;
    obj.visible=total>0;obj.geometry.instanceCount=total;
    if(total){data.updateRange.offset=0;data.updateRange.count=total*12;data.needsUpdate=true}

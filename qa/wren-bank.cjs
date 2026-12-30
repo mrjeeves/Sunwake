@@ -109,10 +109,27 @@ function rig(){
  // Check every instance attribute, not just the number of stems.
  window.steadyMeadow=()=>{
   const {scene,sky}=world,initial=sky.fieldScale;
-  const plots=['meadow1','meadow2','meadow3','meadow4','meadow5','sorrel','florets'].map(name=>
+  const plots=['meadow1','meadow2','meadow3','meadow4','meadow5',
+   'meadow2 outer','meadow3 outer','meadow4 outer','meadow5 outer','sorrel','florets'].map(name=>
    scene.getObjectByName('Garden '+name).geometry);
   const planted=geo=>geo.attributes.root.data.array.subarray(0,geo.instanceCount*12);
   const baseline=plots.map(geo=>planted(geo).slice());
+  for(const i of [1,2,3,4]){
+   const near=plots[i],far=plots[i+4],keys=new Set();
+   if(!far.instanceCount||far.index.count>=.61*near.index.count)throw Error('Missing lighter meadow geometry');
+   for(const name of ['position','bend','stretch']){
+    const a=near.attributes[name].array,b=far.attributes[name].array;
+    if(a.length!==b.length||a.some((v,k)=>v!==b[k]))throw Error('Different blade roots or wind at distance');
+   }
+   for(const geo of [near,far]){
+    const a=planted(geo);
+    for(let j=0;j<a.length;j+=12){
+     const key=a[j]+','+a[j+1];
+     if(keys.has(key))throw Error('Double rendered grass '+key);
+     keys.add(key);
+    }
+   }
+  }
   try{
    for(const scale of [1.32,.68,1]){
     sky.fieldScale=scale;draw();
@@ -138,11 +155,12 @@ function rig(){
   }
   shader(gl.VERTEX_SHADER,grassBend+`
    out vec3 p;
+   uniform float offsetX;
    void main(){
     int i=gl_VertexID%3;
     vec2 lean;
     if(gl_VertexID<12){
-     vec3 foot=vec3(gl_VertexID<3?-.29:.29,gl_VertexID>=9?3.:0.,gl_VertexID<6||gl_VertexID>=9?-.5:-4.);
+     vec3 foot=vec3(gl_VertexID<3?-offsetX:offsetX,gl_VertexID>=9?3.:0.,gl_VertexID<6||gl_VertexID>=9?-.5:-4.);
      lean=grassPrint(foot).xy;
     }else{
      // Same wind and blade length for each profile at ten times.
@@ -152,6 +170,7 @@ function rig(){
      lean=leafWind(wind,kind==4?.235:flex,kind==5?1.:0.);
     }
     p=arcAt(lean,i==0?0.:i==1?.54:1.,.54);
+    if(gl_VertexID==0)p=vec3(fullBedFade(1.38,1.),fullBedFade(1.535,1.),fullBedFade(1.69,1.));
     gl_Position=vec4(p,1.);
    }`);
   shader(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(1.);}');
@@ -169,14 +188,17 @@ function rig(){
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
   gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ);
   gl.enable(gl.RASTERIZER_DISCARD);
-  function probe(parted,label){
+  function probe(parted,label,x=.29){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
    gl.uniform3fv(gl.getUniformLocation(program,'wakeCentre'),U.wakeCentre.value.toArray());
+   gl.uniform1f(gl.getUniformLocation(program,'offsetX'),x);
    gl.beginTransformFeedback(gl.POINTS);
    gl.drawArrays(gl.POINTS,0,points.length/3);
    gl.endTransformFeedback();
    gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,points);
    if(gl.getError())throw Error('Wind readback failed');
+   if(points[0]!==1||Math.abs(points[1]-.5)>.0001||points[2]!==0)throw Error('Short grass plateau');
+   points.fill(0,0,3);
    if((parted?points[6]>-.55||points[15]<.55:points[6]||points[15])||points[24]||points[33])
     throw Error(label+' '+points.slice(0,36));
   }
@@ -184,6 +206,7 @@ function rig(){
    const fly=(x,z,t,y=.1,id=3)=>track({x,y,z},t,id);
    for(let i=0;i<=fps/2;i++)fly(0,i*4/fps-2,i/fps);
    probe(true,'Split');
+   probe(false,'Pressing adjacent grass',.72);
    const version=map.version;
    fly(0,0,8);
    if(map.version!==version)throw Error('Hover re-uploaded the same trail');
@@ -374,18 +397,26 @@ function rig(){
   // Production spreads the wood over several frames as we approach.
   if(id===0&&bellsongPlot(x,s)){
    for(let i=0;i<160&&!scene.getObjectByName('Bellsong Wood');i++)draw();
-   const beds=[];
-   scene.traverse(m=>{if(m.name==='Bellsong grass')beds.push(m)});
+   const beds=[],outer=[];
+   scene.traverse(m=>{
+    if(m.name==='Bellsong grass')beds.push(m);
+    if(m.name==='Bellsong grass outer')outer.push(m);
+   });
    if(beds.length!==3||!beds.some(m=>m.geometry.instanceCount))throw Error('Missing Bellsong grass');
    for(const {geometry:geo} of beds)
     if(geo.attributes.position.count*9!==geo.index.count*5)throw Error('Unbent Bellsong grass');
+   if(outer.length!==2||outer.some(({geometry:g})=>g.attributes.position.count*3!==g.index.count*5))
+    throw Error('Missing outer grass in Bellsong');
+   for(const {geometry:g} of [...beds,...outer])
+    if(g.instanceCount>g.attributes.place.count)throw Error('Bellsong patch capacity exceeded');
   }
   info.autoReset=false;info.reset();draw();
   const tri=info.render.triangles,calls=info.render.calls;
   info.autoReset=true;
   const instances=name=>scene.getObjectByName('Garden '+name).geometry.instanceCount;
-  return {id,x,s,y,tri,calls,shrubs:instances('shrubs'),shoots:instances('shoots'),grass:instances('meadow4'),
-   fine:instances('meadow5'),flowers:instances('florets')+instances('flowers'),gl:renderer.getContext().getError()};
+  const meadow=name=>instances(name)+(scene.getObjectByName('Garden '+name+' outer')?.geometry.instanceCount||0);
+  return {id,x,s,y,tri,calls,shrubs:instances('shrubs'),shoots:instances('shoots'),grass:meadow('meadow4'),
+   fine:meadow('meadow5'),flowers:instances('florets')+instances('flowers'),gl:renderer.getContext().getError()};
  };
 }
 (async()=>{

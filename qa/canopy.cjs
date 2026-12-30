@@ -320,7 +320,7 @@ function rig(){
    const samples={};
    for(const name of ['meadow0','meadow4','meadow5','flowers','florets']){
     const geo=scene.getObjectByName('Garden '+name)?.geometry;
-    if(geo)samples[name]=geo.instanceCount;
+    if(geo)samples[name]=geo.instanceCount+(scene.getObjectByName('Garden '+name+' outer')?.geometry.instanceCount||0);
    }
    return {...samples,triangles:info.render.triangles,gl:gl.getError()};
   };

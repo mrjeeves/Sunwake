@@ -138,6 +138,7 @@ function foliagePaint(T,U,common){
   c.restore();
  }
  const texture=new T.CanvasTexture(art);
+ texture.premultiplyAlpha=true;
  const mat=new T.ShaderMaterial({uniforms:{...U,sprigs:{value:texture}},side:T.DoubleSide,vertexColors:true,
   vertexShader:common+crownBlend+`
    attribute vec4 sizeType;
@@ -145,31 +146,30 @@ function foliagePaint(T,U,common){
    varying vec3 tint,wp;
    varying float dist,lightness,kind,painted;
    void main(){
-    vec3 centre=(modelMatrix*vec4(position,1.)).xyz;
-    if(abs(sizeType.w)>100.)centre.y-=50.*smoothstep(162.,187.,distance(cameraPosition.xz,centre.xz));
-    vec3 eye=normalize(cameraPosition-centre);
-    vec3 right=normalize(vec3(eye.z,0.,-eye.x));
-    vec2 q=uv-.5;
     kind=sizeType.z;
     // The field renderer owns ferns and wildflowers at every distance.
     if(bay>.5&&(kind==4.||kind==5.)){gl_Position=vec4(2.,2.,2.,1.);return;}
-    float flex=kind==6.?1.-uv.y:uv.y;
-    float phase=dot(centre.xz,vec2(.29,.442))+clock*1.54;
-    float motion=(.018+.039*gust)*flex*(sin(phase)+.337*sin(phase*2.3+sizeType.w));
+    vec3 centre=(modelMatrix*vec4(position,1.)).xyz;
+    float groundRange=distance(cameraPosition.xz,centre.xz);
+    if(bay>.5&&groundRange>=189.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(abs(sizeType.w)>100.)centre.y-=50.*smoothstep(162.,187.,groundRange);
     float growth=length(modelMatrix[1].xyz);
     // Streamed grasses grow out of their roots at the edge of the near field.
     if(abs(sizeType.w)>240.){
-     float falloff=1.-smoothstep(72.,104.,distance(cameraPosition.xz,centre.xz));
+     float falloff=1.-smoothstep(72.,104.,groundRange);
      centre.y-=sizeType.y*.4*(1.-falloff);
      growth*=falloff;
     }
+    vec3 ray=cameraPosition-centre;
+    float depth=max(.001,length(ray));
+    vec3 eye=ray/depth;
     painted=1.;
     if(bay>.5){
-     painted=paintedShare(kind,growth*max(sizeType.x,sizeType.y),distance(centre,cameraPosition));
+     painted=paintedShare(kind,growth*max(sizeType.x,sizeType.y),depth);
      if(painted<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
      // At the tree line let the last distant silhouettes settle into
      // the pigment of the hills instead of dissolving into visible dots.
-     float limit=smoothstep(154.,189.,distance(cameraPosition.xz,centre.xz));
+     float limit=smoothstep(154.,189.,groundRange);
      centre.y-=growth*sizeType.y*.36*limit;
      growth*=1.-limit;
      // Looking down, low sprays used to become parallel streaks.
@@ -178,6 +178,14 @@ function foliagePaint(T,U,common){
      float overhead=smoothstep(.34,.82,abs(eye.y));
      growth*=1.-low*overhead;
     }
+    // Skip orientation and wind for crowns fully represented in 3D,
+    // hidden low sprays, and exhausted tiles.
+    if(growth<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    vec3 right=vec3(ray.z,0.,-ray.x)/max(.001,groundRange);
+    vec2 q=uv-.5;
+    float flex=kind==6.?1.-uv.y:uv.y;
+    float phase=dot(centre.xz,vec2(.29,.442))+clock*1.54;
+    float motion=(.018+.039*gust)*flex*(sin(phase)+.337*sin(phase*2.3+sizeType.w));
     wp=centre+growth*(right*(q.x*sizeType.x)+vec3(motion*sizeType.y,q.y*sizeType.y,0.));
     if(kind==6.){
      // A drape stays attached to its ledge, even when viewed from above.

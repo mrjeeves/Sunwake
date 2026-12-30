@@ -20,6 +20,8 @@ function leafPrints(T){
  const glint=new Path2D('M.19 -.36 Q.41 -.57 .72 -.29 Q.49 -.38 .43 -.27 L.39 -.34 Q.31 -.31 .19 -.36 M.64 -.18 Q.77 -.25 .89 -.09 L.81 -.11Z');
  const fold=new Path2D('M.05 .01 Q.34 .33 .71 .11 Q.5 .39 .31 .29Z M.49 .03 Q.64 .03 .76 .21 L.71 .18Z');
  const vein=new Path2D('M0 0 Q.48 -.16 .89 -.09 Q.45 -.09 0 .06 M.23 0 L.39 -.41 .28 -.065 M.41 -.08 L.6 .26 .46 -.08 M.53 -.1 L.71 -.32 .57 -.1');
+ const ribs=new Path2D('M.13 .01 Q.25 .03 .33 .33 L.24 .12Z M.31 -.05 Q.42 -.14 .54 -.45 L.44 -.16Z M.51 -.09 Q.67 0 .73 .21 L.64 .06Z M.68 -.1 L.79 -.22 .72 -.08Z');
+ const flecks=new Path2D('M.26 -.23 L.33 -.32 .31 -.22Z M.52 -.39 L.59 -.49 .57 -.38Z M.57 .19 L.66 .23 .64 .31Z M.38 .22 L.42 .23 .43 .29Z');
  // Shape, shoot count, pairs, length, width ratio, rise and blossom.
  const prints=[
   [0,23,4,61,.45,.21],null,null,[2,25,4,50,.46,.27,.38],
@@ -39,6 +41,7 @@ function leafPrints(T){
   ctx.fillStyle=dye(v,g,b);ctx.beginPath();ctx.moveTo(0,0);
   ctx.bezierCurveTo(.24,-1.42,.63,-.81,1,-.12);ctx.quadraticCurveTo(.41,-.32,0,0);ctx.fill();
   ctx.fillStyle=dye(v+.12,g+.1,b);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(.81,-.17);ctx.lineTo(.19,.044);ctx.fill();
+  ctx.fillStyle=dye(v*.94,g+.13,b);ctx.fill(ribs);
   ctx.restore();
  }
  function floret(x,y,size,v,b){
@@ -93,20 +96,21 @@ function leafPrints(T){
      const L=length*(fern?.96:.78)*(.75+.49*r())*(1-(fern?.7:.31)*t);
      const value=v+.12*(1-q/512)+.19*t+.22*r(),lit=max(0,value-.46);
      ctx.save();ctx.translate(u,q);ctx.rotate(angle);ctx.scale(L,side*L*width);
-     // Scumble a cold fold against a broken rim of sunshine. Bake it
-     // directly into the print so the mip chain softens it in flight.
-     // Round the colour up from the occluded rim to a broken ridge.
-     // The gradient is baked into the existing mip chain once.
-     const wash=ctx.createLinearGradient(.41,.69,.57,-.64);
-     wash.addColorStop(0,dye(value*.47,lit*.07));
-     wash.addColorStop(.48,dye(value*.76,lit*.21));
-     wash.addColorStop(.83,dye(value*.95,lit*.58));
-     wash.addColorStop(1,dye(value+.054,lit*.77));
+     // Paint the underside, reflected sky and rolled edge together.
+     // Mipmaps integrate the smaller marks on distant branches.
+     const wash=ctx.createLinearGradient(.32,.67,.49+.34*t,-.61);
+     wash.addColorStop(0,dye(value*.57,lit*.08));
+     wash.addColorStop(.32,dye(value*.43,lit*.05));
+     wash.addColorStop(.54,dye(value*.82,lit*.19));
+     wash.addColorStop(.86,dye(value*1.03,lit*.61));
+     wash.addColorStop(1,dye(value+.11,lit+.09));
      ctx.fillStyle=wash;ctx.fill(outlines[shape]);
      ctx.fillStyle=dye(value*.61,lit*.08);ctx.fill(fold);
      ctx.fillStyle=dye(value,lit*.76);ctx.fill(litHalf);
      ctx.fillStyle=dye(value+.117,lit*1.18+.056);ctx.fill(glint);
+     ctx.fillStyle=dye(value*.84,lit*.28+.054);ctx.fill(ribs);
      ctx.fillStyle=dye(value+.14,lit+.18);ctx.fill(vein);
+     if(value>.61){ctx.fillStyle=dye(value+.07,lit+.24);ctx.fill(flecks)}
      ctx.restore();
     }
     if(crown&&i>=pairs-1){
@@ -164,6 +168,9 @@ function leafPrints(T){
   ctx.restore();
  }
  const tex=new T.CanvasTexture(page);
+ // Sample covered colour in the shader. Premultiply before filtering
+ // so thin leaf edges don't acquire a bright fringe in lower mips.
+ tex.premultiplyAlpha=true;
  tex.anisotropy=2;
  return tex;
 }

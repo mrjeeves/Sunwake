@@ -173,7 +173,11 @@ function heartwood(T,sky){
      vec3 dye=col*(.64+.47*ridge+.27*flake+.25*drift-.52*split);
      dye+=vec3(.144,.082,.041)*smoothstep(.51,.74,ridge-.35*split);
      if(bark.g>.51)dye*=1.-.67*smoothstep(.62,.78,n(p*5.+vec2(0.,y*39.))*.63+.37*drift);
-     float fleck=n(p*23.+y*vec2(14.,-17.));
+     // A slanted projection alone made mirrored stripes on vertical
+     // trunks. Warp it with the existing grain in the bark, keeping
+     // separate patches of velvet moss and pale lichen at its edges.
+     vec3 speck=texture2D(grain,(p*23.+y*vec2(14.,-17.)+vec2(drift,ridge)*3.6)/256.).rgb;
+     float fleck=.58*speck.r+.42*speck.g;
      // Slender dry streaks turn around the trunk. The darker lip
      // sits just under the sunward edge of the same strip of bark.
      vec2 fibre=vec2(p.x-p.y*.63,.17*y)*58.+vec2(1.69*drift,flake);
@@ -181,10 +185,10 @@ function heartwood(T,sky){
      float splitLip=smoothstep(.52,.78,.69*furrow+.31*ridge);
      dye+=((.077+.074*light)*smoothstep(.41,.58,furrow)-.193*splitLip)
           *vec3(1.,.79,.61)*(1.-smoothstep(5.,23.,d));
-     float moss=smoothstep(.55,.72,.46*drift+.19*flake+.12*ridge+.23*fleck+.21*normal.y-.12*light+.206*damp);
-     vec3 lichen=mix(vec3(.109,.269,.171),vec3(.58,.681,.268),smoothstep(.23,.8,flake+.26*ridge));
-     dye=mix(dye,lichen*(.61+.41*drift+.17*fleck),moss*(bark.g>.51?.47:.93));
-     dye+=moss*vec3(.042,.056,.016)*smoothstep(.31,.86,fleck+ridge*.39);
+     float moss=smoothstep(.53,.76,.5*drift+.17*flake+.12*ridge+.21*fleck+.21*normal.y-.12*light+.206*damp);
+     vec3 lichen=mix(vec3(.067,.235,.179),vec3(.548,.695,.249),smoothstep(.29,.86,.56*flake+.31*ridge+.29*speck.b));
+     dye=mix(dye,lichen*(.53+.36*drift+.35*fleck),moss*(bark.g>.51?.47:.93));
+     dye+=moss*vec3(.169,.186,.093)*smoothstep(.59,.83,speck.b+.16*ridge);
      col=mix(col,dye,1.-smoothstep(19.,53.,d));
     }
     col=col*mix(vec3(.56,.6,.62),vec3(1.19,.95,.76),sun)+vec3(.043,.052,.094);
