@@ -57,9 +57,11 @@ function mark(){
  checkpoint=g.retry;writeJournal();
 }
 function fresh(){
+ // A crossing carries the plane's pose into a new zone and draws it
+ // immediately, before bayWeather gets its first simulation step.
  return {id:'harbor',x:0,aim:0,alt:.29,lift:.29,pitch:0,roll:0,dist:0,t:0,road:0,speed:0,N:0,
   lives:3,score:0,perfect:0,chain:0,dust:0,stars:0,friend:false,owl:false,turtle:false,coat:false,
-  pass:0,hurt:0,visit:0,particles:[],tipUntil:0,msg:'',greeting:-5,drift:0,wind:0,breeze:0,
+  pass:0,hurt:0,visit:0,particles:[],tipUntil:0,msg:'',greeting:-5,drift:0,wind:0,gale:0,breeze:0,
   scene:'',charge:0,boost:0,slip:0,joy:0,sky:0,scarf:0,turn:0,flash:0};
 }
 g=fresh();

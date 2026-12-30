@@ -13,6 +13,7 @@ node qa/offline.cjs
 node qa/streets.cjs
 node qa/markers.cjs
 node qa/companions.cjs
+node qa/crossings.cjs
 node qa/mills.cjs
 node qa/platform.cjs
 node qa/edges.cjs
