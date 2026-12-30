@@ -21,6 +21,8 @@ node qa/wren-bank.cjs shore
 node qa/wren-bank.cjs organs
 node qa/canopy.cjs
 node qa/canopy.cjs review phone
+node qa/canopy.cjs review portrait
+node qa/canopy.cjs review tablet
 node qa/bay-title.cjs
 node qa/tunnels.cjs
 node qa/fleet-resume.cjs
@@ -37,6 +39,8 @@ The courts check matches guide lights to their stone, enamel, glass and roof geo
 The verge check reads blade lengths, full-width range and wind response from the GPU. It compares short grass, fine grass, seed heads, coarse stems, clover and pressed grass in still air, a breeze and a gust. At 30 and 120 steps per second it checks that the glider holds grass apart beneath it while older strokes gradually recover over ten game minutes. It also checks adjacent grass, repeat passes, leaving the area, the Marigold road mask, stable plant placement under load, unique patches across detail levels and bent blades in Bellsong Wood. It accepts `MOBILE=1`.
 
 The verge check also compares the GPU grass curve with the CPU foliage curve and checks that nearby plant detail stays steady as the frame budget changes. The canopy check approaches and retreats from trees and bushes in zones 1 and 6. It samples both layers at half growth and checks that the main crown keeps its size through the distant transition.
+
+Phones with a coarse primary pointer and a screen short edge below 600 CSS pixels use lighter foliage meshes in either orientation. The tablet test checks the existing touch budget. Compare the `foliage` counts for grass, crowns and herbs separately from whole-scene triangles. The counts include Bellsong Wood.
 
 For a matched canopy comparison, keep the previous standalone page outside the checkout and set `BASE` to its absolute path for the first run. Clear `BASE` for the working source. Use the same `ZONES=6`, `N=192` and `STRESS=1` for both runs. The batch times measure throughput with a GPU readback every eight frames. Run without `STRESS` to check frame pacing.
 

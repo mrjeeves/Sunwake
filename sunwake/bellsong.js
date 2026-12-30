@@ -327,10 +327,10 @@ function* growBellsong(T,sky,scene,camera){
  };
  function branches(hanging,skip=1,shadow=false){
   const p=[],uv=[],tier=[],ix=[],noise=random(78);
-  const count=hanging?5:tiny?12:16;
+  const count=plantCount(hanging?5:tiny?12:16);
   for(let j=0;j<count;j++){
    const f=(j+.5)/count,a=j*2.4+.55*noise(),ca=cos(a),sa=sin(a);
-   const width=hanging?.24:(.39+.24*noise())*(1-.35*f);
+   const width=(hanging?.24:(.39+.24*noise())*(1-.35*f))*(phonePlants?1.24:1);
    const spread=hanging?.17:(1.15-.79*f*f)*(.74+.33*noise());
    const rise=hanging?-1:-.33+1.28*f;
    for(let k=0;k<3;k++){
@@ -682,7 +682,7 @@ function* growBellsong(T,sky,scene,camera){
  const rng=random(7837),seedRoot=meadowRoots(rng);
  for(const [count,reach,width] of (tiny?[[24,34,2.45],[54,bands.body,1.83],[319,bands.fine,1.34]]:[[34,45,2.12],[101,bands.body,1.53],[551,bands.fine,1]])){
   const p=[],habit=[],ix=[],outer=[];
-  for(let i=0;i<count;i++){
+  for(let i=0;i<plantCount(count);i++){
    const k=p.length/3,[x,z]=seedRoot(),a=rng(),b=rng()*TAU,c=rng();
    for(const h of [-.01,.01,-.559,.559,1.01]){
     p.push(x,z,h);habit.push(a,b,c);
@@ -703,7 +703,7 @@ function* growBellsong(T,sky,scene,camera){
   const dense=reach<=bands.body,range=dense?reach*grassReach:reach;
   const near=bedBatch(ix,dense?bladeJoint+3:reach,'grass');
   const far=dense?bedBatch(outer,range,'grass outer'):null;
-  beds.push({near,far,reach,width,range,floor:!dense?.58:reach===bands.fine?plantFineFloor:plantBodyFloor});
+  beds.push({near,far,reach,width:width*(phonePlants?1.18:1),range,floor:!dense?.58:reach===bands.fine?plantFineFloor:plantBodyFloor});
   yield;
  }
  const bedBatches=beds.flatMap(b=>b.far?[b.near,b.far]:[b.near]);
@@ -811,11 +811,11 @@ function* growBellsong(T,sky,scene,camera){
    add(x+dx*l,y+h,z+dz*l,light,.41,part);
    ix.push(k,k+1,k+3,k+3,k+1,k+4,k,k+3,k+2,k+2,k+3,k+4);
   }
-  if(kind===0)for(let j=0;j<8;j++){
+  if(kind===0)for(let j=0;j<plantCount(8);j++){
    const a=j*2.4+.42*rng(),h=.098+.78*rng(),l=(1-.55*h)*(.53+.45*rng());
    blade(0,0,0,a,.102+.119*rng(),l,h,.21,0,.7+.3*rng());
   }
-  if(kind===1)for(let j=0;j<4;j++){
+  if(kind===1)for(let j=0;j<plantCount(4);j++){
    const a=j*2.4,dx=cos(a),dz=sin(a),l=.38+.62*rng(),h=.96-.66*l;
    const span=t=>h*t+.34*sin(t*2.74);
    let u;
@@ -827,7 +827,7 @@ function* growBellsong(T,sky,scene,camera){
      blade(x,y,z,a+d*(1.34-.54*t),.041*(1.24-.55*t),(.24-.12*t)*(.75+.32*rng()),.2-.25*t,.021,0,.66+t*.32);
    }
   }
-  if(kind===2)for(let j=0;j<2;j++){
+  if(kind===2)for(let j=0;j<plantCount(2);j++){
    const a=j*2.4,l=.13+.59*rng(),h=.5+.63*rng(),x=l*cos(a),z=l*sin(a);
    blade(.66*x,0,.66*z,a,.024,.34*l,h,0,.6,1);
    for(let k=0;k<6;k++){

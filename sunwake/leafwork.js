@@ -218,14 +218,14 @@ function branchForm(T,type){
   const coarse=matchMedia('(pointer:coarse)').matches;
   // The middle sprays stay in place under the fine ones. A small
   // fraction of the triangle cost keeps the outer contour much farther out.
-  const count=veil?(shrub?4:coarse?5:6):detail?(shrub?5:coarse?6:8):shrub?5:6;
+  const count=plantCount(veil?(shrub?4:coarse?5:6):detail?(shrub?5:coarse?6:8):shrub?5:6);
   for(let j=0;j<count;j++){
    const t=(j+.21+.36*r())/count;
    const a=j*2.399+.48*r()+(veil?3.85:detail?1.7:0),dx=cos(a),dz=sin(a);
    const y=shrub?-.425:-.093;
    const reach=(shrub?.48:.568)*(1-.683*t*t)*(.87+.24*r());
    const rise=(shrub?.51+.422*t:-.059+.771*t)+.127*(r()-.5);
-   const width=(shrub?.263:.321)*(.83+.28*r())*(1-.22*t)*(veil?1.22:1);
+   const width=(shrub?.263:.321)*(.83+.28*r())*(1-.22*t)*(veil?1.22:1)*(phonePlants?1.28:1);
    const roll=.51*sin(4*a)+.39*(r()-.5),bow=(shrub?.133:.097)+.056*r();
    // Twist around the midrib. The gently drooping margins cross the
    // next layer instead of forming a horizontal disc in the distance.
@@ -244,7 +244,7 @@ function branchForm(T,type){
     for(let i=0;i<4;i++)faces.push(k,k+1+i,k+1+(i+1)%4);
     continue;
    }
-   const rows=detail?3:1;
+   const rows=detail?(phonePlants?2:3):1;
    for(let i=0;i<=rows;i++)for(const sign of [-1,1]){
     const v=i/rows,n=point(...pointAt(v,sign),sign*.5+.5,v,0,v);
     if(i&&sign===1)faces.push(n-3,n-2,n,n-3,n,n-1);
@@ -281,11 +281,11 @@ function branchForm(T,type){
    faces.push(base,left,mid,mid,left,tip,base,mid,right,right,mid,tip);
   }
  }else if(type<=3||type===14){
-  const count=type===14?8:fine?14:13;
+  const count=plantCount(type===14?8:fine?14:13);
   for(let j=0;j<count;j++){
    const t=(j+.43)/count,a=j*2.399+.4*r()+(type===14?1.39:0),h=.47-.616*t;
    const L=(.076+.457*t)*(.84+.27*r());
-   limb(0,h,0,a,L,-.038-t*.17,.037+r()*.075,L*(fine?.59:.85),
+   limb(0,h,0,a,L,-.038-t*.17,.037+r()*.075,L*(fine?.59:.85)*(phonePlants?1.24:1),
         (r()-.5)*1.12,1,fine||type===14?2:1);
   }
  }else if(type===4){
@@ -300,16 +300,17 @@ function branchForm(T,type){
     const half=(.207-.093*t*t)*side;
     return [x+half*cos(a),.49-t*len+.022*side*sin(t*5),z+half*sin(a)];
    };
-   for(let i=0;i<=3;i++){
-    const t=i/3;
+   const steps=phonePlants?2:3;
+   for(let i=0;i<=steps;i++){
+    const t=i/steps;
     for(const side of [-1,1]){
      const k=point(...pt(t,side),u+(1+side)/6,t,2,t);
      if(i&&side===1)faces.push(k-3,k-2,k-1,k-1,k-2,k);
     }
    }
-   for(let i=0;i<1;i++){
+   if(!phonePlants||j===0||j===3){
     const t=.132+.43*r(),[x,y,z]=pt(t,0);
-    const d=(j+i)%2?-1:1,l=.078+.053*r(),tilt=.032+.041*r();
+    const d=j%2?-1:1,l=.078+.053*r(),tilt=.032+.041*r();
     const edge=(f,v,fold)=>point(x+f*d*l+v*.047,y-f*tilt+v*.034*d,z+f*l*.63+fold,v,f,7,t+f*.08);
     const a=edge(0,0,0),b=edge(.38,1,0),m=edge(.41,0,.037),c=edge(.38,-1,0),e=edge(1,0,-.022);
     faces.push(a,b,m,b,e,m,a,m,c,m,e,c);
@@ -317,28 +318,30 @@ function branchForm(T,type){
   }
  }else if(type===5){
   // Upright fern fans and low coppice.
-  for(let j=0;j<9;j++){
-   const a=j*2.4,t=j/9;
+  const count=plantCount(9);
+  for(let j=0;j<count;j++){
+   const a=j*2.4,t=j/count;
    limb(0,-.36,0,a,.49-.26*t,.27+t*.53,.14,.11+r()*.089,(r()-.5)*1.35,0,3);
   }
  }else if(type===10){
   // Sorrel, hosta and canyon rosettes. Two rows of bent leaves, each
   // one creased down its centre. Growth habit comes from the root.
-  for(let i=0;i<10;i++){
+  for(let i=0;i<plantCount(10);i++){
    const a=i*2.4+.36*r(),x=cos(a),z=sin(a);
-   const h=.17+.62*r(),len=(1-.62*h)*(.47+.31*r()),w=.118+.127*r();
+   const h=.17+.62*r(),len=(1-.62*h)*(.47+.31*r()),w=(.118+.127*r())*(phonePlants?1.19:1);
    const tip=(t,d,fold)=>point(t*len*x-d*w*z,h*t+fold,t*len*z+d*w*x,d,t,7,t);
    const k=tip(0,0,0),l=tip(.46,1,.13),m=tip(.51,0,.2),q=tip(.54,-1,.11),end=tip(1,0,-.018);
    faces.push(k,l,m,m,l,end,k,m,q,m,end,q);
   }
  }else if(type===7){
   // Pinnae follow the arch of the rachis, in opposing tapered leaflets.
-  for(let i=0;i<5;i++){
+  const steps=phonePlants?4:7;
+  for(let i=0;i<(phonePlants?4:5);i++){
    const a=i*2.4,X=cos(a),Z=sin(a),L=.31+.17*r(),H=.42+.24*r();
    const tip=(t,d,s,side)=>point(X*(t*L+s)-Z*d,H*t+.27*sin(t*PI)+.27*Math.abs(d),Z*(t*L+s)+X*d,0,0,6,.6*t+.4*side);
    let prev;
-   for(let j=0;j<=7;j++){
-    const t=j/7,b=.007-.004*t,n=tip(t,-b,0,0);
+   for(let j=0;j<=steps;j++){
+    const t=j/steps,b=.007-.004*t,n=tip(t,-b,0,0);
     tip(t,b,0,0);
     if(j){
      faces.push(prev,prev+1,n,n,prev+1,n+1);
@@ -354,7 +357,7 @@ function branchForm(T,type){
  }else{
   // Garden clusters and meadow pairs share the same folded petals,
   // leaves and stamens. Keep the cluster intact throughout a flyby.
-  const count=type===11?2:3,roll=random(78953);
+  const count=plantCount(type===11?2:3),roll=random(78953);
   for(let j=0;j<count;j++){
    const a=j*2.4,d=.12+.32*roll(),x=cos(a)*d,z=sin(a)*d,H=.44+roll()*.37,y=H-.42;
    const ax=x*.37,az=z*.37;
@@ -366,7 +369,7 @@ function branchForm(T,type){
     const o=leaf(0,0),l=leaf(.33,-.83),r=leaf(.37,.86),u=leaf(.68,-.97),v=leaf(.67,.89),t=leaf(1,0);
     faces.push(o,l,r,l,u,r,r,u,v,u,t,v);
    }
-   const R=.091+.061*roll();
+   const R=(.091+.061*roll())*(phonePlants?1.16:1);
    const core=point(x,y,z,0,0,3,.22);
    for(let i=0;i<6;i++){
     const angle=a+i*TAU/6,dx=cos(angle),dz=sin(angle),lift=.18+.26*roll()+.16*sin(angle+j);

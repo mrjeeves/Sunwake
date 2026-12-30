@@ -1,9 +1,11 @@
 // Repeatable, offline moving-camera comparison. Results are per submitted frame
 // including the shadow and reflection passes. No release output is touched.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
-const label=process.argv[2]||'woods',phone=process.argv.includes('phone');
+const label=process.argv[2]||'woods',tablet=process.argv.includes('tablet'),portrait=process.argv.includes('portrait');
+const phone=!tablet&&(portrait||process.argv.includes('phone')),touch=tablet||phone;
 const src=process.env.BASE?fs.readFileSync(process.env.BASE,'utf8'):require('../sunwake/build.cjs');
 function rig(){
+ window.plantProfile=()=>[phonePlants,matchMedia('(pointer:coarse)').matches];
  const raf=requestAnimationFrame;window.requestAnimationFrame=fn=>fn===tick?0:raf(fn);
  sound=false;resize();draw();
  const {renderer:r,sky,scene,U}=world,gl=r.getContext(),info=r.info;
@@ -18,7 +20,9 @@ function rig(){
   if(Number.isFinite(before)&&!Number.isFinite(info.render.triangles))
    throw Error('Invalid draw '+[obj.name,geo.instanceCount,geo._maxInstanceCount,geo.attributes.stand?.count,geo.index?.count].join('/'));
   if(count){
-   const key=obj.name.startsWith('Garden ')?obj.name.slice(7):names.get(mat)||obj.name==='Crown shadows'&&'shadow'||'other';
+   const key=obj.name.startsWith('Garden ')?obj.name.slice(7):
+    /^Bellsong (grass|flowers|ferns|sorrel|boughs|cascades)/.test(obj.name)?obj.name:
+    names.get(mat)||obj.name==='Crown shadows'&&'shadow'||'other';
    count[key]=(count[key]||0)+info.render.triangles-before;
   }
  };
@@ -167,7 +171,8 @@ function rig(){
   if(coverage.some(n=>n<12||n>69))throw Error('Check leaf detail '+coverage);
   const seeds=new Map();
   const mobile=matchMedia('(pointer:coarse)').matches;
-  const budget=mobile?[3,5,10,26,65,145]:[3,5,11,36,98,221];
+  const small=mobile&&Math.min(screen.width,screen.height)<600;
+  const budget=small?[2,2,5,13,32,73]:mobile?[3,5,10,26,65,145]:[3,5,11,36,98,221];
   const shader=scene.getObjectByName('Garden meadow0').material;
   if(shader.uniforms.comb||scene.getObjectByName('Garden drifts'))throw Error('Grass prints still enabled');
   const cells=new Set();
@@ -210,7 +215,7 @@ function rig(){
    if(angles.size!==(clover?3:1))throw Error('Incomplete clover or overlapping blades');
   }
   // Both cluster sizes must have leaves, cupped petals and raised centres.
-  for(const [name,count] of [['flowers',3],['florets',2]]){
+  for(const [name,count] of [['flowers',small?2:3],['florets',small?1:2]]){
    const {brush}=scene.getObjectByName('Garden '+name).geometry.attributes;
    let stamens=0;
    for(let i=0;i<brush.count;i++)if(brush.getZ(i)===4)stamens++;
@@ -324,6 +329,14 @@ function rig(){
   }
   for(const q of pending)gl.deleteQuery(q);
   const totals=Object.fromEntries(Object.entries(count).map(([key,v])=>[key,round(v/n)]));count=null;
+  // Count submitted foliage triangles separately from terrain, water,
+  // distant silhouettes and shadows. Include the custom creek pass.
+  const foliage={grass:0,crowns:0,herbs:0};
+  for(const [key,value] of Object.entries(totals)){
+   if(/^(meadow|Bellsong grass)/.test(key))foliage.grass+=value;
+   if(/^(bough|tips|fir|needles|ivy|shrubs|shoots|sprays|brush|fans|Bellsong boughs|Bellsong cascades)$/.test(key))foliage.crowns+=value;
+   if(/^(fern|flowers|bracken|sorrel|florets|Bellsong sorrel|Bellsong ferns|Bellsong flowers)$/.test(key))foliage.herbs+=value;
+  }
   const [interval,submit,triangles,calls,plants]=rows[0].map((_,k)=>summarize(rows.map(r=>r[k])));
   window.pose=(d,alt,pitch,turn=0,side=0,orbit=null)=>{
    info.reset(); // advance Three's upload frame even when counters are paused
@@ -348,7 +361,7 @@ function rig(){
    }
    return {...samples,triangles:info.render.triangles,gl:gl.getError()};
   };
-  return {id,high,interval:stress?undefined:interval,submit,plants,triangles,calls,
+  return {id,high,interval:stress?undefined:interval,submit,plants,triangles,calls,foliage,
     ...(stress?{batch:summarize(batch)}:{gpu:summarize(gpu),totals}),gl:gl.getError()};
  };
 }
@@ -358,12 +371,14 @@ function rig(){
   const html=src.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
    .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
    .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
-  const p=await b.newPage({viewport:phone?{width:844,height:390}:{width:1280,height:768},deviceScaleFactor:phone?2:1,isMobile:phone,hasTouch:phone,offline:true});
+  const viewport=tablet?{width:1024,height:768}:portrait?{width:390,height:844}:phone?{width:844,height:390}:{width:1280,height:768};
+  const p=await b.newPage({viewport,deviceScaleFactor:touch?2:1,isMobile:touch,hasTouch:touch,offline:true});
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,450))});
   p.on('console',m=>{if(m.type()==='error'||m.text().includes('GL_INVALID')){errors.push(m.text().slice(-900));console.log(errors.at(-1))}});
   await p.route('https://canopy.test/',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('https://canopy.test/');
   await p.click('#go');await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
   console.log(await p.evaluate(()=>device()));
+  if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>plantProfile()),[phone,touch]);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,10]);
   if(process.env.ADAPT)console.log('Field distance',await p.evaluate(()=>tuneField()));
   const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];

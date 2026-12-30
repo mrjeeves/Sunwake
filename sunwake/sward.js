@@ -18,6 +18,11 @@ const fieldSurface=`
 // Shared by the ground, woodland and garden passes. Rank is fixed at
 // planting, so the fade travels across a patch without forming a ring.
 const plantRankMin=.72,fullGrass=.69,grassReach=1+fullGrass;
+// Fix mesh density for the lifetime of the scene. Use the device's
+// short edge so rotating a phone or resizing a desktop window never
+// replants the meadow. Tablets retain the existing touch profile.
+const phonePlants=matchMedia('(pointer:coarse)').matches&&min(window.screen.width,window.screen.height)<600;
+const plantCount=n=>phonePlants?round(n*.5):n;
 const plantBands=mobile=>mobile?{body:20,fine:14}:{body:25,fine:17};
 const plantBodyFloor=.22,plantFineFloor=.62;
 function plantFade(distance2,base,rank){
@@ -291,6 +296,12 @@ function meadowBlades(T,sky,scene,batches){
  const plots=mobile?
   [[110,3,.05,2048],[60,5,.039,1024],[42,10,.032,640],[28,26,.028,320],[bands.body,65,.023,192],[bands.fine,145,.021,96]]:
   [[134,3,.047,4096],[73,5,.038,2048],[52,11,.031,896],[35,36,.026,448],[bands.body,98,.022,256],[bands.fine,221,.019,128]];
+ // 127 instead of 254 tips per full phone patch. Keep every layer
+ // and use slightly wider blades to avoid gaps across the underpaint.
+ if(phonePlants){
+  const tips=[2,2,5,13,32,73];
+  plots.forEach((plot,i)=>{plot[1]=tips[i];plot[2]*=1.18});
+ }
  const stretch=[1,1,1.12,1.44,grassReach,grassReach];
  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,lanes,apron:sky.terrain.uniforms.apron,rootRange:{value:1}},
   defines:{FINE_RANGE:plots[5][0].toFixed(1),INNER_RANGE:plots[4][0].toFixed(1)},
@@ -479,7 +490,9 @@ function meadowBlades(T,sky,scene,batches){
   const p=[],q=[],indices=[],outer=[];
   for(let j=0;j<count;){
    const [x,z]=plant(),angle=r()*TAU,seed=r();
-   const clover=i>0&&j+3<=count&&j%(i<4?9:15)===0;
+   // Keep whole three-leaf clovers, but reserve the sparsest phone
+   // layers for blades that can simplify to one triangle at distance.
+   const clover=i>=(phonePlants?3:1)&&j+3<=count&&j%(!phonePlants&&i<4?9:15)===0;
    const w=clover?.13:width*(.71+.59*r());
    for(let n=0;n<(clover?3:1);n++,j++){
     const k=p.length/3,turn=clover?2*TAU+angle+TAU/3*n:angle;
