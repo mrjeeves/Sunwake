@@ -2,11 +2,12 @@
 // Draw the crowns on the coarse terrain grid with the same ink as the last
 // individual tree layer. Only update the batch when a tile enters or leaves.
 function ridgeForest(T,sky,scene){
+ const ridgeEnd={value:0};
  const material=new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron:sky.terrain.uniforms.apron},
+  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron:sky.terrain.uniforms.apron,ridgeEnd},
   vertexShader:sky.common+`
    attribute vec4 stand,hue;
-   uniform float apron;
+   uniform float apron,ridgeEnd;
    uniform vec2 chartOffset;
    varying vec3 tint,ridgeMist;
    varying vec2 st,uvTree;
@@ -16,12 +17,16 @@ function ridgeForest(T,sky,scene){
     vec3 look=hub-cameraPosition;
     float range=length(look.xz),d=length(look);
     look/=max(.01,d);
-    // Meet the outgoing crowns before the detailed terrain sinks. Keep
-    // the full skyline until atmospheric perspective has taken it away.
-    opacity=smoothstep(137.,155.,range+min(apron,45.))*(1.-smoothstep(335.,370.,d));
+    // Stagger the outer edge by world root, independent of which tile
+    // or camera angle first brought this tree into view.
+    float end=ridgeEnd-20.*fract(dot(stand.xz,vec2(.754878,.56984)));
+    float veil=1.-smoothstep(end-64.,end,d);
+    opacity=smoothstep(137.,155.,range+min(apron,45.))*veil;
     if(opacity<.01){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=floor(hue.w),fir=1.-step(.5,abs(3.-kind));
-    float h=stand.w;
+    // Even faint silhouettes write depth. Ease that footprint up from
+    // the root only in the faintest part of the far fade.
+    float h=stand.w*smoothstep(0.,.32,veil);
     vec2 right=normalize(vec2(-look.z,look.x)+.0001);
     float wide=.44+fract(hue.w);
     hub.y-=1.4;
@@ -137,10 +142,13 @@ function ridgeForest(T,sky,scene){
    mesh.geometry.ridge=new Float32Array(roots);
   }
  }
- const geo=new T.InstancedBufferGeometry(),sphere=new T.Sphere();
- geo.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3));
- geo.setIndex([0,1,2,2,1,3]);
- const forest=new T.Mesh(geo,material);
+ function ridgeGeometry(){
+  const geo=new T.InstancedBufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3));
+  geo.setIndex([0,1,2,2,1,3]);
+  return geo;
+ }
+ const forest=new T.Mesh(ridgeGeometry(),material),sphere=new T.Sphere();
  forest.name='Garden ridge';forest.renderOrder=.8;
  forest.frustumCulled=false;forest.visible=false;scene.add(forest);
  let table,count=0,dirty=false;
@@ -150,7 +158,7 @@ function ridgeForest(T,sky,scene){
   sphere.copy(boundingSphere).applyMatrix4(mesh.matrixWorld);sphere.radius+=12;
   if(!frustum.intersectsSphere(sphere))return;
   const d=(sphere.center.x-eye.x)**2+(sphere.center.z-eye.z)**2;
-  if(d>(360+sphere.radius)**2)return;
+  if(d>(ridgeEnd.value+sphere.radius)**2)return;
   if(selected[count]!==ridge){selected[count]=ridge;dirty=true}
   count++;
  }
@@ -162,8 +170,14 @@ function ridgeForest(T,sky,scene){
   dirty=false;
   let size=0;
   for(const data of selected)size+=data.length;
+  let geo=forest.geometry;
   if(!table||table.array.length<size){
-   if(table){geo.dispose();delete geo._maxInstanceCount}
+   // Three caches uploads by geometry for the frame. A larger table
+   // needs a new binding even if a second view draws in the same frame.
+   if(table){
+    geo.dispose();
+    geo=forest.geometry=ridgeGeometry();
+   }
    const floats=2**Math.ceil(Math.log2(max(8192,size)));
    table=new T.InstancedInterleavedBuffer(new Float32Array(floats),8,1).setUsage(T.DynamicDrawUsage);
    geo.setAttribute('stand',new T.InterleavedBufferAttribute(table,4,0));
@@ -174,7 +188,7 @@ function ridgeForest(T,sky,scene){
   geo.instanceCount=offset/8;
   table.updateRange.offset=0;table.updateRange.count=offset;table.needsUpdate=true;
  }
- return {seed,gather,flush};
+ return {seed,gather,flush,ridgeEnd};
 }
 
 // Static wood uses one indexed mesh per terrain tile. Keeping actual

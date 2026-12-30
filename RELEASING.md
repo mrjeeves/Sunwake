@@ -32,6 +32,8 @@ Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across
 
 Set `HD=1` for a 1920 by 1080 desktop viewport. The canopy test reports median, 95th and 99th percentile times in milliseconds. The late count allows 0.3 ms of timer jitter above the 30 FPS budget. The test checks that distant tree roots match the planting grid, clear the tracks and include both narrow and wide crowns beyond 210 units in Marigold and Copper Woods. For repeatable views after streaming, set `ZONES=6`, `HD=1`, `SHOTS=1` and `VIEWS=6-meadow,6-margin,6-ridge`.
 
+With `ZONES=6` and `TREELINE=1`, the canopy test measures the ridge shader against two backgrounds on approach and retreat. It checks the fade, stagger between trees, inner silhouette and quality changes. Repeat with `TIER=2` and the phone profile to start at minimum draw distance.
+
 The canopy test also follows individual flowers from partial visibility into the foreground. Their roots and dimensions must stay fixed as they come into view. Set `SURVEY=1` with Marigold enabled to check for sharp depressions and steep banks in the pasture. Use `VIEWS=6-downs,6-slope,6-orchards,6-fields` with the screenshot options above to inspect those hills.
 
 Set `SPRINGS=1` in the ten-zone canopy test to check the island water connections, spring courses, hillside foundations and beacons. For Marigold use `VIEWS=6-headwater,6-riverbend,6-upland` to see the flower island, its outlet and the hillside garden.

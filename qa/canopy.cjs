@@ -160,6 +160,84 @@ function rig(){
   return {checked,flowers:samples.length,roots,leaves:leaves.size,shrubs:shrubs.size,far,broad,narrow};
  };
  window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
+ // Measure a single distant tree over black and white. Their difference
+ // recovers coverage after the actual atlas, fog, depth and blend operations.
+ window.checkTreeline=()=>{
+  const T=window.THREE,tree=scene.getObjectByName('Garden ridge'),tier=sky.quality;
+  const view=new T.OrthographicCamera(-6,6,9,-3,.1,500),patch=new T.Scene();
+  const geo=new T.InstancedBufferGeometry(),offset=U.chartOffset.value;
+  geo.setAttribute('position',tree.geometry.attributes.position.clone());
+  geo.setIndex(tree.geometry.index.clone());
+  const root=new T.InstancedBufferAttribute(new Float32Array([offset.x,0,offset.y,8]),4);
+  geo.setAttribute('stand',root);
+  geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([.2,.5,.1,1.62]),4));
+  geo.instanceCount=1;
+  const sample=new T.Mesh(geo,tree.material),target=new T.WebGLRenderTarget(48,48);
+  sample.frustumCulled=false;patch.add(sample);patch.background=new T.Color();
+  const dark=new Uint8Array(48*48*4),light=dark.slice();
+  function measure(d,x=0){
+   root.setX(0,offset.x+x);root.needsUpdate=true;view.position.set(x,0,d);
+   for(const bytes of [dark,light]){
+    patch.background.setHex(bytes===dark?0:0xffffff);
+    info.reset();r.setRenderTarget(target);r.render(patch,view);
+    r.readRenderTargetPixels(target,0,0,48,48,bytes);
+   }
+   r.setRenderTarget(null);
+   let peak=0,area=0;
+   for(let i=0;i<dark.length;i+=4){
+    const alpha=255+dark[i]-light[i];
+    peak=max(peak,alpha);if(alpha>2)area++;
+   }
+   return {peak,area};
+  }
+  const edge=sky.ridges.ridgeEnd;
+  let terrain;
+  scene.traverseVisible(obj=>{if(obj.geometry?.ridge)terrain=obj.parent});
+  const tiles=()=>new Set(terrain.children.map(m=>m.geometry?.ridge).filter(Boolean));
+  let loaded=tiles(),changes=0;
+  function checkBoundary(roots){
+   changes++;
+   for(let i=0;i<roots.length;i+=8){
+    const dx=roots[i]-offset.x-g.coast.x,dz=roots[i+2]-offset.y+g.coast.s;
+    if(hypot(dx,dz)<edge.value)throw Error('Streamed a visible stand');
+   }
+  }
+  function settle(q){
+   sky.quality=q;
+   const goal=370-q*32;
+   for(let n=0;n<70&&edge.value!==goal;n++){
+    const before=edge.value;
+    time+=.05;info.reset();draw();
+    if(abs(edge.value-before)>1.001||abs(edge.value-goal)>=abs(before-goal))
+     throw Error('Horizon jumped or stalled '+[before,edge.value,goal]);
+    const next=tiles();
+    for(const data of loaded)if(!next.has(data))checkBoundary(data);
+    for(const data of next)if(!loaded.has(data))checkBoundary(data);
+    loaded=next;
+   }
+   if(edge.value!==goal)throw Error('Horizon did not settle');
+  }
+  try{
+   settle(tier);
+   const full=measure(180);
+   if(full.peak<254||!full.area||measure(146).area!==full.area)throw Error('Resized inner silhouette');
+   const poses=Array.from({length:23},(_,i)=>edge.value-4*i);
+   const weights=poses.map(d=>measure(d).peak);
+   if(weights[0]||weights.at(-1)!==255||measure(poses.at(-1)).area!==full.area)
+    throw Error('Incomplete horizon fade '+weights);
+   if(Math.abs(measure(edge.value-42,1).peak-weights[10])<8)throw Error('Synchronous stand');
+   for(let i=weights.length-1;i>=0;i--){
+    if(measure(poses[i]).peak!==weights[i]||i&&(weights[i]<weights[i-1]||weights[i]-weights[i-1]>26))
+     throw Error('Abrupt or directional horizon fade '+weights);
+   }
+   // Exercise a budget change while holding the camera still. An entire
+   // quality tier must never appear or disappear in a single frame.
+   const start=edge.value;
+   settle(1);settle(tier?0:2);settle(tier);
+   if(!changes||edge.value!==start||gl.getError())throw Error('Horizon failed to recover');
+   return {tier,start,changes,weights};
+  }finally{sky.quality=tier;r.setRenderTarget(null);geo.dispose();target.dispose()}
+ };
  // Project a patch of receivers through the game's actual visibility shader.
  // Keep this separate from timed frames. The readbacks stall the GPU.
  window.inspectWater=()=>{
@@ -551,6 +629,8 @@ function rig(){
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
      }
     }
+    if(process.env.TREELINE&&high&&id===6&&!process.env.BASE)
+     console.log('Treeline',JSON.stringify(await p.evaluate(()=>checkTreeline())));
     assert.deepEqual(errors,[]);
    }
   }

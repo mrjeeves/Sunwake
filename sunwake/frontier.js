@@ -132,7 +132,7 @@ function highlands(T,sky,group,id){
  // Beyond the trees we can read a whole valley. These shelves sample
  // the original world grid every six metres, without any extra islands.
  // The low-detail ring batches four neighbouring tiles per draw.
- const farSize=2*size;
+ const farSize=2*size,horizonRadius=()=>392-32*sky.quality;
  function skyline(i,j,origin,top){
   const pos=[],col=[],meadow=[],climate=[],faces=[],nx=farSize/6+1;
   const ids=new Uint8Array(nx*nx);
@@ -528,7 +528,7 @@ function highlands(T,sky,group,id){
   const origin=origins[next],saved=bayJournal(next).position;
   const {x,s}=saved&&[saved.x,saved.s].every(Number.isFinite)&&abs(saved.x)<10000&&abs(saved.s)<10000?saved:waters[next].dock;
   const top=(x,s)=>worldGround(x+origin.x-6,s+origin.s-35);
-  const X=x+origin.x,S=s+origin.s,half=farSize*.5,range=392-32*sky.quality;
+  const X=x+origin.x,S=s+origin.s,half=farSize*.5,range=horizonRadius();
   for(let i=floor((X-range)/farSize);i<=floor((X+range)/farSize);i++)
    for(let j=floor((S-range)/farSize);j<=floor((S+range)/farSize);j++){
     const dx=max(0,abs((i+.5)*farSize-X)-half),ds=max(0,abs((j+.5)*farSize-S)-half);
@@ -593,6 +593,10 @@ function highlands(T,sky,group,id){
  // A recentre drops any unfinished generator before changing coordinates.
  let lastX=Infinity,lastS=Infinity,waiting=[],lastQuality=-1;
  const apron=sky.terrain.uniforms.apron;
+ // Keep the tree fade inside the loaded ring, even between 13-unit
+ // streaming updates. Load before fading in, fade out before unloading.
+ const ridgeEnd=sky.ridges.ridgeEnd,margin=22;
+ let lastRange=0,lastTime=time;
  function stream(x,s){
   if(!waiting.length){apron.value=0;return}
   const deadline=performance.now()+3;
@@ -611,11 +615,15 @@ function highlands(T,sky,group,id){
  function update(x,s){
   fleet.draw(x,s);
   lights.visible=abs(edgeDistance(x,s))<133;
-  if(hypot(x-lastX,s-lastS)<13&&lastQuality===sky.quality){
+  const target=horizonRadius(),step=20*clamp(time-lastTime,0,.05);
+  lastTime=time;
+  ridgeEnd.value=lastRange?clamp(target-margin,ridgeEnd.value-step,ridgeEnd.value+step):target-margin;
+  const range=ridgeEnd.value>target-margin?lastRange:target;
+  if(hypot(x-lastX,s-lastS)<13&&lastQuality===sky.quality&&lastRange===range){
    stream(x,s);
    return;
   }
-  lastX=x;lastS=s;waiting=[];lastQuality=sky.quality;
+  lastX=x;lastS=s;waiting=[];lastQuality=sky.quality;lastRange=range;
   const wanted=new Set(),radius=202;
   for(let i=floor((x-radius)/size);i<=floor((x+radius)/size);i++)
    for(let j=floor((s-radius)/size);j<=floor((s+radius)/size);j++){
@@ -637,7 +645,7 @@ function highlands(T,sky,group,id){
   // Bring the nearest parts of the extended ring in first.
   waiting.sort((a,b)=>b.d-a.d);
   stream(x,s);
-  const horizon=new Set(),range=392-32*sky.quality,half=farSize*.5,X=x+origin.x,S=s+origin.s;
+  const horizon=new Set(),half=farSize*.5,X=x+origin.x,S=s+origin.s;
   for(let i=floor((X-range)/farSize);i<=floor((X+range)/farSize);i++)
    for(let j=floor((S-range)/farSize);j<=floor((S+range)/farSize);j++){
     const dx=max(0,abs((i+.5)*farSize-X)-half),ds=max(0,abs((j+.5)*farSize-S)-half);
