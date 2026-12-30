@@ -517,7 +517,7 @@ function makeWorld(){
   a.wingTracks=wakeLines(glider,camera,g.coast?g.coast.miles:road,camD,home);
   p.setFromMatrixPosition(plane.matrixWorld);
   U.skimmer.value.set(p.x,p.z,f.sine,-f.c);
-  partMeadow(p,time,g.bay&&!home?region.id:null,mode==='fly'&&plane.visible&&!a.paper);
+  partMeadow(p,g.bay?.grassTime??0,g.bay&&!home?region.id:null,mode==='fly'&&plane.visible&&!a.paper);
   // The chase target is at negative view Z. During a portrait, send the
   // positive distance to the speaker instead so foliage clears the shot.
   U.pilotView.value.set(0,0,a.closeUp?camD:0);

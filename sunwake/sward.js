@@ -32,6 +32,10 @@ function meadowRange2(horizontal,dy){
 const wakeSize=128,wakeDensity=4,wakeSpan=wakeSize/wakeDensity,wakeRadius=.58;
 function grassTrail(T,U,ground=localGround){
  const ink=new Uint8Array(wakeSize*wakeSize*4);
+ // Keep each stamp on the CPU so easing never compounds byte rounding.
+ // Zero pressure in the rolling texture also retires its saved stamp.
+ const fresh=new Uint8Array(ink.length),touched=new Float32Array(ink.length/4);
+ const recovery=skyDaySeconds*10/(24*60);
  const map=new T.DataTexture(ink,wakeSize,wakeSize,T.RGBAFormat);
  map.minFilter=map.magFilter=T.LinearFilter;
  map.wrapS=map.wrapT=T.RepeatWrapping;
@@ -39,7 +43,28 @@ function grassTrail(T,U,ground=localGround){
  const centre=new T.Vector3(),last=new T.Vector3();
  U.grassWake={value:map};U.wakeCentre={value:centre};
  const mask=wakeSize-1,half=wakeSize/2;
- let chart,cx=0,cz=0,clock=-1,pressure=0;
+ let chart,cx=0,cz=0,clock=-1,pressure=0,nextGrowth=0,recovering=false;
+ function remaining(k,now){
+  return round(fresh[k+3]*ramp(recovery,0,now-touched[k>>2]));
+ }
+ function regrow(now){
+  let changed=false;
+  recovering=false;
+  for(let k=0;k<ink.length;k+=4){
+   if(!ink[k+3])continue;
+   const strength=remaining(k,now);
+   if(strength)recovering=true;
+   if(strength===ink[k+3])continue;
+   // Bend and ground height are premultiplied by pressure for filtering.
+   const scale=strength/fresh[k+3];
+   ink[k]=round(fresh[k]*scale);
+   ink[k+1]=round(fresh[k+1]*scale);
+   ink[k+2]=round(fresh[k+2]*scale);
+   ink[k+3]=strength;
+   changed=true;
+  }
+  return changed;
+ }
  function slide(x,z,above){
   const X=floor(x*wakeDensity),Z=floor(z*wakeDensity);
   if(!centre.z)ink.fill(0);
@@ -60,7 +85,8 @@ function grassTrail(T,U,ground=localGround){
  }
  // Rasterise the swept segment, not a string of frame samples. Retain
  // the strongest bend at crossings so the stroke has clean edges.
- function press(a,b,start,end){
+ function press(a,b,start,end,now,holding=false){
+  let changed=false;
   const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
   const inv=len2>1e-7?1/sqrt(len2):0;
   const left=floor((min(a.x,b.x)-wakeRadius)*wakeDensity),right=floor((max(a.x,b.x)+wakeRadius)*wakeDensity);
@@ -71,25 +97,40 @@ function grassTrail(T,U,ground=localGround){
    let u=x-dx*t,v=z-dz*t;
    const strength=round(255*mix(start,end,t)*ramp(wakeRadius*wakeRadius,.006,u*u+v*v));
    const k=((j&mask)*wakeSize+(i&mask))*4;
-   if(!strength||ink[k+3]>strength)continue;
+   if(!strength||(ink[k+3]>strength&&remaining(k,now)>strength))continue;
+   touched[k>>2]=now;
+   if(holding&&ink[k+3]===strength&&fresh[k+3]===strength)continue;
    // A little drag along the stroke keeps its centre pressed too.
    u+=.09*dx*inv;v+=inv?.09*dz*inv:.07;
    const bend=.5/sqrt(.003+u*u+v*v);
-   ink[k]=round(strength*(.5+u*bend));
-   ink[k+1]=round(strength*(.5+v*bend));
-   ink[k+2]=round(strength*clamp(mix(a.y,b.y,t)/64,0,1));
-   ink[k+3]=strength;
+   fresh[k]=ink[k]=round(strength*(.5+u*bend));
+   fresh[k+1]=ink[k+1]=round(strength*(.5+v*bend));
+   fresh[k+2]=ink[k+2]=round(strength*clamp(mix(a.y,b.y,t)/64,0,1));
+   fresh[k+3]=ink[k+3]=strength;
+   changed=true;
   }
+  if(changed)recovering=true;
+  return changed;
  }
  return (at,now,id,drawing=true)=>{
   if(chart!==id||now<clock){
-   centre.z=0;pressure=0;chart=id;
+   centre.z=0;pressure=0;chart=id;recovering=false;nextGrowth=now+.2;
+  }
+  const dt=now-clock,jump=last.distanceToSquared(at);
+  clock=now;
+  const holding=drawing&&pressure&&jump<.0004;
+  // Five small steps per second. Keep just the contact patch pressed
+  // during a hover and let the rest recover, even during cutaways.
+  if(centre.z&&recovering&&now>=nextGrowth){
+   nextGrowth=now+.2;
+   const refreshed=holding&&press(last,last,pressure,pressure,now,true);
+   if(regrow(now)||refreshed)map.needsUpdate=true;
+   if(!recovering)centre.z=0;
   }
   // During a cutaway the visible paper can be in camera coordinates.
   if(id==null||!drawing){pressure=0;return}
-  const jump=last.distanceToSquared(at),dt=now-clock;
+  if(holding)return;
   if(jump>=wakeSpan*wakeSpan){centre.z=0;pressure=0}
-  if(pressure&&jump<.0004)return;
   const above=at.y-ground(id,at.x,-at.z);
   // A higher, lighter pass must never erase a low stroke underneath.
   const weight=ramp(1.2,.48,abs(above));
@@ -98,11 +139,11 @@ function grassTrail(T,U,ground=localGround){
    const moved=slide(at.x,at.z,above);
    if(weight){
     const linked=pressure&&dt<=.25&&jump<(.45+24*dt)**2;
-    press(linked?last:at,at,linked?pressure:weight,weight);
+    press(linked?last:at,at,linked?pressure:weight,weight,now);
    }
    if(weight||moved)map.needsUpdate=true;
   }
-  pressure=weight;last.copy(at);clock=now;
+  pressure=weight;last.copy(at);
  };
 }
 const grassAir=`

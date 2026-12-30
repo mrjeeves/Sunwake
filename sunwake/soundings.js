@@ -172,7 +172,7 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null){
  if(!pass){controls.reset();listen();world.draw.prime()}
  g=fresh();useSea(id);
  const log=bayJournal(),story=legends[id];
- const v=g.bay={log,region,story,pin:null,when:0,seen:{},bump:0,turn:0,phase:phase??log.phase??region.phase};
+ const v=g.bay={log,region,story,pin:null,when:0,seen:{},bump:0,turn:0,grassTime:0,phase:phase??log.phase??region.phase};
  v.skyHeld=held??(log.skyHeld===true);
  const drop=roomFlight.drop;
  if(drop?.visiting)v.bookmark=drop.bookmark(log);

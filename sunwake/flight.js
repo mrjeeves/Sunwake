@@ -608,7 +608,10 @@ function scene(dt){
 function step(dt,elapsed=dt){
  // Only the sun and moon hold still. Motion, weather, jobs and the
  // railway continue on their own clocks, with no catch-up on release.
- if(g.bay&&!g.bay.skyHeld)g.bay.phase=advanceSky(g.bay.phase,elapsed);
+ if(g.bay){
+  g.bay.grassTime+=elapsed;
+  if(!g.bay.skyHeld)g.bay.phase=advanceSky(g.bay.phase,elapsed);
+ }
  if(mode==='fly')controls.step(dt);
  const e=mode==='fly'?g.coast:null;
  const paceFactor=e?coastSpeed(dt):1;

@@ -208,8 +208,9 @@ function rig(){
    probe(true,'Split');
    probe(false,'Pressing adjacent grass',.72);
    const version=map.version;
-   fly(0,0,8);
+   fly(0,0,.51);
    if(map.version!==version)throw Error('Hover re-uploaded the same trail');
+   fly(0,0,8);
    probe(true,'Hover');
    track({x:63,z:99,y:3},8.01,3,false);
    probe(true,'Cutaway');
@@ -232,6 +233,37 @@ function rig(){
    probe(false,'Teleport');
    fly(0,-.5,20);fly(0,0,21,0,null);
    probe(false,'Left flight');
+
+   // One stroke ages while a second spot stays under the glider.
+   // The sky advances one degree per four game minutes.
+   const life=skyDaySeconds*10/1440,frames=round(life*fps);
+   if(abs(advanceSky(0,life)*4-10)>1e-5)throw Error('Grass recovery clock');
+   const strength=x=>data[((height-2)*width+x*wakeDensity)*4+3];
+   fly(0,-.5,22);
+   const full=strength(0),idle=map.version;
+   fly(0,-.5,22+2*life);
+   if(!full||map.version!==idle)throw Error('Idle footprint changed');
+   probe(true,'Long hover');
+   const start=22+2*life;
+   for(let i=1;i<=frames;i++){
+    fly(3,-.5,start+i/fps);
+    if(i%(frames/4)===0){
+     const expected=[1,.84375,.5,.15625,0][4*i/frames];
+     if(abs(strength(0)/full-expected)>.01||strength(3)!==full)
+      throw Error('Recovery at '+fps+' fps, frame '+i+': '+strength(0)+' / '+strength(3));
+    }
+   }
+   probe(false,'Regrown');
+   fly(0,-.5,start+life+.5);
+   probe(true,'Fresh pass');
+   track({x:0,z:0,y:0},start+life*1.5,3,false);
+   if(abs(strength(3)/full-.5)>.01||strength(0)<=strength(3))throw Error('Independent strokes');
+   track({x:0,z:0,y:0},start+life*2+1,3,false);
+   probe(false,'Recovery during cutaway');
+   if(data.some(Boolean))throw Error('Residual pressure after recovery');
+   const cleared=map.version;
+   fly(1,2,start+life*2+2,4);
+   if(map.version!==cleared)throw Error('Uploading a recovered meadow');
   }
   function motion(cross,power){
    gl.uniform2f(gl.getUniformLocation(program,'meadowWind'),cross,power);
