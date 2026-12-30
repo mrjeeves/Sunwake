@@ -570,7 +570,9 @@ function highlands(T,sky,group,id){
    const scale=(coarse?.83:1)*(1-.15*sky.quality);
    const far=d>(92*scale)**2;
    const count=far?runs.far:d>(61*scale)**2?runs.trunk:d>(29*scale)**2?runs.limbs:runs.full;
-   geo.setDrawRange(far?runs.full:0,count);limbs.visible=count>0&&d<178**2;
+   // Keep the last trunk triangles until the 174-unit fade, buffer
+   // the next streaming step and allow for branches over the tile edge.
+   geo.setDrawRange(far?runs.full:0,count);limbs.visible=count>0&&d<196**2;
   }
   if(crowns)crowns.visible=d<195**2;
   return tile;

@@ -162,18 +162,21 @@ function* growBellsong(T,sky,scene,camera){
  // low boughs use the same bark coordinates through every bend.
  const bark=material(`
   varying vec3 P,N;
+  varying float barkAlpha;
   varying vec4 dye;
   varying vec2 st;
   attribute vec4 colour;
   void main(){
    P=position;N=normal;dye=colour;st=uv;
+   barkAlpha=1.-smoothstep(124.,164.,distance(P,cameraPosition));
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
   }`,`
   varying vec3 P,N;
+  varying float barkAlpha;
   varying vec4 dye;
   varying vec2 st;
   void main(){
-   if(hidesPilot(P,gl_FragCoord.xy))discard;
+   if(barkAlpha<.01||hidesPilot(P,gl_FragCoord.xy))discard;
    vec3 norm=normalize(N);
    float vis=1.-occlusion(P+norm*.095);
    float sun=smoothstep(-.28,.83,dot(sunDir,norm))*(.12+.88*vis);
@@ -188,8 +191,9 @@ function* growBellsong(T,sky,scene,camera){
    vec3 col=mix(wood,moss,cover);
    col=col*mix(vec3(.53,.62,.74),vec3(1.46,1.11,.76),sun)+vec3(.021,.031,.079);
    col+=vec3(.31,.208,.079)*sun*pow(1.-abs(dot(norm,normalize(cameraPosition-P))),3.);
-   gl_FragColor=vec4(airWash(col,P),.59);
+   gl_FragColor=vec4(airWash(col,P),barkAlpha);
   }`);
+ softenGrass(T,bark);
  const groupData=()=>({pos:[],nor:[],uv:[],dye:[],ix:[],core:[]});
  const trunks=[];
  let log=groupData();
@@ -274,6 +278,9 @@ function* growBellsong(T,sky,scene,camera){
    p.z+=.021*sin(p.y*2.+a+clock*1.91)*tip;
    // All tiers share their mature position and wind phase.
    opacity=tier==0.?1.:tier==1.?spread.w:dye.w;
+   // The last bough used to stay entirely opaque up to the batch cull.
+   float end=mix(166.,100.,hang)-8.*fract(a*1.29);
+   opacity*=1.-smoothstep(end-mix(40.,28.,hang),end,distance(at,cameraPosition));
    P=at+p*vec3(spread.x,spread.y,spread.x);
    float vis=1.-occlusion(P+vec3(0.,.11,0.));
    float form=dot(norm,sunDir);
@@ -412,7 +419,7 @@ function* growBellsong(T,sky,scene,camera){
      cell.center.set(rows[i],rows[i+1],rows[i+2]);
      const d2=cell.center.distanceToSquared(eye);
      cell.radius=rows[i+12];
-     if(d2>(reach+cell.radius)**2||!frustum.intersectsSphere(cell))continue;
+     if(d2>(leaf?reach:reach+cell.radius)**2||!frustum.intersectsSphere(cell))continue;
      let target=full,body=1,tips=1;
      if(herb||leaf){
       const dy=eye.y-cell.center.y,dist=meadowRange2(max(0,d2-dy*dy),dy);

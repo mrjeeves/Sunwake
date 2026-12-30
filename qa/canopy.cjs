@@ -177,12 +177,16 @@ function rig(){
   const geo=new T.InstancedBufferGeometry(),offset=U.chartOffset.value;
   geo.setAttribute('position',tree.geometry.attributes.position.clone());
   geo.setIndex(tree.geometry.index.clone());
-  const root=new T.InstancedBufferAttribute(new Float32Array([offset.x,0,offset.y,8]),4);
+  const root=new T.InstancedBufferAttribute(new Float32Array([offset.x,0,offset.y,8,offset.x,0,offset.y-58,8]),4);
   geo.setAttribute('stand',root);
-  geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([.2,.5,.1,1.62]),4));
+  geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([.2,.5,.1,1.62,.3,.4,.2,1.62]),4));
   geo.instanceCount=1;
   const sample=new T.Mesh(geo,tree.material),target=new T.WebGLRenderTarget(48,48);
   sample.frustumCulled=false;patch.add(sample);patch.background=new T.Color();
+  const rim=scene.getObjectByName('Garden ridge fade');
+  if(rim.geometry!==tree.geometry)throw Error('Duplicate treeline buffer');
+  const fade=new T.Mesh(geo,rim.material);
+  fade.frustumCulled=false;fade.renderOrder=1;patch.add(fade);
   const dark=new Uint8Array(48*48*4),light=dark.slice();
   function measure(d,x=0){
    root.setX(0,offset.x+x);root.needsUpdate=true;view.position.set(x,0,d);
@@ -192,18 +196,50 @@ function rig(){
     r.readRenderTargetPixels(target,0,0,48,48,bytes);
    }
    r.setRenderTarget(null);
-   let peak=0,area=0;
+   let peak=0,area=0,mass=0;
    for(let i=0;i<dark.length;i+=4){
     const alpha=255+dark[i]-light[i];
     peak=max(peak,alpha);if(alpha>2)area++;
+    mass+=alpha;
    }
-   return {peak,area};
+   return {peak,area,mass};
   }
   const edge=sky.ridges.ridgeEnd;
   let terrain;
   scene.traverseVisible(obj=>{if(obj.geometry?.ridge)terrain=obj.parent});
   const tiles=()=>new Set(terrain.children.map(m=>m.geometry?.ridge).filter(Boolean));
   let loaded=tiles(),changes=0;
+  // Rotate the actual batch culler, including both sides of the screen.
+  // A tree visible at the edge must already be in the shared draw buffer.
+  function sweep(){
+   const {camera,closePlants}=world,saved=camera.matrixWorld.clone();
+   const point=new T.Vector3(),eye=new T.Vector3().setFromMatrixPosition(saved);
+   const clip=new T.Matrix4(),key=(x,z)=>x*65536+z;
+   let left=0,right=0;
+   try{
+    for(let step=0;step<16;step++){
+     camera.matrixWorld.makeRotationY(step*PI/8).setPosition(eye);
+     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
+     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+     const seen=new Set(),geo=tree.geometry,roots=geo.attributes.stand;
+     for(let k=0;k<geo.instanceCount;k++)seen.add(key(roots.getX(k),roots.getZ(k)));
+     for(const data of loaded)for(let i=0;i<data.length;i+=8){
+      const x=data[i],z=data[i+2];
+      point.set(x-offset.x,data[i+1]+data[i+3]*.72-1.4,z-offset.y);
+      const d=point.distanceToSquared(eye);
+      if(d<156**2||d>(edge.value-24)**2)continue;
+      point.applyMatrix4(clip);
+      if(point.z>1||point.z< -1||abs(point.y)>1||abs(point.x)>1||abs(point.x)<.86)continue;
+      if(!seen.has(key(x,z)))throw Error('Missing tree during pan '+[step,x,z]);
+      if(point.x<0)left++;else right++;
+     }
+    }
+   }finally{
+    camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
+   }
+   if(!left||!right)throw Error('No crowns tested along screen edges');
+   return {left,right};
+  }
   function checkBoundary(roots){
    changes++;
    for(let i=0;i<roots.length;i+=8){
@@ -230,13 +266,25 @@ function rig(){
    settle(tier);
    const full=measure(180);
    if(full.peak<254||!full.area||measure(146).area!==full.area)throw Error('Resized inner silhouette');
-   const poses=Array.from({length:23},(_,i)=>edge.value-4*i);
-   const weights=poses.map(d=>measure(d).peak);
+   const poses=Array.from({length:31},(_,i)=>edge.value-4*i);
+   const samples=poses.map(d=>measure(d)),weights=samples.map(m=>m.peak);
+   // Peak alpha alone misses a tree growing from a speck to full size.
+   const widths=samples.map(m=>round(100*m.area/full.area));
+   const cover=samples.map(m=>round(100*m.mass/full.mass));
+   // Submit the fading tree first. It mustn't punch a transparent hole
+   // through the mature silhouette behind it when depth testing is on.
+   geo.instanceCount=2;
+   const overlap=Array.from({length:51},(_,i)=>round(100*measure(111+i).mass/full.mass));
+   geo.instanceCount=1;
+   if(min(...overlap)<98)throw Error('Tree hidden behind a fading crown '+overlap);
+   const partial=samples.findIndex(m=>m.peak>=74);
+   if(widths[partial]>=84||widths[partial]<40||cover.some((v,i)=>i&&v-cover[i-1]>12))
+    throw Error('Rapid crown growth '+widths+' cover '+cover);
    if(weights[0]||weights.at(-1)!==255||measure(poses.at(-1)).area!==full.area)
     throw Error('Incomplete horizon fade '+weights);
    if(Math.abs(measure(edge.value-42,1).peak-weights[10])<8)throw Error('Synchronous stand');
    for(let i=weights.length-1;i>=0;i--){
-    if(measure(poses[i]).peak!==weights[i]||i&&(weights[i]<weights[i-1]||weights[i]-weights[i-1]>26))
+    if(measure(poses[i]).peak!==weights[i]||i&&(weights[i]<weights[i-1]||weights[i]-weights[i-1]>19))
      throw Error('Abrupt or directional horizon fade '+weights);
    }
    // Exercise a budget change while holding the camera still. An entire
@@ -244,7 +292,7 @@ function rig(){
    const start=edge.value;
    settle(1);settle(tier?0:2);settle(tier);
    if(!changes||edge.value!==start||gl.getError())throw Error('Horizon failed to recover');
-   return {tier,start,changes,weights};
+   return {tier,start,changes,weights,widths,cover,minimumOverlap:min(...overlap),edges:sweep()};
   }finally{sky.quality=tier;r.setRenderTarget(null);geo.dispose();target.dispose()}
  };
  // Project a patch of receivers through the game's actual visibility shader.

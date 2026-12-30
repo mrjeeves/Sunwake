@@ -151,7 +151,7 @@ function foliagePaint(T,U,common){
     if(bay>.5&&(kind==4.||kind==5.)){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 centre=(modelMatrix*vec4(position,1.)).xyz;
     float groundRange=distance(cameraPosition.xz,centre.xz);
-    if(bay>.5&&groundRange>=167.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(bay>.5&&groundRange>=178.){gl_Position=vec4(2.,2.,2.,1.);return;}
     float growth=length(modelMatrix[1].xyz);
     painted=abs(sizeType.w)>240.?1.-smoothstep(72.,104.,groundRange):1.;
     vec3 ray=cameraPosition-centre;
@@ -160,7 +160,11 @@ function foliagePaint(T,U,common){
     if(bay>.5){
      // Establish a full-size backdrop before the near branches fade.
      float share=paintedShare(kind,growth*max(sizeType.x,sizeType.y),depth);
-     painted*=smoothstep(0.,.54,share)*(1.-smoothstep(151.,167.,groundRange));
+     // Fade the individual sprays over the ridge at slightly different
+     // ranges. Their sockets and full dimensions stay fixed throughout.
+     float range=groundRange+8.*(fract(sizeType.w*2.07)-.5);
+     painted*=smoothstep(0.,.54,share)*(1.-smoothstep(139.,174.,range));
+     painted*=1.-smoothstep(180.,205.,depth);
      // Looking down, low sprays used to become parallel streaks.
      // Transfer that detail into the ground pigment as they recede.
      float low=1.-smoothstep(.82,1.71,growth*sizeType.y);
@@ -208,7 +212,7 @@ function foliagePaint(T,U,common){
     vec4 art=texture2D(sprigs,texCoord);
     float aa=clamp(fwidth(art.a)*.62,.06,.34);
     float coverage=smoothstep(.39-aa,.39+aa,art.a);
-    if(coverage<.48||dist>205.)discard;
+    if(coverage<.48||(bay<.5&&dist>205.))discard;
 
     // Recover leaf colours at filtered edges of the transparent atlas.
     art.rgb/=max(.57,art.a);

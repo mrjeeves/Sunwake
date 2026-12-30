@@ -2,12 +2,13 @@
 // Draw the crowns on the coarse terrain grid with the same ink as the last
 // individual tree layer. Only update the batch when a tile enters or leaves.
 function ridgeForest(T,sky,scene){
- const ridgeEnd={value:0};
+ const ridgeEnd={value:0},apron={value:0};
  const material=new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron:sky.terrain.uniforms.apron,ridgeEnd},
+  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron,ridgeEnd,edgePass:{value:false}},
   vertexShader:sky.common+`
    attribute vec4 stand,hue;
    uniform float apron,ridgeEnd;
+   uniform bool edgePass;
    uniform vec2 chartOffset;
    varying vec3 tint,ridgeMist;
    varying vec2 st,uvTree;
@@ -19,14 +20,15 @@ function ridgeForest(T,sky,scene){
     look/=max(.01,d);
     // Stagger the outer edge by world root, independent of which tile
     // or camera angle first brought this tree into view.
-    float end=ridgeEnd-20.*fract(dot(stand.xz,vec2(.754878,.56984)));
-    float veil=1.-smoothstep(end-64.,end,d);
-    opacity=smoothstep(137.,155.,range+min(apron,45.))*veil;
-    if(opacity<.01){gl_Position=vec4(2.,2.,2.,1.);return;}
+    float rank=fract(dot(stand.xz,vec2(.754878,.56984)));
+    float entry=(ridgeEnd-24.*rank-d)/88.;
+    float veil=smoothstep(0.,1.,entry);
+    opacity=smoothstep(120.,152.,range+apron+8.*(rank-.5))*veil;
+    if(opacity<.005||(opacity<1.)!=edgePass){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=floor(hue.w),fir=1.-step(.5,abs(3.-kind));
-    // Even faint silhouettes write depth. Ease that footprint up from
-    // the root only in the faintest part of the far fade.
-    float h=stand.w*smoothstep(0.,.32,veil);
+    // Only the outer horizon changes size. Start with a quiet silhouette
+    // and finish the last third of its growth over 66 world units.
+    float h=stand.w*mix(.64,1.,smoothstep(0.,.75,entry));
     vec2 right=normalize(vec2(-look.z,look.x)+.0001);
     float wide=.44+fract(hue.w);
     hub.y-=1.4;
@@ -54,17 +56,27 @@ function ridgeForest(T,sky,scene){
    varying float sun,bloom,opacity;
    void main(){
     vec4 ink=texture2D(sprigs,st);
-    if(uvTree.y<0.||ink.a<.29){
+    float cover=uvTree.y<0.?0.:smoothstep(.17,.41,ink.a);
+    if(cover<.995){
      float trunk=abs(uvTree.x-.048*(uvTree.y+.28));
-     if(uvTree.y>.49||trunk>.029-.036*uvTree.y)discard;
-     gl_FragColor=vec4(ridgeMist+tint*vec3(.68,.37,.46),opacity);
-     return;
+     if(uvTree.y<=.49&&trunk<=.029-.036*uvTree.y){
+      gl_FragColor=vec4(ridgeMist+tint*vec3(.68,.37,.46),opacity);
+      return;
+     }
+     if(cover<.025)discard;
     }
     ink.rgb/=max(.48,ink.a);
     vec3 flower=vec3(.49,.341,.33)*ink.b*bloom;
-    gl_FragColor=vec4(ridgeMist+tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower,opacity);
+    gl_FragColor=vec4(ridgeMist+tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower,opacity*cover);
    }`});
  softenGrass(T,material);
+ // A translucent crown drawn first used to erase the woodland behind it
+ // from the depth buffer. Draw solid trees first, then composite both fade
+ // bands against that depth. Reuse one program, instance table and upload.
+ const veil=new T.ShaderMaterial({side:T.DoubleSide,depthWrite:false,
+  uniforms:{...material.uniforms,edgePass:{value:true}},
+  vertexShader:material.vertexShader,fragmentShader:material.fragmentShader});
+ softenGrass(T,veil);
  const colours=woodlots.map((forms,id)=>{
   const inks={};
   for(const form of new Set([...forms,'willow','cedar'])){
@@ -149,13 +161,17 @@ function ridgeForest(T,sky,scene){
   return geo;
  }
  const forest=new T.Mesh(ridgeGeometry(),material),sphere=new T.Sphere();
+ const fringe=new T.Mesh(forest.geometry,veil);
+ fringe.name='Garden ridge fade';fringe.renderOrder=.81;
+ fringe.frustumCulled=false;forest.add(fringe);
  forest.name='Garden ridge';forest.renderOrder=.8;
  forest.frustumCulled=false;forest.visible=false;scene.add(forest);
  let table,count=0,dirty=false;
+ let lastTime;
  const selected=[];
  function gather(mesh,eye,frustum){
   const {ridge,boundingSphere}=mesh.geometry;
-  sphere.copy(boundingSphere).applyMatrix4(mesh.matrixWorld);sphere.radius+=12;
+  sphere.copy(boundingSphere).applyMatrix4(mesh.matrixWorld);sphere.radius+=18;
   if(!frustum.intersectsSphere(sphere))return;
   const d=(sphere.center.x-eye.x)**2+(sphere.center.z-eye.z)**2;
   if(d>(ridgeEnd.value+sphere.radius)**2)return;
@@ -163,6 +179,12 @@ function ridgeForest(T,sky,scene){
   count++;
  }
  function flush(){
+  // The relief can catch up by an entire tile in one frame. Let the
+  // temporary woodland recede gradually even when the queue empties.
+  const cover=min(45,sky.terrain.uniforms.apron.value);
+  const dt=lastTime==null?0:clamp(time-lastTime,0,.05);
+  apron.value=lastTime==null?cover:clamp(cover,apron.value-dt*30,apron.value+dt*30);
+  lastTime=time;
   forest.visible=count>0;
   if(count!==selected.length){selected.length=count;dirty=true}
   count=0;
@@ -176,7 +198,7 @@ function ridgeForest(T,sky,scene){
    // needs a new binding even if a second view draws in the same frame.
    if(table){
     geo.dispose();
-    geo=forest.geometry=ridgeGeometry();
+    geo=fringe.geometry=forest.geometry=ridgeGeometry();
    }
    const floats=2**Math.ceil(Math.log2(max(8192,size)));
    table=new T.InstancedInterleavedBuffer(new Float32Array(floats),8,1).setUsage(T.DynamicDrawUsage);
@@ -204,7 +226,7 @@ function heartwood(T,sky){
     wp=(modelMatrix*vec4(position,1.)).xyz;
     float reach=distance(wp.xz,cameraPosition.xz);
     grainPoint=wp+vec3(chartOffset.x,0.,chartOffset.y);
-    opacity=1.-smoothstep(151.,167.,reach);
+    opacity=1.-smoothstep(139.,174.,reach);
     N=normal;
     bark=color;damp=rootWet;
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
