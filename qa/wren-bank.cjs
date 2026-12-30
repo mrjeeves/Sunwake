@@ -5,6 +5,27 @@ function rig(){
  window.requestAnimationFrame=f=>f===tick?0:raf(f);
  sound=false;resize();draw();
  window.ready=Promise.all(booksOfPaint.map(img=>img.decode()));
+ window.checkOrgan=()=>{
+  const keys=world.scene.getObjectByName('Organ keys');
+  const v=g.bay,e=g.coast,site=v.pages.find(a=>a.design==='pipes');
+  const p=site.points[0],scale=keys.parent.scale.x;
+  const cells=flightCharts.get(region.id).cells;
+  for(const side of [-1,1]){
+   const along={t:2},across={t:2};
+   airContact(cells,p.x+side*2*scale,p.s-19*scale,p.y,0,38*scale,0,along);
+   airContact(cells,p.x,p.s,p.y,side*19*scale,0,0,across);
+   if(along.t<=1||across.t>1)throw Error(site.name+' passage or pipe collision');
+  }
+  const pos=keys.geometry.attributes.position,start=pos.array.slice(),version=pos.version;
+  draw();
+  if(pos.version!==version)throw Error('Idle organ uploading vertices');
+  v.souvenir={place:site.folio,p,at:e.age-1.5,heading:0,pace:1};
+  draw();
+  const played=start.some((n,i)=>pos.array[i]<n-.12);
+  v.souvenir=null;draw();
+  if(!played||!start.every((n,i)=>n===pos.array[i]))throw Error('Stuck organ keys');
+  return site.name;
+ };
  window.checkVerge=()=>{
   const {geometry,material}=world.scene.getObjectByName('Garden grass2');
   const sheet=material.uniforms.lanes.value;
@@ -98,11 +119,11 @@ function rig(){
   }
   return designs.size;
  };
- window.bank=([x,s,alt,deg,dip,night=.132,id=0])=>{
+ window.bank=([x,s,alt,deg,dip,night=.132,id=0,phase=45])=>{
   if(!g.bay||region.id!==id)bayStart(true,id);
   controls.reset();
   const v=g.bay,e=g.coast,y=localGround(id,x,s)+alt,heading=deg*PI/180;
-  Object.assign(v,{launched:true,say:null,quest:null,pin:null,pilot:null,phase:45});
+  Object.assign(v,{launched:true,say:null,quest:null,pin:null,pilot:null,phase});
   Object.assign(e,{x,s,y,target:y,heading,speed:0,vertical:0,attitude:null,aimPitch:0,look:0,
     viewpoint:{x,s,y,tilt:-dip},age:11,coach:null});
   time=48;g.N=night;syncWilds(e);
@@ -144,7 +165,13 @@ function rig(){
    const {err,swing}=await p.evaluate(()=>checkBend());
    assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
   }
-  const views=process.env.POSES?JSON.parse(process.env.POSES):verge?[
+  const organs=process.argv[2]==='organs';
+  const views=process.env.POSES?JSON.parse(process.env.POSES):organs?[
+   [-61,-85,17,6,.01,.11,6],[-65,-84,18,11,.03,.96,6,174],
+   [-346,56,15,0,-.04,.21,1],[-356,410,24,0,-.04,.11,2],
+   [-66,-484,17,0,0,.24,3],[-206,36,17,0,0,.77,5,212],[44,-484,17,0,0,.22,9],
+   [-60,-45,11,61,.39,.14,6]
+  ]:verge?[
    [114,349,1.33,18,.31,.18,6],[116,362,2.5,17,.8,.17,6],
    [109,361,2.9,221,.64,.154,6],[112,360,5,22,1.14,.15,6],[-43,395,2.6,8,.32,.16,0]
   ]:joinery?[
@@ -161,6 +188,7 @@ function rig(){
   ];
   for(const [i,pose] of views.entries()){
    const result=await p.evaluate(a=>bank(a),pose);
+   if(organs)result.site=await p.evaluate(()=>checkOrgan());
    console.log(JSON.stringify(result));
    assert.deepEqual(errors,[]);assert(!result.gl&&result.tri>10000);
    if(!process.env.POSES&&joinery&&(i===2||i===3))
@@ -171,14 +199,14 @@ function rig(){
     assert(wear[0]===1&&wear.at(-1)===0&&wear.filter(v=>v>0&&v<1).length>=3&&
      wear.every((v,j)=>!j||v<=wear[j-1]),'Missing gradual transition along the Blue Basket approach '+wear);
    }
-   if(!process.env.POSES&&!joinery&&!verge){
+   if(!process.env.POSES&&!joinery&&!verge&&!organs){
     if(i<5)assert(result.shrubs>0&&result.shoots>0,'Missing bank detail');
     else{
      assert(result.grass&&result.flowers,'Missing meadow or flowers');
      if(pose[2]<7)assert(result.fine,'Missing close grass');
     }
    }
-   const prefix=(joinery||verge)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
+   const prefix=(joinery||verge||organs)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
    await p.screenshot({path:'output/'+prefix+'-'+i+'.jpg',quality:95});
   }
  }finally{await browser.close()}

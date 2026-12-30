@@ -1049,6 +1049,36 @@ function seaLight(T,camera){
       col+=col*(.56*change*(1.-night)+.243*(B.y-N.y));
       col+=((.054+.26*glint)*roll+.048*glint*fade)*(1.-shade*.82)*mix(vec3(1.,.74,.47),vec3(.39,.5,.76),night);
       }
+      if(abs(paintKind-92.)<.5){
+       // Wind organ. Brush along each tube and roll a soft reflection
+       // around it. Fade the fine gold leaf before it can shimmer.
+       vec2 st=roundover.xy;
+       vec3 N=normalize(normalW),V=normalize(cameraPosition-positionW);
+       vec3 grain=pigmentAt(22.,st.yx*vec2(4.,2.));
+       float bloom=dot(N,normalize(vec3(.71,.12,.52)+V*.74));
+       float gleam=pow(max(0.,bloom),12.)+.43*pow(max(0.,-bloom),8.);
+       float aa=clamp(.48*fwidth(st.y)*4.,.006,.21);
+       float q=abs(fract(st.y*4.)-.5);
+       float arch=abs(st.x-.5)+q*q*.62;
+       float width=clamp(.53*fwidth(arch),.003,.06);
+       float fillet=max(1.-smoothstep(.012-width,.012+width,abs(arch-.418)),
+                        1.-smoothstep(.014-aa,.014+aa,abs(q-.414)));
+       float petal=1.-smoothstep(.042-aa,.048+aa,q*.35+abs(abs(st.x-.5)-.338));
+       float gild=max(fillet,petal)*(1.-smoothstep(.024,.132,aa));
+       vec3 leaf=vec3(.96,.63,.194)*(.69+.42*gleam-.28*night);
+       col*=.95+.95*(inkValue(grain)-.68)+.144*cos(q*6.283);
+       col=mix(col+.31*gleam*vec3(1.,.83,.61),leaf,gild);
+      }
+      if(abs(paintKind-93.)<.5){
+       // Reflected amber light follows the petal folds into the throat.
+       vec2 st=roundover.xy;
+       float curl=.5+.5*cos(st.y*50.2655);
+       float hollow=1.-smoothstep(.25,.82,st.x);
+       float lip=1.-smoothstep(.0,.09,st.x);
+       float gleam=(.18+.82*night)*(.76+.24*curl);
+       col+=vec3(.91,.355,.061)*hollow*gleam*(.41+.32*grains);
+       col+=vec3(.96,.76,.31)*lip*(.25+.47*night);
+      }
       // Inlays 60–63 carry two local paint coordinates. The crystals,
       // caps and gills keep their markings even when a lot turns or scales.
       if(paintKind>59.5&&paintKind<63.5){

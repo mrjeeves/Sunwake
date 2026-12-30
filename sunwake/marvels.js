@@ -641,9 +641,228 @@ function songBones({b,lit,id,j,trees,r,beam,brass,metal}){
   }
  }
 }
+// Two banks of a wind organ share a soundboard on either side of the
+// meadow. All dimensions are local, including the enlarged Frostbell site.
+function windOrgan({id,j,b,lit,trees,shell,pivot,brass,ink,r}){
+ const [X,S]=wonderSurvey[id][j],base=wonderRise(id,j),scale=j?1:1.55;
+ const frost=id===2||id===9;
+ // Heights run from the centre of the rank out to both ends. A zero
+ // bend is a straight reed, the other entries turn into trumpet bells.
+ const [lacquer,reed,gilt,glass,heights,bends]={
+  1:['#942f29','#d59049','#ffd37b','#ffa44d',[26,22,18,14,11.6],[0,0,1.22,0,0]],
+  2:['#26537e','#a0d3de','#fff1c9','#9af7ff',[33,25,19,24,13],[0,0,0,0,1.31]],
+  3:['#155865','#76ad64','#ffca56','#ffb196',[19,23,15,12,17],[0,0,1.04,0,1.38]],
+  5:['#50316d','#ba748d','#ffce9a','#dfa4ff',[19,22,25,18,12],[1.18,0,1.57,0,0]],
+  6:['#0d5a59','#e18a32','#ffcf5b','#ffb335',[29.6,24.3,18.7,15.1,11.45],[1.39,0,1.67,0,1.67]],
+  9:['#263b75','#659ab8','#ffe194','#97eaff',[27,21,16,21,26],[1.04,0,0,0,1.23]]
+ }[id];
+ const dark='#301c34',oak=frost?'#383661':'#773730',step=.26,R=15.5;
+ const ground=(x,z)=>(localGround(id,X+x*scale,S-z*scale)-base)/scale;
+ const keys=[],panel=shell?.panels();
+ // Sweep the bells around a bend, then turn the rim back down into
+ // the bore. The lip and the shaded inner petals share the same edge.
+ function horn(x,h,z,nx,nz,bend,size){
+  const n=24,curve=3.68*size;
+  function row(t,radius){
+   const a=bend*t,c=cos(a),s=sin(a),f=ramp(.6,1,t);
+   const along=curve*(1-c),up=curve*s;
+   return Array.from({length:n},(_,k)=>{
+    const u=TAU*k/n,lobe=cos(8*u),w=radius*size*(1+.062*f*lobe);
+    const nose=.22*f*lobe,reach=along+w*c*cos(u)+s*nose,side=w*sin(u);
+    return [x+nx*reach-nz*side,h+up-w*s*cos(u)+c*nose,z+nz*reach+nx*side];
+   });
+  }
+  const profile=[[0,.96,lacquer],[.24,.88,lacquer],[.4,.89,reed],[.58,1.01,reed],
+   [.73,1.28,brass],[.86,1.79,reed],[.967,2.55,gilt],[1,2.63,gilt],
+   [1.027,2.51,gilt],[.97,2.35,brass],[.87,1.62,reed],[.74,1.11,'#a84e28'],
+   [.58,.82,'#682433'],[.37,.69,dark],[.16,.64]];
+  const rings=profile.map(([t,w])=>row(t,w));
+  b.masonry(89);
+  for(let i=0;i<rings.length-1;i++){
+   if(i===0||i===6||i===9)b.shell(n,i===0?6:i===6?3:5);
+   const A=rings[i],B=rings[i+1];
+   for(let k=0;k<n;k++){
+    const l=(k+1)%n;
+    if(i>=9)b.inlay(A[k],B[k],B[l],A[l],73,(i-9)/5,k/n,(i-8)/5,(k+1)/n,profile[i][2]);
+    else b.quad(A[k],B[k],B[l],A[l],profile[i][2],k%3===1?.84:1);
+   }
+  }
+  // Gild the folds. Each stripe lies just proud of the two neighbouring
+  // petals, with no hidden back faces inside the horn.
+  for(let k=0;k<n;k+=3){
+   const seam=(i,d)=>rings[i][k].map((x,v)=>mix(x,rings[i][(k+n+d)%n][v],-.055));
+   for(let i=2;i<7;i++)b.quad(seam(i,1),seam(i+1,1),seam(i+1,-1),seam(i,-1),gilt);
+  }
+  b.masonry(0);
+  const end=rings.at(-1);
+  for(let k=0;k<n;k++)b.tri([x,h,z],end[k],end[(k+1)%n],dark);
+  const reach=curve*(1-cos(bend)),y=h+curve*sin(bend);
+  lit.ember(x+nx*reach,y,z+nz*reach,6.8*size,.78,id,frost?1:0);
+  shell?.column(x+nx*reach,z+nz*reach,size*2.35,y-2.43*size,y+2.43*size);
+ }
+ for(const side of [-1,1]){
+  const at=(a,y,radius)=>[side*radius*cos(a),y,side*radius*sin(a)];
+  // A continuous, curved wind chest. The coping follows the same arc
+  // as the keys, with a stone skirt sunk into the local hillside.
+  const edge=step*4.5,deck=4.68;
+  const section=[[13.38,-4,38,'#a5766a'],[13.38,deck-1.41,19,oak],
+   [13.13,deck-1.25,19,oak],[13.13,deck-.69,89,gilt],[11.68,deck-.22,19,oak],
+   [11.68,deck,19,oak],[17.72,deck,89,gilt],[17.72,deck-.25,19,oak],
+   [17.44,deck-.4,19,oak],[17.44,deck-1.36,38,'#a5766a'],[17.44,-4]];
+  for(let i=0;i<36;i++){
+   const a=edge*(i/18-1),c=a+edge/18;
+   for(let k=0;k<section.length-1;k++){
+    const [u,y,kind,col]=section[k],[v,Y]=section[k+1];
+    b.masonry(kind);
+    b.quad(at(a,y,u),at(c,y,u),at(c,Y,v),at(a,Y,v),col);
+   }
+   if(i%2===0){
+    panel?.(at(a,-4,R),at(a+step/2,-4,R),deck,4.26);
+    panel?.(at(a,deck-.44,12.53),at(a+step/2,deck-.44,12.53),5.18,1.7);
+   }
+   if(i%4===1){
+    const [x,,z]=at(a,deck,17.64);
+    if(!frost)trees.ivy(x,deck+.16,z,1.32,1.1+r()*1.9);
+    const [u,,v]=at(a,0,18.17+r());
+    if(!onRoad(id,X+scale*u,S-scale*v)){
+     const y=ground(u,v);
+     trees.bush(u,y-.1,v,1.28+r(),frost?'#6696ae':'#458049');
+     if(!frost)trees.flowers(u,y+.5,v,1.43);
+    }
+   }
+  }
+  for(const a of [-edge,edge]){
+   const d=Math.sign(a),centre=at(a,deck-1.5,R);
+   for(let i=0;i<section.length-1;i++){
+    const [u,y]=section[i],[v,Y]=section[i+1];
+    const stone=i===0||i===section.length-2;
+    b.masonry(stone?38:19);
+    b.tri(centre,at(a,y,u),at(a,Y,v),stone?'#a5766a':oak);
+   }
+   b.tri(centre,at(a,-4,13.38),at(a,-4,17.44),'#a5766a');
+   b.masonry(89);
+   for(const y of [deck-.16,deck-1.44])
+    timber(b,at(a,y,y<4?13.22:11.72),at(a,y,17.54),.19,gilt,.116);
+   b.masonry(0);
+   const [x,,z]=at(a+.033*d,deck,16.57);
+   if(!frost)trees.ivy(x,deck+.06,z,1.69,2.96,atan2(-side*d*sin(a),side*d*cos(a)));
+   const [u,,v]=at(a+.096*d,0,14.69);
+   if(!onRoad(id,X+scale*u,S-scale*v)){
+    const y=ground(u,v);
+    trees.bush(u,y-.13,v,1.9,frost?'#78aaaf':'#31735a');
+    if(!frost)trees.flowers(u,y+.59,v,1.49);
+   }
+  }
+  for(let i=-4;i<=4;i++){
+   const a=i*step,m=abs(i),[x,,z]=at(a,0,R);
+   const h=heights[m]+.32*sin(i+id),bend=bends[m];
+   const size=m===0?1.18:m===2?.95:.81,w=bend?.96*size:.88;
+   shell?.column(x,z,1.13*w,deck,h+(bend?1.55:2.3));
+   b.brass(x,deck,z,1.54*w,1.27*w,.49,brass,16);
+   b.ceramic(x,deck+.49,z,1.25*w,1.14*w,1.32,lacquer,16);
+   b.brass(x,deck+1.81,z,1.26*w,w,.34,gilt,16);
+   const low=deck+2.15;
+   // Wrap the four etched panels in the pipe's own coordinates.
+   const shaft=(k,y)=>[x+w*cos(k*PI/8),y,z+w*sin(k*PI/8)];
+   const top=h-1.68;
+   b.shell(16,1);
+   for(let k=0;k<16;k++)
+    b.inlay(shaft(k,low),shaft(k,top),shaft(k+1,top),shaft(k+1,low),72,
+     0,k/16,1,(k+1)/16,m%2?lacquer:reed);
+   b.ceramic(x,h-1.68,z,w*1.066,w*1.062,1.36,lacquer,16);
+   b.brass(x,h-.32,z,1.12*w,1.08*w,.32,gilt,16);
+   if(bend){
+    const aim=m===4?-.27:m===2?.32:id===5?-1:.86;
+    const nx=side*aim,nz=side*(i<0?-1:1)*sqrt(1-aim*aim);
+    horn(x,h,z,nx,nz,bend,size);
+   }else{
+    // The smaller stops end in a slant cut, open at the top.
+    const lip=(k,v,y)=>[x+v*cos(k),h+y+(y?.66*side*cos(k):0),z+v*sin(k)];
+    b.masonry(89);
+    for(let k=0;k<16;k++){
+     const u=k*PI/8,v=u+PI/8;
+     b.quad(lip(u,w,0),lip(u,w,2.12),lip(v,w,2.12),lip(v,w,0),lacquer);
+     b.quad(lip(u,w,2.12),lip(u,w,2.27),lip(v,w,2.27),lip(v,w,2.12),gilt);
+     b.quad(lip(u,w,2.27),lip(u,w-.14,2.27),lip(v,w-.14,2.27),lip(v,w,2.27),gilt);
+     b.quad(lip(u,w-.14,2.27),lip(u,w-.14,0),lip(v,w-.14,0),lip(v,w-.14,2.27),dark);
+    }
+    b.masonry(0);
+   }
+   // A dark mouth, sloping upper lip and a lit reed face the listener.
+   const port=(u,y,v)=>[x+w*side*(-v*cos(a)-u*sin(a)),y,z+w*side*(-v*sin(a)+u*cos(a))];
+   const y=low+.39+(h-low-4)*.23;
+   const face=(q,width,start,end,V,W,tint)=>
+    q.quad(port(-width,start,V),port(width,start,V),port(width,end,W),port(-width,end,W),tint);
+   face(b,.56,y-.15,y+1.694,1.02,1.02,dark);
+   face(b,.55,y+.84,y+1.71,1.22,.835,gilt);
+   lit.masonry(17);
+   face(lit,.39,y+.08,y+.55,1.05,1.05,glass);
+   lit.masonry(0);
+   for(const d of [-1,1])timber(b,port(.54*d,y-.14,.945),port(.54*d,y+1.41,.945),.17,brass,.41);
+   if(m%2===0){
+    lit.ember(...port(0,y+.31,1.3),4.29,.87,id,frost?1:0);
+    lit.wash(...port(0,y+.83,1.07),h-y,.8,id,frost?1:0);
+   }
+   if(i<4){
+    // A brass yoke between neighbouring pipes carries a drop of glass.
+    const height=min(h,heights[abs(i+1)])-3.36,mid=a+step*.5;
+    const arch=t=>at(mid+step*.5*t,height+1.17*(1-t*t),R);
+    b.masonry(89);
+    for(let u=-3;u<3;u++)timber(b,arch(u/4),arch((u+1)/4),.19,brass,.2,false);
+    const [X,Y,Z]=arch(0);
+    b.brass(X,Y-.73,Z,.087,.055,.75,gilt,6);
+    b.brass(X,Y-.89,Z,.38,.11,.21,gilt,8);
+    lit.glass(X,Y-1.5,Z,.22,.33,.63,glass,8);
+    b.brass(X,Y-1.86,Z,.032,.23,.38,brass,8);
+    b.masonry(0);
+   }
+  }
+  // Four octaves with the short keys grouped in twos and threes.
+  const angle=i=>edge*(i/14-1);
+  for(let i=0;i<28;i++){
+   keys.push([at,angle(i+.035),angle(i+.965)]);
+   if(i%7===2||i%7===6)continue;
+   const l=angle(i+.78),u=angle(i+1.22);
+   b.masonry(19);
+   b.quad(at(l,4.68,12.74),at(u,4.68,12.74),at(u,5.23,12.74),at(l,5.23,12.74),dark);
+   b.quad(at(l,5.23,12.74),at(u,5.23,12.74),at(u,5.23,14.13),at(l,5.23,14.13),ink);
+   for(const a of [l,u])b.quad(at(a,4.78,12.74),at(a,5.23,12.74),at(a,5.23,14.13),at(a,4.78,14.13),dark);
+   b.masonry(0);
+  }
+ }
+ // One moving batch for both keyboards. A collected postcard sweeps
+ // the keys in succession. No buffer updates while the organ is at rest.
+ let playing=false,fronts;
+ pivot(0,0,0,q=>{
+  q.masonry(90);
+  for(const [p,l,u] of keys){
+   q.quad(p(l,4.65,11.85),p(u,4.65,11.85),p(u,5.05,11.85),p(l,5.05,11.85),'#e6b982');
+   q.quad(p(l,5.05,11.85),p(u,5.05,11.85),p(u,5.05,14.13),p(l,5.05,14.13),'#fff2c7');
+   for(const a of [l,u])q.quad(p(a,4.65,11.85),p(a,5.05,11.85),p(a,5.05,14.13),p(a,4.65,14.13),'#966749');
+  }
+ },(mesh,t,k)=>{
+  // The postcard envelope ends at sin(PI), just above zero.
+  if(k<.0001)k=0;
+  if(!playing&&!k)return;
+  const p=mesh.geometry.attributes.position;
+  if(!fronts){
+   const count=p.count/keys.length;
+   fronts=keys.map((_,i)=>{
+    const row=[];
+    for(let v=i*count;v<(i+1)*count;v++)
+     if(hypot(p.getX(v),p.getZ(v))<13)row.push([v,p.getY(v)]);
+    return row;
+   });
+  }
+  for(let i=0;i<fronts.length;i++){
+   const down=k*.19*max(0,sin(9*t-i*.87));
+   for(const [v,y] of fronts[i])p.setY(v,y-down);
+  }
+  p.needsUpdate=true;playing=!!k;
+ }).name='Organ keys';
+}
 function buildWonder(K,style){
  const {b,lit,trees,id,j,r,ink,brass,sun,light,pine,blue,scarlet,chalk,stone,ash,hue,metal,beam,gem,lamp,bush,sakura,pivot,spire,tower,arch,dial,cord}=K;
- const polar=id===2||id===9;
  function windmill(x,z,h,a){
   // The poster mills use the village millwright's carpentry at valley
   // scale. Both the glow and the timber follow the same foundation.
@@ -779,16 +998,7 @@ function buildWonder(K,style){
  }else if(style==='ribs'){
   songBones(K);
  }else if(style==='pipes'){
-  for(let k=0;k<34;k++){
-   const a=(k/33-.5)*TAU*.89;
-   if(abs(sin(a))<.35)continue;
-   const x=sin(a)*15.4,z=cos(a)*15.4,H=8.71+23*(.54+.46*cos(a*3))**2+5*r();
-   b.drum(x,-3,z,1.71,1.13,H+3,polar?['#97ceea','#81b1d9','#cfebef'][k%3]:k%2?hue:metal,8);
-   b.drum(x,H,z,1.23,.03,4+r()*5,chalk,8);
-   b.drum(x,H-.62,z,1.33,1.33,.53,brass,8);
-   gem(x*.91,H-2,z*.91,.61,light);
-   if(!(k%4))pivot(x*.74,7,z*.74,q=>q.stone(0,0,0,.612,1.94,sun),(m,t,s)=>m.position.y=8+5*sin(t*1.36+a)+5*s,K.sky.bright);
-  }
+  windOrgan(K);
  }else if(style==='ship'){
   K.ferry=skyGalleon(K,0,21,0,1.31,true);
   for(const d of [-1,1]){
