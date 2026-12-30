@@ -137,7 +137,6 @@ function villageWonder(T,t,y,sky,b,trim,lights,grove,spin,group,book,seed,site){
  const d=t.side,x=d*10.7,name=t.landmark,brass='#f2a544',ink='#493953',jade='#297674',red='#dc503f',cream='#ffebbc';
  const post=(u,v,z)=>[x+u*d,y+v,z];
  const beam=(a,c,r,tint=ink,obj=trim)=>timber(obj,a,c,r,tint);
- const lamp=(p,r,col='#ffca50',obj=lights)=>obj.stone(...p,r,1.54*r,col,9);
  const bob=(art,pos,axis,rate,mat=sky.rock)=>{
   const m=art.mesh(mat);m.position.set(...pos);group.add(m);spin.push([m,axis,rate]);
  };
@@ -145,7 +144,7 @@ function villageWonder(T,t,y,sky,b,trim,lights,grove,spin,group,book,seed,site){
   quayMill(T,site,t,y,sky,b,trim,spin,group);
   return;
  }
- b.drum(x,-1.1,0,3.72,3.48,y+1.02,ink,14);
+ b.masonry(38);b.drum(x,-1.1,0,3.72,3.48,y+1.02,ink,14);b.masonry(0);
  const clockwork=/Orrery|Lantern/.test(name);
  if(clockwork){
   trim.masonry(38);trim.drum(x,y-.08,0,3.71,3.62,.133,'#544361',36);trim.masonry(0);
@@ -154,18 +153,22 @@ function villageWonder(T,t,y,sky,b,trim,lights,grove,spin,group,book,seed,site){
    trim.quad(p(i,3.14),p(i+1,3.14),p(i+1,3.24),p(i,3.24),brass);
    trim.tri(p(i-.46,2.45),p(i+.46,2.45),p(i,i%4?2.68:3.06),i%4?brass:cream);
   }
- }else trim.drum(x,y-.08,0,3.71,3.62,.133,cream,14);
+ }else{
+  trim.masonry(39);trim.drum(x,y-.08,0,3.71,3.62,.133,cream,14);trim.masonry(0);
+ }
  for(let i=0;i<14;i++){
   const a=i*TAU/14,c=cos(a),s=sin(a);
   if(c*d<-.55)continue;
+  const X=x+3.39*c,Z=3.39*s;
   if(clockwork){
-   const X=x+3.39*c,Z=3.39*s;
+   trim.masonry(89);
    harbourTurn(trim,X,Z,[[y+.053,.147,ink],[y+.228,.086,brass],[y+.287,.114,ink],[y+.614,.09,ink],[y+.7,.177]],10);
+   trim.masonry(0);
    harbourLamp(trim,X,y+.844,Z,.518,ink);
    continue;
   }
-  trim.drum(x+3.46*c,y,3.46*s,.085,.064,.88,red,6);
-  lamp([x+3.46*c,y+.85,3.46*s],.148);
+  trim.ceramic(X,y+.053,Z,.154,.12,.697,red,8);
+  courtLamp(trim,lights,X,y+.75,Z,.57,brass);
  }
  if(name.endsWith('Mill')){
   hamlet(T,b,sky,group,spin,grove,book,d,seed).mill(x,y+.06,0);
@@ -176,36 +179,47 @@ function villageWonder(T,t,y,sky,b,trim,lights,grove,spin,group,book,seed,site){
   clockworkMoon(T,sky,group,spin,trim,x,y+.053,1,name==='Spore Orrery'?1:name==='Lotus Lantern'?2:0);
  }else if(name.endsWith('Shrine')){
   for(const q of [-1,1]){
-   b.drum(...post(0,0,2.4*q),.38,.264,6.9,red,12);
-   trim.drum(...post(0,0,2.4*q),.55,.42,.92,ink,8);
-   lamp(post(-.16,4.21,1.76*q),.47);
+   b.post(...post(0,0,2.4*q),.38,.264,6.9,red,12);
+   trim.ceramic(...post(0,0,2.4*q),.55,.42,.92,ink,8);
+   const [X,Y,Z]=post(0,4.21,1.58*q);
+   trim.brass(X,Y+.92,Z,.04,.041,.062,ink,6);
+   courtLamp(trim,lights,X,Y,Z,1.39,brass);
   }
-  b.box(x,y+5.16,0,.38,.32,6.77,red);
-  b.box(x,y+5.43,0,.66,1.16,1.04,brass);
+  b.masonry(19);b.box(x,y+5.16,0,.38,.32,6.77,red);b.masonry(0);
+  b.masonry(89);b.box(x,y+5.43,0,.66,1.16,1.04,brass);b.masonry(0);
+  trim.masonry(19);
   for(let i=-8;i<8;i++){
    const p=k=>post(0,6.77+.62*(k/8)**4,.58*k);
    beam(p(i),p(i+1),.55);beam(p(i).map((v,k)=>k===1?v-.45:v),p(i+1).map((v,k)=>k===1?v-.45:v),.36,red);
   }
+  trim.masonry(0);
  }else if(/Bazaar|Kites/.test(name)){
   for(let j=0;j<3;j++){
    const X=x+(j-1)*1.66,H=5.6+j*1.62,Z=(j-1)*1.47;
-   trim.drum(X,y,Z,.105,.083,H,ink,6);
+   trim.post(X,y,Z,.105,.083,H,ink,8);
+   trim.masonry(90);
    for(let i=0;i<12;i++){
     const p=k=>[X+1.56*cos(k*PI/6),y+H-2.88,Z+1.56*sin(k*PI/6)];
     trim.tri(p(i),p(i+1),[X,y+H-1,Z],i%2?cream:[red,jade,brass][j]);
    }
+   trim.masonry(0);
    beam([X,y+H,Z],[X-d*.62,y+H+2.1,Z],.025);
    const q=[X-d*.62,y+H+2.1,Z];
+   lights.masonry(90);
    lights.quad([q[0],q[1]+.97,Z],[q[0],q[1],Z+.71],[q[0]-.45,q[1]-1.25,Z],[q[0],q[1],Z-.71],j%2?brass:red);
+   lights.masonry(0);
   }
  }else{
   const light=name.endsWith('Light'),clock=name.endsWith('Clock');
-  b.drum(x,y,0,2.28,1.57,7.04,cream,light?12:8);
-  for(let i=0;i<3;i++)trim.drum(x,y+1.35+2.15*i,0,2.23-i*.21,2.21-i*.21,.32,red,10);
-  trim.drum(x,y+7.01,0,2.37,2.37,.4,ink,12);
-  for(let k=0;k<8;k++)trim.drum(x+1.53*cos(k*PI/4),y+7.36,1.53*sin(k*PI/4),.133,.109,2.72,red,7);
+  b.masonry(38);b.drum(x,y,0,2.28,1.57,7.04,cream,12);b.masonry(0);
+  for(let i=0;i<3;i++)trim.brass(x,y+1.35+2.15*i,0,2.23-i*.21,2.21-i*.21,.32,red,12);
+  trim.post(x,y+7.01,0,2.37,2.37,.32,ink,12);
+  trim.brass(x,y+7.33,0,2.37,2.34,.08,brass,12);
+  for(let k=0;k<8;k++)trim.post(x+1.53*cos(k*PI/4),y+7.36,1.53*sin(k*PI/4),.133,.109,2.72,red,7);
   if(clock){
    const dial=facets(T);
+   lights.masonry(90);
+   trim.masonry(89);
    for(const z of [-1,1]){
     const p=(i,R,offset=0)=>[x+R*sin(i*PI/6),y+5.18+R*cos(i*PI/6),z*(1.94+offset)];
     for(let k=0;k<12;k++){
@@ -216,14 +230,21 @@ function villageWonder(T,t,y,sky,b,trim,lights,grove,spin,group,book,seed,site){
     beam(p(0,0,.06),p(8,.83,.06),.12);
     beam([0,0,2.07*z],[0,1.09,2.07*z],.114,ink,dial);
    }
+   lights.masonry(0);
+   trim.masonry(0);
    bob(dial,[x,y+5.18,0],'z',-.21);
   }
-  if(light)lights.drum(x,y+7.34,0,1.29,1.29,2.68,'#ffdf7f',12);
+  if(light)lights.glass(x,y+7.34,0,1.29,1.29,2.68,'#ffdf7f',16);
   else{
-   lights.drum(x,y+7.95,0,1.37,.67,1.59,brass,10);
-   lamp([x,y+7.55,0],.37);
+   trim.brass(x,y+7.95,0,1.37,.67,1.59,brass,12);
+   trim.brass(x,y+9.54,0,.21,.27,.5,ink,8);
+   trim.brass(x,y+7.55,0,.34,.21,.47,brass,10);
   }
-  trim.drum(x,y+9.98,0,2.63,1.13,1.18,jade,10);
-  trim.drum(x,y+11.16,0,1.13,.07,2.36,red,10);lamp([x,y+13.49,0],.31);
+  trim.masonry(19);
+  harbourTurn(trim,x,0,[[y+9.98,.16,ink],[y+9.98,2.63]],12);
+  trim.masonry(0);
+  trim.hood(x,y+9.98,0,2.63,1.13,1.18,jade,12);
+  trim.hood(x,y+11.16,0,1.13,.12,2.36,red,12);
+  courtLamp(trim,lights,x,y+13.52,0,.87,brass);
  }
 }

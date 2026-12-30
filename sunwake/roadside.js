@@ -171,7 +171,7 @@ function roadsideLot(T,sky,id,i){
    for(let j=0;j<12;j++){
     const X=x+(j%4-1.5)*.76,z=B+1.03+floor(j/4)*.42;
     if(d<0)b.stone(X+(floor(j/4)%2?.167:-.167),1.41,z,.26,.43,j%3?'#df502c':'#ffd158',7);
-    else b.drum(X,1.39,z,.216,.18,.31+.36*r(),j%3?tile:linen,8);
+    else b.ceramic(X,1.39,z,.216,.18,.31+.36*r(),j%3?tile:linen,8);
    }
    box(d*(A-.22),-.37,B+2.89,.18,front.edge+.395,.18,wood);
    lamp(d*(A-.87),front.edge-.75,B+2.79,.87);
@@ -188,15 +188,15 @@ function roadsideLot(T,sky,id,i){
   const x=-A-1.31,z=-1.22;
   b.masonry(38);b.drum(x,-2,z,3.53,3.13,18.6,wall,16);b.masonry(0);
   for(let j=0;j<3;j++){
-   b.drum(x,4.98+j*5,z,3.68-j*.12,3.64-j*.12,.34,accent,16);
+   b.brass(x,4.98+j*5,z,3.68-j*.12,3.64-j*.12,.34,accent,16);
    for(let n=0;n<10;n++){
     const u=PI*n/5,r=3.53-.109*j;
     lit.ember(x+sin(u)*(r+.33),2.84+j*5,z+cos(u)*(r+.33),3.48,.79,id);
-    lit.drum(x+sin(u)*r,1.8+j*5,z+cos(u)*r,.37,.25,2.12,'#ffe39c',7);
+    lit.glass(x+sin(u)*r,1.8+j*5,z+cos(u)*r,.37,.25,2.12,'#ffe39c',8);
    }
   }
-  b.drum(x,15.89,z,3.16,3.63,.48,wood,16);
-  b.drum(x,16.37,z,3.63,3.72,.18,gold,16);
+  b.post(x,15.89,z,3.16,3.63,.48,wood,16);
+  b.brass(x,16.37,z,3.63,3.72,.18,gold,16);
   shrineCap(b,x,16.69,z,4.32,6.98,(id+i)%2);
   b.drum(x,24.07,z,.132,.067,2.51,gold,8);
   b.tri([x,26.31,z],[x,24.94,z],[x+3.18,25.67,z-.29],accent);
@@ -241,6 +241,7 @@ function roadsideLot(T,sky,id,i){
 }
 function packBridge(T,sky,id,path,start,end){
  const o=new T.Group(),b=facets(T),lit=facets(T),wood='#643643',honey='#b47243',brass='#ffcb65';
+ b.masonry(19);
  const rail=(a,z,w,c,h=w)=>timber(b,a,z,w,c,h);
  function rim(i,d){
   const a=path[max(i-1,start)],z=path[min(i+1,end)],p=path[i];
@@ -251,7 +252,7 @@ function packBridge(T,sky,id,path,start,end){
  for(let i=start;i<=end;i++){
   for(const d of [-1,1]){
    const [x,y,z]=rim(i,d*.96);
-   b.drum(x,-5,z,.31,.184,y+6.38,wood,8);
+   b.post(x,-5,z,.31,.184,y+6.38,wood,8);
    b.brass(x,y+1.33,z,.265,.214,.21,brass,8);
    if((i===start||i===end||!(i%5))&&!nearRail(waters[id],x,-z,3.7)){
     b.post(x,y+1.52,z,.09,.068,1.04,wood,6);

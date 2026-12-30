@@ -68,8 +68,8 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
     moulding(trim,edge,2,size,tint);
    }
    rod(point(1,-1,0),point(1,1,0),.36,beam);
-   trim.drum(x,y+rise+.42,z+d*(l+1.15),.24,.048,1.13,gold,8);
-   lit.stone(x,y+rise+1.28,z+d*(l+1.15),.19,.39,light,8);
+   trim.brass(x,y+rise+.42,z+d*(l+1.15),.24,.115,.74,gold,8);
+   courtLamp(trim,lit,x,y+rise+1.16,z+d*(l+1.15),.77,gold);
   }
   box(x,y+rise+.245,z,.54,.43,l*2+2.94,red);
  }
@@ -180,15 +180,15 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
  }
  roof(0,0,21.18,8.68,9.38,7.8,tile);
  // Lantern belvedere, copper cap and brass weather vane.
- trim.drum(0,26,0,3.25,3.19,3.98,red,8);
- trim.drum(0,29.96,0,3.62,3.67,.4,oak,8);
+ trim.ceramic(0,26,0,3.25,3.19,3.98,red,8);
+ trim.post(0,29.96,0,3.62,3.67,.4,oak,8);
  lit.ember(0,31.57,0,13.06,1.56,0);
- lit.drum(0,30.36,0,2.53,2.51,2.39,light,8);
- for(let i=0;i<8;i++)trim.drum(2.55*cos(i*PI/4),30.32,2.55*sin(i*PI/4),.17,.14,2.49,oak,6);
- trim.drum(0,32.73,0,3.94,3.92,.19,gold,8);
- trim.drum(0,32.92,0,4,1.7,1.49,tile,8);
- trim.drum(0,34.41,0,1.7,.22,3.2,tile,8);
- trim.drum(0,37.61,0,.14,.09,2.22,gold,7);
+ lit.glass(0,30.36,0,2.53,2.51,2.39,light,16);
+ for(let i=0;i<8;i++)trim.post(2.55*cos(i*PI/4),30.32,2.55*sin(i*PI/4),.17,.14,2.49,oak,8);
+ trim.brass(0,32.73,0,3.94,3.92,.19,gold,8);
+ trim.hood(0,32.92,0,4,1.7,1.49,tile,8,0,.41);
+ trim.hood(0,34.41,0,1.7,.22,3.2,tile,8,.41,1);
+ trim.brass(0,37.61,0,.14,.09,2.22,gold,7);
  lit.stone(0,37.7,0,.46,.84,light);
  trim.tri([0,39.74,0],[3.51,39.36,.24],[0,38.69,0],red);
  // Luggage, brass bell, pigeonholes and painted signs.

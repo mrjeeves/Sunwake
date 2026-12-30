@@ -13,6 +13,7 @@ node qa/offline.cjs
 node qa/streets.cjs
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
+node qa/wren-bank.cjs courts
 node qa/wren-bank.cjs verge
 node qa/wren-bank.cjs woods
 node qa/wren-bank.cjs shore
@@ -27,6 +28,8 @@ node qa/fleet-resume.cjs
 Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across the whole world. The phone profile emulates touch, viewport and pixel ratio on the local GPU. The resume test simulates AMS transport and save transfer. Check real devices separately.
 
 The street check tests planting clearance on every station walk. The joinery check verifies the wrap on the piers and posts, the four cupboard finishes and the planting beside Sunflower Bank. It captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat it at the phone viewport.
+
+The courts check matches guide lights to their stone, enamel, glass and roof geometry across all ten zones. It checks compass clearance and captures Goldfinch Cairn by day and night, the Fig Tree Inn, Maple Shrine and Puffin Light. Use `MOBILE=1` to check phone framing.
 
 The verge check measures blade segment lengths, downwash and recovery on the GPU, checks the road mask in Marigold and captures both meadow shaders. It also accepts `MOBILE=1`.
 

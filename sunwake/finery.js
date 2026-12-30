@@ -120,31 +120,42 @@ function lanternCrown(T,sky,g,b,detail,grove,accent){
   harbourTurn(b,x,z,[[-2,1.62,stone],[.56,1.54,stone],[.89,1.21,'#725864'],[1.37,1.16,stone],[h-.62,.81,navy],[h-.14,1.167,stone],[h,1.24]],16);
   b.masonry(0);
   for(const [a,d] of [[1.25,1.21],[h-.71,.953],[h-.236,1.199]]){
-   detail.drum(x,a,z,d,d+.021,.123,navy,16);
-   detail.drum(x,a+.12,z,d+.01,d,.079,gold,16);
+   detail.satin(x,a,z,d,d+.021,.123,navy,16);
+   detail.brass(x,a+.123,z,d+.01,d,.079,gold,16);
   }
+  detail.masonry(89);
   for(let k=0;k<6;k++){
    const a=TAU*k/6,p=(d,y)=>[x+d*cos(a),y,z+d*sin(a)];
    timber(detail,p(1.12,1.46),p(.832,h-.65),.142,mint);
    timber(detail,p(.881,h-1.6),p(1.342,h),.11,gold);
   }
+  detail.masonry(0);
   lanternRoof(detail,x,h,z,1.213,j%3?1.74:2.12,mint);
   detail.wash(x-1.43*cos(t),h-.43,z-1.43*sin(t),1.12-h,1.22,-1,j%2);
   grove.ivy(x,h-.416,z+1.04,1.42,3.46);
  }
+ // Cut the rose and its surrounds from the same surface. Every other
+ // half-point catches the light, with the long points on the axes.
+ const p=(i,d,y=.193)=>[d*cos(i*TAU/64),y,d*sin(i*TAU/64)];
  for(let i=0;i<64;i++){
-  const t=TAU*i/64;
-  const p=(a,d)=>[d*cos(a),.193,d*sin(a)];
   detail.masonry(39);
-  detail.quad(p(t,6.3),p(t,8.5),p(t+PI/32,8.5),p(t+PI/32,6.3),i%2?stone:navy);
-  detail.masonry(0);
-  timber(detail,p(t,8.41),p(t+PI/32,8.41),.093,gold);
-  timber(detail,p(t,6.43),p(t+PI/32,6.43),.096,gold);
-  timber(detail,p(t,6.54),p(t,i%4?6.91:7.49),i%4?.061:.132,cream);
-  if(!(i%4)){
-   const d=i%16?3.66:1.17;
-   detail.tri(p(t,5.88),p(t+PI/16,d),p(t+PI/8,5.88),gold);
+  detail.quad(p(i,8.5),p(i,8.56,-.48),p(i+1,8.56,-.48),p(i+1,8.5),stone);
+  detail.quad(p(i,6.3),p(i,8.5),p(i+1,8.5),p(i+1,6.3),i%2?stone:navy);
+  detail.masonry(89);
+  for(const r of [5.94,6.36,8.43])timber(detail,p(i,r),p(i+1,r),.094,gold);
+  timber(detail,p(i,6.54),p(i,i%4?6.91:7.49),i%4?.061:.132,cream);
+  const ray=i-i%8,tip=p(ray,ray%16?4.37:5.72),next=p(ray+8,ray%16?5.72:4.37);
+  const inner=p(ray+4,1.39);
+  if(i===ray){
+   detail.tri(p(0,0),inner,tip,cream);
+   detail.tri(p(0,0),next,inner,'#bc6834');
+   detail.tri(tip,inner,p(ray+4,5.94),mint);
+   detail.tri(inner,next,p(ray+4,5.94),'#20465a');
   }
+  detail.masonry(90);
+  detail.tri(i-ray<4?tip:next,p(i+1,5.94),p(i,5.94),navy);
+  detail.quad(p(i,5.94),p(i+1,5.94),p(i+1,6.3),p(i,6.3),mint);
+  detail.masonry(0);
  }
  const sun=13;
  sunGlobe(arm,0,sun,0,1.91,1.89,'#f88727',28);
@@ -184,25 +195,28 @@ function lanternCrown(T,sky,g,b,detail,grove,accent){
 // details at two scales, with different proportions on the far bank.
 function lanternRoof(b,x,y,z,s,h,copper){
  const navy='#22364b',gold='#e7ad54',rim='#9d532f';
- const turn=(r,R,t,H,tint,n=12)=>b.drum(x,y+t*s,z,r*s,R*s,H*s,tint,n);
+ const turn=(r,R,t,H,tint,n=12)=>b.brass(x,y+t*s,z,r*s,R*s,H*s,tint,n);
  turn(.81,.93,0,.146,navy);
  turn(.934,.96,.146,.058,gold);
- b.masonry(17);turn(.694,.673,.204,.78,'#f6b06c');b.masonry(0);
+ b.glass(x,y+.204*s,z,.694*s,.673*s,.78*s,'#ffd389',16);
  for(let j=0;j<8;j++){
   const a=j*TAU/8,d=.715*s;
-  b.drum(x+d*cos(a),y+.174*s,z+d*sin(a),.063*s,.046*s,.84*s,navy,6);
+  b.brass(x+d*cos(a),y+.174*s,z+d*sin(a),.063*s,.046*s,.84*s,navy,6);
  }
  turn(.741,.756,.52,.048,rim);
  turn(.849,1.19,.969,.139,navy);
  turn(1.19,1.173,1.108,.054,gold);
  const rows=[[1.162,1.17,copper],[1.162+.21*h,.659,copper],[1.162+.63*h,.282,navy],[1.162+.89*h,.161,gold],[1.162+h,.067]];
+ b.masonry(90);
  harbourTurn(b,x,z,rows.map(([v,r,c])=>[y+s*v,s*r,c]),16);
+ b.masonry(89);
  for(let i=0;i<8;i++){
   const a=i*PI/4;
   const p=k=>[x+rows[k][1]*s*cos(a),y+rows[k][0]*s,z+rows[k][1]*s*sin(a)];
   for(let k=0;k<3;k++)timber(b,p(k),p(k+1),s*.035,i%2?navy:gold);
  }
  b.stone(x,y+(1.132+h)*s,z,.111*s,.263*s,gold,8);
+ b.masonry(0);
  b.ember(x,y+.593*s,z,4.86*s,1.04);
 }
 function suspensionBridge(b,grove){
@@ -379,6 +393,15 @@ function sunGlobe(b,x,y,z,r,h,col,n=12){
   rows.push([y-h*cos(a),r*sin(a),col]);
  }
  harbourTurn(b,x,z,rows,n,53);
+}
+// Enamel waylights on the edge of a court. Keep the metal in the
+// opaque batch so just the patterned panes light up after dark.
+function courtLamp(b,lights,x,y,z,s,trim){
+ b.brass(x,y,z,.224*s,.323*s,.073*s,trim,8);
+ b.brass(x,y+.073*s,z,.323*s,.276*s,.051*s,'#965331',8);
+ lights.glass(x,y+.124*s,z,.201*s,.224*s,.328*s,'#fff1c0',8);
+ b.hood(x,y+.452*s,z,.299*s,.083*s,.142*s,'#225668',8);
+ b.brass(x,y+.594*s,z,.077*s,.029*s,.09*s,'#ffb746',8);
 }
 function harbourLamp(b,x,y,z,s,ink='#3d3342'){
  const brass='#de963b';

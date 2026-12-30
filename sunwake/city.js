@@ -69,7 +69,8 @@ function cityWorks(T,sky,id,j){
   const nn=16;
   for(let i=0;i<profile.length-1;i++){
    const [a,u,col]=profile[i],[d,v]=profile[i+1];
-   b.drum(x,y+H*a,z,R*u,R*v,H*(d-a),col,nn);
+   const finish=col===brass?b.brass:b.satin;
+   finish(x,y+H*a,z,R*u,R*v,H*(d-a),col,nn);
   }
   for(let i=0;i<nn;i+=2){
    const a=i*TAU/nn;
@@ -78,7 +79,7 @@ function cityWorks(T,sky,id,j){
   }
   gem(x,y+H,z,R*.152);
   if(flag){
-   b.drum(x,y+H,z,.076,.051,3.6,brass,6);
+   b.brass(x,y+H,z,.076,.051,3.6,brass,6);
    pivot(x,y+H+3.38,z,q=>{
     const f=(k,h)=>[k*.74,.31*sin(k*1.4)+h,k*.157+.46*sin(k*1.2)];
     for(let k=0;k<7;k++){
@@ -95,7 +96,7 @@ function cityWorks(T,sky,id,j){
   b.masonry(38);b.drum(x,base,z,R,R,H-base,ivory,24);
   b.drum(x,base,z,R*1.16,R*1.05,(H-base)*.23,stone,24);
   b.masonry(0);
-  const lip=(y,h,k,col)=>b.drum(x,y,z,R*k,R*k,h,col,24);
+  const lip=(y,h,k,col)=>b.brass(x,y,z,R*k,R*k,h,col,24);
   for(const h of [base+(H-base)*.23,H-4.3,H-1.36]){
    lip(h,.41,1.074,ash);lip(h+.41,.19,1.086,brass);
   }
@@ -424,20 +425,22 @@ function sunCourt(K){
  }
  for(let k=-3;k<=3;k++)b.drum(k*.64,17.74,-62.86,.43,.03,.86+(3-abs(k))*.38,sun,6);
  // An open belfry sits on the keep's roofline.
- b.box(0,54.9,-51,33,1.1,33,slate);
+ b.masonry(38);b.box(0,54.9,-51,33,1.1,33,slate);b.masonry(0);
  for(const x of [-11,11])for(const z of [-62,-40]){
+  b.masonry(38);
   b.drum(x,56,z,2.41,2.06,12.6,ivory,12);
   b.drum(x,56,z,2.86,2.88,.8,stone,12);
-  b.drum(x,66.6,z,2.62,2.68,.78,brass,12);
+  b.masonry(0);
+  b.brass(x,66.6,z,2.62,2.68,.78,brass,12);
   spire(x,69.59,z,2.96,8.72,lapis);
   trees.ivy(x,56.77,z< -51?-67.38:-34.42,3.92,3.88);
   lamp(x*.711,56,z,1.4);
   lit.wash(x*.711,56.72,z,15.4,1.18,K.id);
  }
- b.box(0,68.58,-51,27.23,1.12,27.3,ink);
+ b.masonry(19);b.box(0,68.58,-51,27.23,1.12,27.3,ink);b.masonry(0);
  for(const d of [-1,1])lit.wash(0,56.22,-51+4.6*d,17,1.69,K.id);
- b.drum(0,64.79,-51,3.49,1.4,3.97,brass,21);
- b.drum(0,64.26,-51,3.67,3.51,.53,ink,21);
+ b.brass(0,64.79,-51,3.49,1.4,3.97,brass,21);
+ b.brass(0,64.26,-51,3.67,3.51,.53,ink,21);
  gem(0,64.08,-51,.98);
  spire(0,69.7,-51,11.84,18.67,lapis,true);
  // A lapis wind rose under the noon bell. The brass compass points

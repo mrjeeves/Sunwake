@@ -356,12 +356,19 @@ function buildHollow(T,sky,r,a){
  // either direction. The distant end is visible through the opening.
  for(const side of [-1,1]){
   for(let j=-5;j<=5;j++){
-   const z=3.2*j,x=side*(style==='kiln'?3.81:3.5+.013*z*z);
-   b.drum(x,-2,z,.45,.31,2.66,slate,7);
-   detail.brass(x,.61,z,.34,.35,.09,accent);
-   lamps.ember(x,.8,z,3.34,.68,r.id);
-   lamps.stone(x,.697,z,.21,.32,white,7);
-   if(j%2)grove.flowers(x+.32*side,.55,z,.72);
+   // Follow the outer brass rim at observatories. The old straight
+   // approach put lamps and flowers through the compass inlay.
+   const dial=style==='spire'&&abs(j)<=2;
+   const z=dial?9.13*sin(j*PI/6):3.2*j;
+   const x=side*(dial?9.13*cos(j*PI/6):style==='kiln'?3.81:3.5+.013*z*z);
+   b.masonry(38);
+   b.drum(x,-2,z,.43,.34,2.09,slate,8);
+   b.masonry(0);
+   detail.brass(x,.09,z,.36,.293,.085,'#795037',8);
+   detail.ceramic(x,.175,z,.29,.22,.346,style==='spire'?'#236376':jade,8);
+   courtLamp(detail,lamps,x,.521,z,1,accent);
+   lamps.ember(x,.81,z,3.34,.68,r.id);
+   if(j%2)grove.flowers(x+.73*side,0,z,.47);
   }
  }
  if(style==='kiln'){
@@ -422,8 +429,8 @@ function buildHollow(T,sky,r,a){
       tideCrystal(b,x,-1,Z,.52,t+.96,side*.37,.144*sin(i),i*2.39,i);
       if(i%3===1)lamps.ember(x,t-.61,Z,3.46,1.24,r.id,1);
      }else{
-      b.drum(x,-1,Z,.69,.446,t,rock,6);
-      lamps.drum(x,t-1,Z,.451,.04,.37,i%3?skyBlue:white,5);
+      b.masonry(3);b.drum(x,-1,Z,.69,.446,t,rock,6);b.masonry(0);
+      lamps.glass(x,t-1,Z,.446,.082,.37,i%3?skyBlue:white,6);
      }
     }
    }
@@ -435,7 +442,7 @@ function buildHollow(T,sky,r,a){
    const t=(i+.5)*TAU/4,x=cos(t),z=sin(t);
    for(let j=0;j<6;j++){
     const u=j/6,U=u+1/6,d=8.8-5.35*u*u,D=8.8-5.35*U*U;
-    b.drum(x*d,j*1.58-1.25,z*d,2.34-.43*u,2.47-.4*u,1.72,wood,9,x*(D-d),z*(D-d));
+    b.limb(x*d,j*1.58-1.25,z*d,2.34-.43*u,2.47-.4*u,1.72,wood,9,x*(D-d),z*(D-d));
    }
    for(let k=0;k<5;k++){
     const l=7+rand()*4,H=14+rand()*5;
@@ -457,12 +464,15 @@ function buildHollow(T,sky,r,a){
    light(x*5.8,7.48,z*5.8,1.8,1.36);
   }
   shell?.column(0,0,5.02,7.68,17.68);
-  b.drum(0,7.68,0,5.84,3.41,10,wood,16);
-  detail.drum(0,9.29,0,6.56,6.66,.49,ink,20);
+  b.limb(0,7.68,0,5.84,3.41,10,wood,16);
+  b.post(0,17.63,0,3.44,3.26,.15,wood,16);
+  detail.post(0,9.29,0,6.56,6.66,.49,ink,20);
   for(let j=0;j<16;j++){
    const t=j*TAU/16,x=5.5*cos(t),z=5.5*sin(t);
-   detail.drum(x,9.7,z,.63,.61,2,accent,9);lamps.glass(x,10,z,.65,.631,1.08,white,9);
-   detail.drum(x,11.56,z,1.3,.14,1.47,j%3?jade:ink,8);
+   detail.ceramic(x,9.7,z,.73,.67,.3,accent,8);
+   lamps.glass(x,10,z,.65,.631,1.08,white,8);
+   detail.brass(x,11.08,z,.67,.93,.48,accent,8);
+   detail.hood(x,11.56,z,1.3,.14,1.47,j%3?jade:ink,8);
   }
  }else if(style==='gate'){
   for(let j=-1;j<=1;j++){
@@ -472,8 +482,8 @@ function buildHollow(T,sky,r,a){
     for(const d of [-1,1]){
      const Z=z+d*1.3;
      // Seat the posts in the lintel, below the low edge of the roof tiles.
-     b.drum(x,-1.73,Z,.61,.41,y+1.36,accent,9);
-     for(const h of [.36,1.08,y-1.3,y-.46])detail.drum(x,h,Z,.69,.64,.25,h===1.08?gold:ink,8);
+     b.post(x,-1.73,Z,.61,.41,y+1.36,accent,9);
+     for(const h of [.36,1.08,y-1.3,y-.46])detail.brass(x,h,Z,.69,.64,.25,h===1.08?gold:ink,8);
      rod([x,y-2.5,Z],[x-side*2.33,y-.41,Z],.31,wood);
      light(x-side*1.08,y-1.49,Z,.62,1.19);
     }

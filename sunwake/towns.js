@@ -172,13 +172,14 @@ function* buildTown(T,sky,r,t,index){
    const level=y+hallHeight+H+crest;
    const x=k+sign*depth*.52,R=style==='market'?1.43:1.05;
    if(style!=='market'||rand()>.38){
-    trim.drum(x,level-.2,along,R,R,.56,second,12);
+    trim.ceramic(x,level-.2,along,R,R,.56,second,12);
     for(let j=0;j<6;j++){
      const radius=t=>R*(.11+.97*cos(t*PI/12));
-     trim.drum(x,level+.36+j*.196,along,radius(j),radius(j+1),.196,accent,14);
+     trim.hood(x,level+.36+j*.196,along,radius(j),radius(j+1),.196,accent,14,j/6,(j+1)/6);
     }
-    trim.drum(x,level+1.52,along,.19,0,.77,glaze,8);
-    lights.stone(x,level+2.04,along,.127,.23,glaze);
+    trim.brass(x,level+1.52,along,.19,.063,.52,glaze,8);
+    lights.glass(x,level+2.04,along,.118,.127,.23,glaze,8);
+    trim.hood(x,level+2.27,along,.167,.029,.113,second,8);
     lights.ember(x,level+2.24,along,2.37,1.04,r.id,1);
    }else{
     for(const d of [-1,1])for(let j=0;j<4;j++)part(d*(w-.15),H+.1,j*depth/3,.27,.77,.3,finish);

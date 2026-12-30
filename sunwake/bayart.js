@@ -81,10 +81,10 @@ function cedarWalk(b,light,walk){
    const foot=i<0?v-.47:min(v-.36,ground(x,z)-.28);
    const cap=v+(tall?2.31:.785);
    b.masonry(19);b.drum(x,foot,z,.097,.066,cap-foot,ink,7);b.masonry(0);
-   b.drum(x,cap-.069,z,.091,.081,.076,gold,7);
+   b.brass(x,cap-.069,z,.091,.081,.076,gold,7);
    if(tall){
-    b.drum(x,cap,z,.136,.049,.115,'#244450',8);
-    b.drum(x,v+.79,z,.091,.09,.057,gold,7);
+    b.hood(x,cap,z,.136,.049,.115,'#244450',8);
+    b.brass(x,v+.79,z,.091,.09,.057,gold,7);
    }
    if(i<0)continue;
    const prev=i?mix(knee,end,(i-1)/sections):start;
@@ -92,7 +92,7 @@ function cedarWalk(b,light,walk){
     timber(b,[x,level(prev)+h,prev],[x,v+h,z],h<0?.156:h>.5?.082:.041,h>.5?red:ink,h<0?.22:h>.5?.079:.044,false);
    if(v-foot>1.7){
     timber(b,[x,v-1.15,z],[0,v-.24,z],.117,red);
-    b.drum(x,v-1.19,z,.111,.109,.085,gold,7);
+    b.brass(x,v-1.19,z,.111,.109,.085,gold,7);
    }
   }
   const count=2*Math.ceil((end-knee)/.86);
@@ -102,13 +102,13 @@ function cedarWalk(b,light,walk){
    timber(b,a,sag((j+1)/count),.023,ink,.023,false);
    if(j%2===0)continue;
    const [u,v,z]=a;
-   b.drum(u,v-.099,z,.017,.012,.1,ink,5);
-   b.drum(u,v-.088,z,.092,.05,.039,ink,7);
-   light.drum(u,v-.308,z,.078,.116,.135,j%4===1?'#fa516a':'#f5993e',8);
-   light.drum(u,v-.173,z,.116,.079,.092,'#ffd99d',8);
+   b.brass(u,v-.099,z,.017,.012,.1,ink,5);
+   b.hood(u,v-.088,z,.092,.05,.039,ink,8);
+   light.glass(u,v-.308,z,.078,.116,.135,j%4===1?'#fa516a':'#f5993e',8,0,.59);
+   light.glass(u,v-.173,z,.116,.079,.092,'#ffd99d',8,.59,1);
    light.ember(u,v-.19,z,1.74,.75);
-   b.drum(u,v-.335,z,.064,.074,.03,ink,6);
-   b.drum(u,v-.439,z,.021,.011,.112,red,5);
+   b.brass(u,v-.335,z,.064,.074,.03,ink,6);
+   b.satin(u,v-.439,z,.021,.011,.112,red,5);
   }
  }
  if(kind==='bridge'){

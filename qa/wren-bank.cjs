@@ -13,6 +13,40 @@ function rig(){
   };
   return [count(),run(800,1/60),run(174,1/30),run(2000,1/60)];
  };
+ window.checkCourts=()=>{
+  let count=0;
+  for(const a of region.hollows){
+   if(a.style==='inn')continue;
+   let group;
+   world.scene.traverse(o=>{
+    if(o.userData.animate&&o.position.x===a.x&&o.position.z===-a.s)group=o;
+   });
+   // Match the centre of each rendered cap to its point light. A post
+   // with a missing wrap or the right material on a neighbour must fail.
+   const parts=new Map(),sources=new Set(),key=(x,z)=>round(x*100)+','+round(z*100);
+   for(const m of group.children){
+    const f=m.userData.fires||[];
+    for(let j=0;j<f.length;j+=7)if(abs(f[j+1]-.81)<.001&&abs(f[j+3]-3.34)<.001){
+     if(a.style==='spire'&&hypot(f[j],f[j+2])<8.95)throw Error(a.name+' obstructed dial');
+     sources.add(key(f[j],f[j+2]));
+    }
+    if(!m.geometry?.attributes.masonry)continue;
+    const {position:p,masonry,bevel}=m.geometry.attributes;
+    for(let j=0;j<p.count;j++){
+     const kind=masonry.getX(j);
+     if(kind!==38&&kind!==88&&kind!==86&&kind!==87)continue;
+     if(kind!==38&&!(bevel?.getW(j)>0))throw Error(a.name+' missing lantern UVs');
+     const at=key(p.getX(j),p.getZ(j));
+     if(!parts.has(at))parts.set(at,new Set());
+     parts.get(at).add(kind);
+    }
+   }
+   if(sources.size!==22)throw Error(a.name+' missing guide lights');
+   for(const at of sources)if(parts.get(at)?.size!==4)throw Error(a.name+' incomplete lamp '+at);
+   count+=sources.size;
+  }
+  return count;
+ };
  window.checkOrgan=()=>{
   const keys=world.scene.getObjectByName('Organ keys');
   const v=g.bay,e=g.coast,site=v.pages.find(a=>a.design==='pipes');
@@ -267,11 +301,17 @@ function rig(){
    assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
   }
   const organs=process.argv[2]==='organs';
+  const courts=process.argv[2]==='courts',checked=new Set();
   const woods=process.argv[2]==='woods';
   if(woods)await p.evaluate(()=>checkOpening());
   const shore=process.argv[2]==='shore';
   if(shore)await p.evaluate(()=>window.shore=true);
-  const views=process.env.POSES?JSON.parse(process.env.POSES):woods?
+  const views=process.env.POSES?JSON.parse(process.env.POSES):courts?[
+   [-193.33,174.18,1.57,140,.235,.13,6],[-193.33,174.18,1.57,140,.235,.96,6],
+   [-187,188,6.5,165,.33,.17,6],[10,267,33,38,.11,.91,0],
+   [91,196,9,87,.09,.14,1],[53,299,18,126,.12,.17,2],
+   ...[3,4,5,7,8,9].map(id=>[0,0,11,0,.2,.15,id])
+  ]:woods?
    await p.evaluate(()=>woodViews):shore?[
    [-83,-317,6,92,.065,.14,6],[-72,-319,8,108,.11,.14,6],
    [-60,-318,6,96,.085,.14,6],[-55,-343,16,124,.45,.14,6]
@@ -297,6 +337,10 @@ function rig(){
   ];
   for(const [i,pose] of views.entries()){
    const result=await p.evaluate(a=>bank(a),pose);
+   if(courts&&!checked.has(result.id)){
+    result.lamps=await p.evaluate(()=>checkCourts());
+    checked.add(result.id);
+   }
    if(woods){
     const check=await p.evaluate(()=>checkWoods());
     console.log(JSON.stringify(check));
@@ -320,15 +364,17 @@ function rig(){
     assert(wear[0]===1&&wear.at(-1)===0&&wear.filter(v=>v>0&&v<1).length>=3&&
      wear.every((v,j)=>!j||v<=wear[j-1]),'Missing gradual transition along the Blue Basket approach '+wear);
    }
-   if(!process.env.POSES&&!joinery&&!verge&&!organs&&!shore){
+   if(!process.env.POSES&&!joinery&&!verge&&!organs&&!shore&&!courts){
     if(i<5)assert(result.shrubs>0&&result.shoots>0,'Missing bank detail');
     else{
      assert(result.grass&&result.flowers,'Missing meadow or flowers');
      if(pose[2]<7)assert(result.fine,'Missing close grass');
     }
    }
-   const prefix=(joinery||verge||organs||shore)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
+   if(courts&&i>=6)continue;
+   const prefix=(joinery||verge||organs||shore||courts)&&mobile?process.argv[2]+'-touch':process.argv[2]||'bank';
    await p.screenshot({path:'output/'+prefix+'-'+i+'.jpg',quality:95});
   }
+  if(courts&&!process.env.POSES)assert.equal(checked.size,10);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
