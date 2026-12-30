@@ -155,15 +155,11 @@ function streetDirectory(r){
    for(let z=-53;z<=53;z++)path.push(d?
     point(d*quayLine(t,d,z),z,2.41+.55*cos(.39*z+t.phase)):
     point(streetBend(t,z),z,townScale*streetHalf(z)));
-   // The incoming road can continue to the first real turn in town.
-   // Keep the middle block and each approach separately addressable.
-   const north=53-25,south=53+25;
-   const blocks=d?[add(name,'quay',path)]:[path.slice(0,north+1),path.slice(north,south+1),path.slice(south)].map(p=>add(name,'town',p));
-   for(const lot of t.lots)if(!lot.garden&&(!d||lot.d===d)){
-    const z=lot.path[0].z,parent=blocks[d||z<-25?0:z>25?2:1];
-    approach(parent,lot);
-   }
-   if(d)for(const z of [-9,8])index(blocks[0],[point(d*4.32,z,2.31),point(d*quayLine(t,d,z),z,2.31)]);
+   // Garden walks cross one continuous street. Resolve both ends together
+   // so the same through-road name reaches every doorstep and corner post.
+   const street=add(name,d?'quay':'town',path);
+   for(const lot of t.lots)if(!lot.garden&&(!d||lot.d===d))approach(street,lot);
+   if(d)for(const z of [-9,8])index(street,[point(d*4.32,z,2.31),point(d*quayLine(t,d,z),z,2.31)]);
   }
   const stem=t.name.split(' ')[0];
   for(const z of [-25,25]){
@@ -194,7 +190,7 @@ function streetDirectory(r){
    ||({0:'Beacon',1:'Mill',3:'Tern',4:'Wick',5:'Petal',7:'Sloop',9:'Tide',11:'Kestrel',15:'Lantern'})[i];
   add(place+({dock:' Pier',bridge:' Causeway',lookout:' Overlook'})[kind],'dock',path);
  });
- const dir={roads,cells};
+ const dir={roads,cells,aliases:new Map()};
  dir.posts=streetPosts(dir,r);
  return r.streetDirectory=dir;
 }
@@ -216,7 +212,9 @@ function streetBelow(dir,x,s,y,previous,pin){
   const held=road.name===previous?.name;
   if(d2>(w+(held?1.25:.35))**2||y<mix(a[2],b[2],t)-.48)continue;
   // Keep the through street across a junction, but allow a deliberate turn.
-  const rank=d2/(w*w)-(held?1.2:0);
+  // Where a trail meets the town street almost tangentially (Skygate),
+  // resolve near-identical centreline hits in favour of the town street.
+  const rank=d2/(w*w)-(held?1.2:0)-(road.kind==='town'?.001:0);
   if(rank<score){
    score=rank;best=road;
    if(pin){pin.x=a[0]+dx*t;pin.s=a[1]+ds*t;pin.y=mix(a[2],b[2],t)}
@@ -227,7 +225,7 @@ function streetBelow(dir,x,s,y,previous,pin){
 
 // Resolve the public network once per region. Only real, at-grade choices
 // get a post. Porches, driveways and raised walks still block placement.
-function streetJunctions({roads,cells}){
+function streetJunctions({roads,cells,aliases}){
  const land=roads.filter(r=>!r.overWater&&['road','trail','walk','town','crown'].includes(r.kind));
  const nodes=[];
  function meet(a,u,b,v){
@@ -282,7 +280,11 @@ function streetJunctions({roads,cells}){
    for(const [part,main] of names)if(main===a||main===b)names.set(part,first);
   }
  }
- for(const [part,main] of names)part.name=main.name;
+ for(const [part,main] of names)if(part.name!==main.name){
+  // Saved street pins used the individual survey names in earlier versions.
+  aliases?.set(part.name,main.name);
+  part.name=main.name;
+ }
  return nodes.filter(n=>n.arms.length>=3);
 }
 function streetPosts(dir,r){

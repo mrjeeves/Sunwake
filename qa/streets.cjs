@@ -2,7 +2,22 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 function audit(){
  function check(ok,why){if(!ok)throw Error(why)}
- let count=0,privatePaths=0,walks=0,landings=0,piers=0,porches=0,gardens=0;
+ let count=0,privatePaths=0,walks=0,landings=0,piers=0,porches=0,gardens=0,towns=0;
+ function checkThroughStreet(t){
+  const at=z=>townWorld(t,streetBend(t,z),z);
+  const mid=at(0),name=streetPin(mid.x,mid.s).name;
+  for(const direction of [1,-1]){
+   const v={};
+   for(let i=0;i<=424;i++){
+    const z=direction*(i/4-53),{x,s}=at(z);
+    updateStreetSign(v,{age:i/10,x,s,y:100},false);
+    check(v.street?.kind==='town'&&streetPlate.textContent===name,
+     t.name+' HUD changed to '+streetPlate.textContent+' at '+z);
+    if(direction===1)check(streetPin(x,s).name===name,t.name+' map pin changed at '+z);
+   }
+  }
+  towns++;
+ }
  function checkPorch(id,t,lot,mask){
   const tag=t.name+' plot '+t.lots.indexOf(lot),quads=[];
   pavePorch({inlay(...q){quads.push(q)},quad(){},masonry(){}},lot,t.ground,'');
@@ -75,9 +90,13 @@ function audit(){
    while(path[i][5])i++;
    checkBridge(r.id,path,start,i);
   }
-  const dir=streetDirectory(r),nodes=streetJunctions(dir);
+  const dir=streetDirectory(r);
   const mask=laneAtlas(window.THREE,r.id),margins=stationMargins(r.id);
-  for(const t of r.towns)if(t.ground)for(const lot of t.lots)checkPorch(r.id,t,lot,mask);
+  useSea(r.id);
+  for(const t of r.towns)if(t.ground){
+   checkThroughStreet(t);
+   for(const lot of t.lots)checkPorch(r.id,t,lot,mask);
+  }
   for(const call of localCalls(r.id)){
    const {points,edges}=stationWalk(call);
    for(const [i,p] of points.entries()){
@@ -97,6 +116,7 @@ function audit(){
   check(drives.length===postRoads[r.id].lots.length,'Property access missing in '+r.name);
   privatePaths+=drives.length;
   check(!dir.roads.some(q=>q.kind==='drive'||!q.name),'Unexpected street in '+r.name);
+  const nodes=streetJunctions(dir);
   for(const {x,s,base,plates} of dir.posts){
    const names=plates.map(p=>p.name);
    if(!r.id)check(hypot(x-crownForkSite.x,s-crownForkSite.s)>14,'Duplicate sign at the Royal Road fork');
@@ -132,17 +152,31 @@ function audit(){
  const dir=streetDirectory(region);
  const signs=dir.posts.filter(p=>hypot(p.x-110.1,p.s-351)<12);
  check(signs.length===1,'Expected one Marigold corner post');
- const [hill,rise]=signs[0].plates;
- check(hill.name==='Buttercup Hill'&&hill.tip&&cos(hill.angle)<-.9&&rise.name==='Sunflower Rise'&&!rise.tip,
+ const [hill,through]=signs[0].plates;
+ check(hill.name==='Buttercup Hill'&&hill.tip&&cos(hill.angle)<-.9&&through.name==='Marigold Road'&&!through.tip,
   'Branch must point west while through street runs both ways');
  const v={names:[]};
  let age=0;
- for(const [x,s,name] of [[110,335,'Sunflower Rise'],[110,351,'Sunflower Rise'],[110,355,'Sunflower Rise'],
-    [110,351,'Sunflower Rise'],[96,353,'Buttercup Hill'],[116,384,'']]){
+ for(const [x,s,name] of [[110,335,'Marigold Road'],[110,351,'Marigold Road'],[110,355,'Marigold Road'],
+    [110,351,'Marigold Road'],[96,353,'Buttercup Hill'],[116,384,'']]){
   updateStreetSign(v,{age:++age,x,s,y:40},false);
   check(streetPlate.textContent===name,'HUD at '+x+','+s+' shows '+streetPlate.textContent);
  }
  check(streetPin(116,384).name!=='Basket Lane','Driveway pinned as a street');
+ const honeycomb=region.towns.find(t=>t.name==='Honeycomb');
+ for(const [z,side] of [[-25,'Honeycomb Garden Walk'],[25,'Honeycomb Mews']]){
+  const post=dir.posts.find(p=>p.plates.some(q=>q.name===side)&&p.plates.some(q=>q.name==='Marigold Road'&&!q.tip));
+  check(post,'Missing through-road sign at '+side);
+  for(const [x,name] of [[streetBend(honeycomb,z),'Marigold Road'],[9,side]]){
+   const p=townWorld(honeycomb,x,z);
+   updateStreetSign(v,{age:++age,x:p.x,s:p.s,y:40},false);
+   check(streetPlate.textContent===name&&streetPin(p.x,p.s).name===name,'Turn at '+side);
+  }
+ }
+ for(const [x,s,name] of [[110,335,'Sunflower Rise'],[honeycomb.x,honeycomb.s,'Honey Mill Lane']]){
+  const a=resolveMarker(v,{x,s,y:7,name});
+  check(a.name==='Marigold Road'&&a.points[0].x===x&&a.points[0].s===s&&a.points[0].y===7,'Stale pin for '+name);
+ }
  for(const name of ['Sunbeam Bridge','Sunflower Bank Station Walk']){
   const p=streetPoint(dir.roads.find(r=>r.name===name),.5);
   check(streetPin(p.x,p.s).name===name,'Lost map pin for '+name);
@@ -151,15 +185,21 @@ function audit(){
  c=document.createElement('canvas').getContext('2d');
  localScale=2;panChart();paintStreetNames(v,[],()=>true);
  const labels=v.names.map(n=>n.a.name);
- check(labels.includes('Sunflower Rise')&&!labels.includes('Basket Lane')&&new Set(labels).size===labels.length,'Bad street labels');
- let moves=0,lines=0;
- c.moveTo=()=>moves++;c.lineTo=()=>lines++;
+ check(labels.includes('Marigold Road')&&!labels.some(n=>['Sunflower Rise','Honey Mill Lane','Basket Lane'].includes(n))
+  &&new Set(labels).size===labels.length,'Bad street labels');
+ const traces=[];
+ c.moveTo=(x,y)=>traces.push([[x,y]]);c.lineTo=(x,y)=>traces.at(-1).push([x,y]);
  traceStreet(streetPin(110,335));
- check(moves===2&&lines>postRoads[6].paths[3].length,'Street trace should extend into town without a connecting chord');
+ check(traces.length===3,'Trace both approaches and Honeycomb as separate paths');
+ for(const path of [postRoads[6].paths[3],postRoads[6].paths[0],
+    dir.roads.find(q=>q.kind==='town'&&q.name==='Marigold Road').path]){
+  check(traces.some(line=>line.length===path.length&&path.every(([x,s],i)=>
+   line[i][0]===chartX(x)&&line[i][1]===chartY(s))),'Incomplete Marigold Road trace');
+ }
  rock.dispose();
  check(landings===88&&piers===14,'Incomplete bridge survey '+[landings,piers]);
  check(porches>350&&gardens>0,'Incomplete doorway survey');
- return {regions:waters.length,posts:count,privatePaths,walks,landings,piers,porches,gardens};
+ return {regions:waters.length,towns,posts:count,privatePaths,walks,landings,piers,porches,gardens};
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});

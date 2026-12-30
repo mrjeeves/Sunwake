@@ -174,7 +174,7 @@ function resolveMarker(v,p){
  if(p.id)return Object.hasOwn(v.byId,p.id)?v.byId[p.id]:null;
  if(!Number.isFinite(p.x)||!Number.isFinite(p.s))return null;
  const a=waypoint(p.x,p.s);
- if(typeof p.name==='string')a.name=p.name;
+ if(typeof p.name==='string')a.name=streetDirectory(region).aliases.get(p.name)||p.name;
  if(Number.isFinite(p.y))a.points[0].y=p.y;
  return a;
 }
