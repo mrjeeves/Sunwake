@@ -12,6 +12,7 @@ npm install --no-save --package-lock=false playwright
 node qa/offline.cjs
 node qa/streets.cjs
 node qa/platform.cjs
+node qa/edges.cjs
 node qa/wren-bank.cjs bridges
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
@@ -56,6 +57,8 @@ For a matched canopy comparison, keep the previous standalone page outside the c
 The woods check sweeps through planted trunks at speed, tests streaming and unloading, samples 160 routes and runs the Ride controller through a low passage in each zone. A flat clearing checks that the route returns to its original course at ground level.
 
 The shore check renders Marigold across the water and counts grass patches as frame times improve, slow down and recover. Set `MOBILE=1` for the phone profile. Set `ADAPT=1` on the canopy test to exercise the frame controller with simulated intervals, then fly at maximum foliage distance.
+
+The edges test measures the visibility of a thin line at 16 subpixel positions on the scenery target. It checks the actual sample count and anisotropic filtering, the fallback without multisampling, and recovery after sustained load. Run on a GPU supporting 2× or 4× MSAA. The canopy test reports frame intervals in milliseconds including the worst frame. A phone viewport still uses the host GPU.
 
 The organs check visits all six wind organs and traces through the reeds, hoods and crests to catch overlapping surfaces. It tests clearance through each postcard passage, contact with the pipes and key movement on collection, including idle uploads. Set `MOBILE=1` to repeat at phone size.
 

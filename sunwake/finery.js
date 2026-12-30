@@ -247,7 +247,7 @@ function suspensionBridge(b,grove){
   for(const t of [-1,1]){
    bar([x,15.36,1.248*t],[x,16.73,.23*t],.193,cedar);
    const z=t*1.846;
-   bar([x,16.66,z],[x,16.15,z],.032,rope);
+   b.cable([x,16.66,z],[x,16.15,z],.032,rope);
    harbourLamp(b,x,15.936,z,.63);
    const X=x+t*.362;
    b.box(X,16.531,0,.068,.922,.875,blue);
@@ -276,9 +276,9 @@ function suspensionBridge(b,grove){
    }
    if(abs(x)>12)continue;
    const a=max(-12,u),c=min(12,v);
-   bar([a,cable(a),z],[c,cable(c),z],.099,rope);
+   b.cable([a,cable(a),z],[c,cable(c),z],.099,rope);
    if(j%4===0){
-    bar(at(x,z),[x,cable(x),z],.043,blue);
+    b.cable(at(x,z),[x,cable(x),z],.043,blue);
     b.box(x,cable(x)-.08,z,.143,.16,.141,gold);
    }
   }
@@ -290,8 +290,8 @@ function suspensionBridge(b,grove){
   b.box(post*d,deck(post)+.69,z,.265,.102,.267,gold);
   for(let j=0;j<10;j++){
    const x=12+.891*j,u=x+.891;
-   bar([d*x,stay(x),z],[d*u,stay(u),z],.103,rope);
-   if(j%2)bar([d*x,deck(x),z],[d*x,stay(x),z],.04,blue);
+   b.cable([d*x,stay(x),z],[d*u,stay(u),z],.103,rope);
+   if(j%2)b.cable([d*x,deck(x),z],[d*x,stay(x),z],.04,blue);
   }
  }
  for(let j=-36;j<=36;j+=6){
@@ -301,7 +301,7 @@ function suspensionBridge(b,grove){
    grove.flowers(x,y+.045,1.41,.526);
   }
   for(const d of [-1,1]){
-   bar([x,y-.203,d*1.32],[x,y-.631,d*1.32],.034,rope);
+   b.cable([x,y-.203,d*1.32],[x,y-.631,d*1.32],.034,rope);
    harbourLamp(b,x,y-.887,d*1.32,.78);
   }
  }

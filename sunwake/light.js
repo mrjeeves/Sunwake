@@ -1,7 +1,14 @@
 // Make a small pyramid of the actual light in the view. The wider taps
 // carry sunlight across the silhouettes without softening the HUD or text.
 function finishLight(T,renderer,U,stageScene){
- const view=new T.WebGLRenderTarget(1,1,{generateMipmaps:true,
+ // The default framebuffer sees only a fullscreen triangle pair. Sample
+ // the actual geometry here. Depth must resolve too, for fog and lanterns.
+ const small=matchMedia('(pointer:coarse)').matches;
+ const gl=renderer.getContext();
+ const supported=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)||[];
+ const colour=supported(gl.RGBA8),depth=supported(gl.DEPTH_COMPONENT24);
+ const samples=(small?[2,4]:[4,2]).find(n=>colour.includes(n)&&depth.includes(n))||0;
+ const view=new T.WebGLMultisampleRenderTarget(1,1,{generateMipmaps:true,
   minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,depthBuffer:true});
  // The paper-scale camera looks across hundreds of units of shallow
  // coastline. Use WebGL2's 24-bit depth so sand and sea stay distinct.
@@ -9,7 +16,6 @@ function finishLight(T,renderer,U,stageScene){
  const screen=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
  // Integrate the air once at reduced resolution after all opaque plants
  // have written depth. No history buffer, so a fast bank leaves no trails.
- const small=matchMedia('(pointer:coarse)').matches;
  const air=new T.WebGLRenderTarget(1,1,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter});
  const sunSpots=Array.from({length:5},()=>new T.Vector3());
 
@@ -167,10 +173,21 @@ function finishLight(T,renderer,U,stageScene){
     vec3 d=texture2D(film,st+px*vec2(-.56,.56)).rgb;
     vec3 e=texture2D(film,st+px*vec2(.56,.56)).rgb;
     vec2 grad=vec2(value(b+e-a-d),value(d+e-a-b));
-    vec2 tangent=vec2(-grad.y,grad.x)*px/(length(grad)+.029);
-    float span=smoothstep(.047,.36,length(grad)+abs(value(c-medium)));
-    vec3 fringe=(texture2D(film,st+tangent*.61).rgb+texture2D(film,st-tangent*.61).rgb)*.5;
-    c=mix(c,.142*(a+b+d+e)+.432*fringe,.69*span);
+    float slope=length(grad);
+    // The two edges of a hairline cancel in the first derivative.
+    // Detect the ridge with the same four taps, and smooth along its
+    // quieter diagonal when the regular edge direction is ambiguous.
+    vec2 bend=abs(.5*vec2(value(a+e),value(b+d))-value(c));
+    float hair=smoothstep(.035,.24,max(bend.x,bend.y)-.17*slope);
+    float diagonal=bend.y-bend.x;
+    vec2 tangent=vec2(-grad.y,grad.x)/(slope+.029);
+    vec2 along=.7071*vec2(1.,sign(diagonal));
+    if(tangent.x<0.)tangent=-tangent;
+    tangent=mix(tangent,along,(1.-smoothstep(.016,.21,slope))*smoothstep(.01,.09,abs(diagonal)));
+    tangent*=px*(.61+.38*hair);
+    float span=max(hair,smoothstep(.047,.36,slope+abs(value(c-medium))));
+    vec3 fringe=(texture2D(film,st+tangent).rgb+texture2D(film,st-tangent).rgb)*.5;
+    c=mix(c,.142*(a+b+d+e)+.432*fringe,(.64+.21*hair)*span);
     float z=texture2D(depthPage,st).x;
     vec3 v=veil(z);
     if(shelf.z>0.){
@@ -254,7 +271,18 @@ function finishLight(T,renderer,U,stageScene){
  const lanterns=lamplight(T,screen,U,view,lens,small,stageScene);
  return {
   prelink(){renderer.compile(scatter,ortho);renderer.compile(screen,ortho)},
-  resize(w,h){
+  resize(w,h,allowSamples){
+   // Some phone drivers only expose 4x. Limit extra colour + depth
+   // storage there to ~36 MiB and leave reflections and shadow maps alone.
+   const count=allowSamples&&(!small||w*h*samples<=4608000)?samples:0;
+   if(view.samples!==count){
+    // r128 switches on the type flag, even with samples set to zero.
+    // Free both attachments before changing paths. The uniforms still
+    // reference the same colour and depth texture objects after resize.
+    view.dispose();
+    view.isWebGLMultisampleRenderTarget=count>0;
+    view.samples=count;
+   }
    view.setSize(max(1,w),max(1,h));
    const ratio=min(small?.31:.362,(small?380:564)/max(w,1));
    air.setSize(max(1,round(w*ratio)),max(1,round(h*ratio)));

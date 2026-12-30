@@ -83,6 +83,24 @@ function facets(T,soft=false,packed=soft){
   used+=9;
  }
  function quad(a,b,d,e,col,f=1){tri(a,b,d,col,f);tri(d,e,a,col,f)}
+ // Pack each corner's offset from the centreline into the existing
+ // detail bytes. Width is in millimetres. No separate cable draw.
+ function cable(a,c,w,col){
+  const [A,B]=beamSection(a,c,w,w),previous=wall;
+  wall=92;
+  for(let i=0;i<4;i++){
+   const j=(i+1)%4;
+   let k=used/3*4;
+   quad(A[i],B[i],B[j],A[j],col);
+   bevel??=new Uint8Array(vertices.length/3*4);
+   for(const corner of [i,i,j,j,j,i]){
+    for(let axis=0;axis<3;axis++)
+     bevel[k++]=round(128+170*(A[corner][axis]-a[axis])/w);
+    bevel[k++]=round(1000*w);
+   }
+  }
+  wall=previous;
+ }
  // Illustrated batches are separate so plain geometry pays nothing for UVs.
  function panel(a,b,c,d,cell,tint='#ffffff',top=0,bottom=1){
   const left=cell<8?(cell%4)*.25+.004:.003,right=left+(cell<8?.242:.994);
@@ -278,7 +296,7 @@ function facets(T,soft=false,packed=soft){
   const previous=wall;
   wall=9;drum(...args);wall=previous;
  }
- return {shell,polish,bank,ember,wash,tri,quad,inlay,box,drum,limb,stone,mesh,masonry,plot,panel,
+ return {shell,polish,bank,ember,wash,tri,quad,cable,inlay,box,drum,limb,stone,mesh,masonry,plot,panel,
   post:(...p)=>fitting(19,...p),brass:(...p)=>fitting(89,...p),satin:(...p)=>fitting(90,...p),
   glass:(...p)=>turned(86,...p),hood:(...p)=>turned(87,...p),ceramic:(...p)=>turned(88,...p)};
 }

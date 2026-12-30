@@ -564,7 +564,9 @@ function rig(){
    return {...samples,streaming:sky.terrain.uniforms.apron.value,triangles:info.render.triangles,gl:gl.getError()};
   };
   const late=stress?undefined:rows.filter(([ms])=>ms>1000/30+.3).length;
-  return {id,high,interval:stress?undefined:interval,late,submit,plants,triangles,calls,foliage,
+  const worst=stress?undefined:+rows.reduce((a,[ms])=>Math.max(a,ms),0).toFixed(2);
+  const fps=stress?undefined:+(1000*rows.length/rows.reduce((sum,[ms])=>sum+ms,0)).toFixed(1);
+  return {id,high,interval:stress?undefined:interval,late,worst,fps,submit,plants,triangles,calls,foliage,
     ...(stress?{batch:summarize(batch)}:{gpu:summarize(gpu),totals}),gl:gl.getError()};
  };
 }

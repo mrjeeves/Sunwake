@@ -31,6 +31,7 @@ function seaLight(T,camera){
    salute:{value:0},focusTea:{value:0},ratio:{value:1},haze:{value:0},palette:{value:new T.Color(0xff896f)},skySun:{value:new T.Vector4()},skyMoon:{value:new T.Vector4()},shadowFade:{value:1},
    skies:{value:0},gust:{value:0},chill:{value:0},storm:{value:0},shelf:{value:new T.Vector4()},glitter:{value:0},whiten:{value:0}};
  U.wish={value:new T.Vector4(0,0,0,-1)};
+ U.rasterHeight={value:1};
  U.wishInk={value:new T.Vector3()};
  U.shadowMap1={value:null};
  U.previousSun={value:new T.Matrix4()};
@@ -734,6 +735,7 @@ function seaLight(T,camera){
  }
  function material(unlit=false,alpine=false){
   const paint=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:U,vertexShader:common+`
+   uniform float rasterHeight;
    attribute float masonry;varying vec3 masonryCoord;
    attribute vec4 bevel;varying vec4 roundover;
    varying vec3 colour,positionW,normalW;varying float paintKind;
@@ -787,11 +789,26 @@ function seaLight(T,camera){
 
     colour=masonry==86.?color:a;
     ${alpine?'vec4 view=viewMatrix*wp;':'vec4 view=modelViewMatrix*vec4(local,1.);'}
+    ${!alpine&&!unlit?`if(masonry==92.){
+     // Preserve the centre of a hanger when its width falls below a
+     // pixel. Limit the optical correction as the bridge fades into fog.
+     float width=bevel.w*.255;
+     float pixel=-2.*view.z/(projectionMatrix[1][1]*rasterHeight);
+     float widen=clamp(.96*pixel-width,0.,width*.85);
+     view.xyz+=mat3(modelViewMatrix)*((bevel.xyz*255.-128.)*(widen/170.));
+     paintKind=19.;
+    }`:''}
     gl_Position=projectionMatrix*view;
    }`,fragmentShader:common+paintGLSL+finishGLSL+`
     uniform vec4 cars[3];
     varying vec3 colour,positionW,normalW,masonryCoord;varying float paintKind;
     varying vec4 roundover;
+    // Coverage of a painted stripe inside one pixel. Integrate both
+    // sides together so a distant stripe loses contrast, not thickness.
+    float strokeCoverage(float offset,float radius,float footprint){
+     float t=.5*footprint;
+     return clamp((min(t,offset+radius)-max(-t,offset-radius))/footprint,0.,1.);
+    }
     void main(){
      if(cameraPosition.y<0.&&positionW.y<-.025)discard;
      if(paintKind>8.5&&paintKind<9.5&&hidesPilot(positionW,gl_FragCoord.xy))discard;
@@ -1161,9 +1178,9 @@ function seaLight(T,camera){
        // brass fillet follows even a curved window at no extra draw cost.
        vec2 st=roundover.xy;
        float fillet=paintKind<66.5?st.y:st.x;
-       float aa=min(.4,fwidth(fillet)*.71);
-       float gold=1.-smoothstep(.032,.083+aa,abs(fillet-.727));
-       float bead=sin(fillet*12.56637+.061*grains);
+       float aa=max(.054,fwidth(fillet));
+       float gold=strokeCoverage(fillet-.727,.058,aa);
+       float bead=sin(fillet*12.56637+.061*grains)*(1.-smoothstep(.14,.51,aa));
        float gate=1.-smoothstep(29.,82.,d);
        vec3 trim=col*(.78+.18*bead+.22*grains)+vec3(.068,.026,.006)*max(0.,bead);
        trim=mix(trim,vec3(.87,.518,.21)*(.68+.42*grains-.22*shade),.81*gold);
@@ -1289,7 +1306,8 @@ function seaLight(T,camera){
        float halfSpan=alley?1.065:2.89+1.23*(1.-smoothstep(0.,12.,abs(run)));
        float u=(2.*roundover.y-1.)*halfSpan;
        float curb=halfSpan-abs(u);
-       float band=1.-smoothstep(.27,.29,curb);
+       float across=max(.015,fwidth(u));
+       float band=1.-smoothstep(.28-.5*across,.28+.5*across,curb);
        vec2 street=vec2(u,run);
        float aa=max(.003,max(fwidth(u),fwidth(run)));
        float detail=1.-smoothstep(.055,.22,aa);
@@ -1306,7 +1324,7 @@ function seaLight(T,camera){
        block*=.88+detail*(.34*(tint-.5)-.274*joint+.118*glint)+.26*(strata-.4);
        if(!alley){
         float stripe=abs(curb-.41);
-        float ribbon=1.-smoothstep(.039-aa,.051+aa,stripe);
+        float ribbon=strokeCoverage(stripe,.045,across);
         block=mix(block,block*vec3(.56,.573,.7),.7*(1.-smoothstep(.082,.148,stripe)));
         block+=vec3(.21,.115,.046)*ribbon*(.34+.66*detail);
         block*=1.-.1*exp(-abs(abs(u)-1.68)*3.);
@@ -1390,7 +1408,7 @@ function seaLight(T,camera){
         float aa=clamp(.54*fwidth(pane),.006,.21);
         float dv=clamp(.54*fwidth(st.y),.005,.18);
         float hoop=smoothstep(.415-dv,.415+dv,q.y);
-        float bead=1.-smoothstep(.013,.018+dv,abs(q.y-.369));
+        float bead=strokeCoverage(q.y-.369,.016,2.*dv);
         float rib=smoothstep(.461-aa,.461+aa,q.x);
         float fine=1.-smoothstep(.04,.18,max(aa,dv));
         if(kind==86.){

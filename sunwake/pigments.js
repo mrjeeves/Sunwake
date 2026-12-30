@@ -14,6 +14,9 @@ function pigmentLibrary(T){
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;
   t.wrapS=t.wrapT=T.MirroredRepeatWrapping;
   t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
+  // The same mip chain supplies roof tiles, street paving and timber.
+  // Three clamps this to the driver's limit when the extension is present.
+  t.anisotropy=mobile?2:4;
   t.needsUpdate=true;return t;
  }
  // Older webviews may be slow to decode the embedded images. Keep

@@ -6,16 +6,20 @@ const js = 'const pigmentData='+JSON.stringify(sheets)+';\n'+['brush','pigments'
 // This pinned Three build eagerly queries shader logs and uniform
 // locations inside compile(), serialising all link jobs. Allow one
 // opt-in submit pass. Keep normal error reporting on first use and fail
-// the build if a vendor upgrade changes either of these internal hooks.
+// the build if a vendor upgrade changes any of these internal hooks.
 function parallelThree(){
  let code=read('vendor/three.min.js');
  function once(key,replacement){
-  if(code.split(key).length!==2)throw Error('Review Three shader prelink hook: '+key);
+  if(code.split(key).length!==2)throw Error('Review Three renderer hook: '+key);
   code=code.replace(key,()=>replacement);
  }
  once('i.uniforms=o.uniforms;const u=i.uniforms;', 'i.uniforms=o.uniforms;if(f.debug.prelinkOnly)return h;const u=i.uniforms;');
  once('a.linkProgram(x),t.debug.checkShaderErrors)', 'a.linkProgram(x),!t.debug.prelinkOnly&&t.debug.checkShaderErrors)');
  once('this.getUniforms=function(){return void 0===E&&', 'this.getUniforms=function(){if(void 0===E&&t.debug.checkShaderErrors&&!a.getProgramParameter(x,a.LINK_STATUS))console.error("Sunwake shader link failed",a.getProgramInfoLog(x),a.getShaderInfoLog(S),a.getShaderInfoLog(T));return void 0===E&&');
+ // r128 normally builds mip levels before resolving multisample targets.
+ // The light and focus passes need this frame's resolved colour at every LOD.
+ once('J.updateRenderTargetMipmap(_),J.updateMultisampleRenderTarget(_)',
+      'J.updateMultisampleRenderTarget(_),J.updateRenderTargetMipmap(_)');
  return code;
 }
 let page = read('page.html.in');

@@ -263,13 +263,19 @@ function makeWorld(){
   });
   anchor=-Infinity;
  }
+ let edgeRest=false;
+ function fitScenery(){
+  const {width,height}=renderer.domElement;
+  U.rasterHeight.value=max(1,height);
+  lightPass.resize(width,height,!sky.quality&&!edgeRest);
+ }
  function resize(){
   // Resolve subpixel bridge cables and brass in the opaque pass. Native
   // retina phones already have this coverage, so keep their pixel cap.
   const retina=matchMedia('(pointer: coarse)').matches;
   const ratio=min(retina?dpr:max(dpr,1.24),1.75,sqrt((retina?2030000:2300000)/(w*h)))*[1,.88,.76][sky.quality];
   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
-  lightPass.resize(floor(w*ratio),floor(h*ratio));
+  fitScenery();
   const scale=ratio*[.49,.4,.32][sky.quality];
   reflection.setSize(max(1,round(w*scale)),max(1,round(h*scale)));
   U.ratio.value=w/h;
@@ -600,6 +606,15 @@ function makeWorld(){
   if(span<.5)return;
   const slow=late>frames*.32,fast=late<=frames*.08&&span/frames<.0188;
   strain=slow?strain+span:0;stable=fast?stable+span:0;
+  // At risk of missing 30 Hz, first trade multisampling for headroom.
+  // Delay a retry until well after resolution and plant cover recover.
+  if(!sky.quality){
+   if(!edgeRest&&(span/frames>.03||strain>=1)){
+    edgeRest=true;fitScenery();
+   }else if(edgeRest&&stable>=14){
+    edgeRest=false;fitScenery();
+   }
+  }
   pressure=late>frames*.17?pressure+span:0;
   if(pressure>=1)fieldTarget=max(smallScreen?.68:.76,fieldTarget-span*(slow?.31:.12));
   else if(stable>=2.5){

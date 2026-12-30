@@ -1,10 +1,13 @@
 // Small carpentry, shared by the fishing villages, shrines and railway.
-function timber(b,a,c,w,col,h=w,cap=true){
+function beamSection(a,c,w,h){
  const D=c.map((v,i)=>v-a[i]),l=Math.hypot(...D)||1;
  const [u,v,t]=D.map(d=>d/l),s=Math.hypot(u,t);
  const U=s?[t/s,0,-u/s]:[1,0,0],V=[v*U[2],t*U[0]-u*U[2],-v*U[0]];
  const row=P=>[[1,1],[1,-1],[-1,-1],[-1,1]].map(([f,g])=>P.map((p,i)=>p+(U[i]*w*f+V[i]*h*g)*.5));
- const A=row(a),B=row(c);
+ return [row(a),row(c)];
+}
+function timber(b,a,c,w,col,h=w,cap=true){
+ const [A,B]=beamSection(a,c,w,h);
  for(let i=0;i<4;i++){const j=(i+1)%4;b.quad(A[i],B[i],B[j],A[j],col)}
  if(cap)b.quad(...B,col);
 }
