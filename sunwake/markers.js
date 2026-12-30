@@ -32,8 +32,9 @@ function clockControls(){
  if(guest)$('#skyNote').textContent=g.bay.skyHeld?'The host is holding time at this hour.':'Only the host can change the time.';
  $('#skyVista span').textContent=dialRole==='host'?'Time for everyone':'Time of day';
 }
+const daylightMinute=phase=>(floor(phase*4+1e-8)+720)%1440;
 function tellTime(phase){
- const minute=(floor(phase*4+1e-8)+720)%1440;
+ const minute=daylightMinute(phase);
  const held=!!g.bay?.skyHeld,role=clockRole(),guest=role==='guest';
  if(guest!==shownGuest){
   shownGuest=guest;

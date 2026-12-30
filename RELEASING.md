@@ -11,6 +11,7 @@ node sunwake/build.cjs
 npm install --no-save --package-lock=false playwright
 node qa/offline.cjs
 node qa/streets.cjs
+node qa/platform.cjs
 node qa/wren-bank.cjs bridges
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
@@ -57,6 +58,8 @@ The woods check sweeps through planted trunks at speed, tests streaming and unlo
 The shore check renders Marigold across the water and counts grass patches as frame times improve, slow down and recover. Set `MOBILE=1` for the phone profile. Set `ADAPT=1` on the canopy test to exercise the frame controller with simulated intervals, then fly at maximum foliage distance.
 
 The organs check visits all six wind organs and traces through the reeds, hoods and crests to catch overlapping surfaces. It tests clearance through each postcard passage, contact with the pipes and key movement on collection, including idle uploads. Set `MOBILE=1` to repeat at phone size.
+
+The platform test checks both clock faces, arrival and departure times, changing digits and unobstructed dials at Honeycomb and Marigold Post. Run it with `MOBILE=1` for a phone viewport with reduced motion.
 
 ## Prepare the AMS release
 

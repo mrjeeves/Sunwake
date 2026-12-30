@@ -1155,7 +1155,8 @@ function postHouse(b,id,roof){
 }
 // Compact platform at the edge of each viaduct. A matching station
 // colour on the roof, parcels and banners identifies each post office.
-function postalPlatform(b,id,local=false){
+function postalPlatform(T,b,call){
+ const {id}=call,local=call.town!=null;
  const roof=['#2e8291','#bd392c','#4e7eaa','#25745a','#bd5722','#7658a1','#c47b18','#4a539e','#297283','#a53354'][id];
  const brass='#ffd472',paint='#ffebb2',wood='#653340',slate='#343450';
  const x=local?0:postOffset(id),y=local?.248:15.2;
@@ -1205,20 +1206,203 @@ function postalPlatform(b,id,local=false){
   }
  }
  if(!local)postHouse(b,id,roof);
- // High gable clock, with hands and enamel quarter marks.
- for(const z of [-5.3,-.97]){
-  const sign=z<-3?-1:1;
-  const point=(a,r,k)=>pt(sin(a)*r,3.63+cos(a)*r,z+k*sign);
-  block(0,2.92,z-.059*sign,.43,.816,.216,wood);
-  for(let i=0;i<24;i++){
-   const a=i*PI/12,c=a+PI/12;
-   b.tri(point(0,0,-.087),point(a,.856,-.087),point(c,.856,-.087),wood);
-   b.quad(point(a,.856,-.087),point(c,.856,-.087),point(c,.856,.05),point(a,.856,.05),slate);
-   b.tri(point(0,0,.047),point(a,.73,.047),point(c,.73,.047),paint);
-   b.quad(point(a,.72,.05),point(c,.72,.05),point(c,.856,.05),point(a,.856,.05),brass);
-   if(!(i%2))timber(b,point(a,.556,.069),point(a,.669,.069),.039,slate);
+ // The timber lintel stops behind the clock's solid backplate.
+ for(const d of [-1,1]){
+  const Z=r=>-3.13+d*r;
+  b.masonry(19);
+  block(0,2.84,Z(2.05),.37,1.01,.25,wood);
+  for(const u of [-2.83,2.83])block(u,2.79,Z(2.24),.14,.14,.49,wood);
+  b.masonry(0);
+  b.box(x,y+2.06,Z(2.42),6.49,.96,.16,slate,'both');
+  for(const h of [2.05,2.98])block(0,h,Z(2.42),6.54,.05,.19,'#cb8d48');
+  const point=(i,r,k)=>pt(d*sin(i*TAU/40)*r,3.86+cos(i*TAU/40)*r,Z(k));
+  for(let i=0;i<40;i++){
+   b.tri(point(0,0,2.12),point(i,.72,2.12),point(i+1,.72,2.12),slate);
+   const rim=(r,z,R,h,col)=>b.quad(point(i,r,z),point(i+1,r,z),point(i+1,R,h),point(i,R,h),col);
+   rim(.72,2.12,.76,2.1,brass);
+   rim(.76,2.1,.82,2.12,'#a66933');
+   rim(.82,2.12,.82,2.36,'#283648');
+   rim(.82,2.36,.85,2.39,'#b47735');
+   rim(.85,2.39,.85,2.46,brass);
+   rim(.85,2.46,.787,2.5,'#d39044');
   }
-  for(const [a,r] of [[.65+id*.51,.41],[-1.3,.54]])
-   timber(b,point(0,0,.11),point(a,r,.11),.062,wood);
  }
+ const instruments=stationInstruments(T,call);
+ instruments.position.set(x,y,-3.13);
+ return instruments;
+}
+
+// One small atlas per stop. The station name never moves. Two banks of
+// preprinted leaves let the timer change without uploading a new bitmap.
+function stationEnamel(k,name){
+ const metal=k.createLinearGradient(0,0,0,144);
+ for(const [t,col] of [[0,'#8c502a'],[.11,'#fff4af'],[.41,'#d59a4b'],[.63,'#93542e'],[.88,'#ffda80'],[1,'#733a27']])metal.addColorStop(t,col);
+ const panel=(x,y,w,h,r,col)=>{
+  k.fillStyle=col;k.beginPath();k.roundRect(x,y,w,h,r);k.fill();
+ };
+ k.fillStyle='#311c2d';k.fillRect(0,0,1024,144);
+ panel(1,1,1022,142,7,metal);
+ const glaze=k.createLinearGradient(0,6,0,138);
+ glaze.addColorStop(0,'#321b30');glaze.addColorStop(.35,'#693247');glaze.addColorStop(1,'#311930');
+ panel(7,7,1010,130,4,glaze);
+ panel(16,15,592,114,22,metal);
+ panel(19,18,586,108,20,glaze);
+ k.textAlign='center';k.textBaseline='middle';k.font='bold 75px Georgia';
+ k.fillStyle='#220e24';k.fillText(name,312,80,494);
+ k.fillStyle='#fff0c1';k.fillText(name,312,76,494);
+ for(const x of [43,581]){
+  k.fillStyle=metal;k.beginPath();
+  for(let j=0;j<8;j++){
+   const a=j*PI/4;k.lineTo(x+cos(a)*(j%2?5:15),72+sin(a)*(j%2?5:24));
+  }
+  k.closePath();k.fill();
+  for(const y of [37,107])panel(x-2,y-2,4,4,2,'#f2bf62');
+ }
+ // Recessed timepiece, with turned fasteners and a fixed separator.
+ panel(616,10,396,125,14,'#170f21');
+ panel(617,9,394,123,13,metal);
+ panel(624,15,380,111,9,'#2e1820');
+ panel(628,20,372,103,7,'#0a101b');
+ for(const x of [633,995])for(const y of [24,120]){
+  panel(x-4,y-4,8,8,4,metal);panel(x-2,y,5,1,0,'#764621');
+ }
+ for(const y of [56,88])panel(847,y-5,10,10,5,'#fff3cf');
+ const flap=(x,y,w,h,col,text,size)=>{
+  const dark=k.createLinearGradient(0,y,0,y+h);
+  dark.addColorStop(0,'#4f5562');dark.addColorStop(.48,'#192233');
+  dark.addColorStop(.5,'#0e1420');dark.addColorStop(1,'#2f3745');
+  panel(x,y,w,h,6,dark);
+  k.font='900 '+size+'px system-ui';k.fillStyle=col;
+  k.fillText(text,x+w/2,y+h*.48,w-9);
+  const mid=y+h/2;
+  k.fillStyle='#090d16';k.fillRect(x,mid-1,w,2);
+  k.fillStyle='#ffffff40';k.fillRect(x,mid+1,w,1);
+  for(const u of [x,x+w-4]){
+   k.fillStyle='#c9975d';k.fillRect(u,mid-4,4,8);
+  }
+ };
+ for(let row=0;row<2;row++){
+  const col=row?'#90ffdb':'#ffdc83';
+  for(let n=0;n<10;n++)flap(264+n*64,152+96*row,60,88,col,String(n),76);
+  flap(264+row*140,344,134,68,col,row?'LEAVES':'IN',row?34:48);
+ }
+}
+function stationDial(k,minute){
+ k.save();k.translate(128,280);
+ function disc(r,col){
+  k.fillStyle=col;k.beginPath();k.arc(0,0,r,0,TAU);k.fill();
+ }
+ const gold=k.createLinearGradient(-92,-83,92,83);
+ for(const [t,col] of [[0,'#ffedaa'],[.31,'#d89038'],[.58,'#784024'],[.83,'#ffd071'],[1,'#ac612c']])gold.addColorStop(t,col);
+ const ivory=k.createRadialGradient(-12,-24,12,0,0,109);
+ ivory.addColorStop(0,'#fff9e7');ivory.addColorStop(.86,'#ffedba');ivory.addColorStop(1,'#cd955c');
+ disc(127,'#331f2c');disc(121,gold);disc(115,'#283045');disc(109,ivory);
+ disc(66,'#c59459');disc(64,'#fae7bb');
+ k.textAlign='center';k.textBaseline='middle';
+ for(let i=0;i<60;i++){
+  const a=i*TAU/60;
+  k.save();k.rotate(a);k.fillStyle='#392a37';
+  if(i%5)k.fillRect(-1,-104,2,5);
+  else{
+   k.fillRect(-2.5,-105,5,10);
+   k.fillStyle='#d6ae71';k.beginPath();
+   k.moveTo(-4,-20);k.lineTo(0,i%15?-47:-59);k.lineTo(4,-20);k.fill();
+   k.rotate(-a);
+   k.font='bold '+(i%15?24:28)+'px Georgia';k.fillStyle='#211d30';
+   k.fillText(String(i/5||12),sin(a)*81,1-cos(a)*81);
+  }
+  k.restore();
+ }
+ function hand(turn,length,w,col){
+  k.save();k.rotate(TAU*turn);
+  k.fillStyle=col;k.shadowColor='#57251377';k.shadowOffsetY=2;k.shadowBlur=2;
+  k.beginPath();k.moveTo(0,-length);
+  k.lineTo(w,-length*.71);k.lineTo(w*.44,16);k.lineTo(0,22);
+  k.lineTo(-w*.44,16);k.lineTo(-w,-length*.71);
+  k.closePath();k.fill();k.restore();
+ }
+ hand(minute/720,49,8,'#172239');hand(minute/60,68,5,'#892934');
+ disc(10,'#292032');disc(7,gold);disc(3,'#fff4bc');k.restore();
+}
+
+function stationInstruments(T,call){
+ const page=document.createElement('canvas');page.width=1024;page.height=416;
+ const k=page.getContext('2d');stationEnamel(k,call.name);
+ const map=new T.CanvasTexture(page);map.colorSpace=T.SRGBColorSpace;
+ const paint=new T.MeshBasicMaterial({map});paint.userData.placards=true;
+ const geo=new T.BufferGeometry(),mesh=new T.Mesh(geo,paint);
+ mesh.name='Station clock · '+call.name;
+ mesh.userData.skipSunCast=true;
+ const xyz=[],uv=[],indices=[],leaves=[];
+ function vertex(x,y,z,u,v){
+  xyz.push(x,y,z);uv.push(u/page.width,1-v/page.height);
+  return xyz.length/3-1;
+ }
+ // Both faces share the same texture and train time. Mirror the mounting,
+ // never the lettering or direction of the hands.
+ for(const d of [-1,1]){
+  const centre=vertex(0,3.86,d*2.5,128,280);
+  for(let i=0;i<=40;i++){
+   const a=i*TAU/40,c=cos(a),s=sin(a);
+   const j=vertex(d*s*.787,3.86+c*.787,d*2.5,128+s*124,280-c*124);
+   if(i)indices.push(centre,j,j-1);
+  }
+  function panel(x,w,y,h,z){
+   const i=xyz.length/3;
+   for(const v of [y,y+h])for(const u of [x,x+w])
+    vertex(d*(u-512)/160,2.54+(72-v)/160,d*z,u,v);
+   indices.push(i,i+2,i+1,i+1,i+2,i+3);
+   return i;
+  }
+  panel(0,1024,0,144,2.52);
+  for(const [n,x] of [639,780,863,928].entries()){
+   const w=n?60:134;
+   leaves.push({n,d,top:panel(x,w,28,44,2.538),bottom:panel(x,w,72,44,2.538),hinge:panel(x,w,28,44,2.55)});
+  }
+ }
+ const pos=new T.Float32BufferAttribute(xyz,3),tex=new T.Float32BufferAttribute(uv,2);
+ geo.setAttribute('position',pos);geo.setAttribute('uv',tex);geo.setIndex(indices);
+ function half(i,n,which,lower){
+  const row=floor(which/10),x=n?264+64*(which%10):264+row*140;
+  const w=n?60:134,h=n?44:34,y=(n?152+row*96:344)+(lower?h:0);
+  for(let j=0;j<4;j++)tex.setXY(i+j,(x+(j%2?w:0))/page.width,1-(y+(j>1?h:0))/page.height);
+ }
+ let minute=-1,last,start=0,previous,current,moving=false,tickAt;
+ function update(clock=railClock){
+  const now=daylightMinute(g.bay?.phase??0);
+  if(now!==minute){
+   minute=now;stationDial(k,minute);map.needsUpdate=true;
+  }
+  const {delay,remaining}=platformTime(call,0,clock);
+  const seconds=Math.ceil(max(0,(delay>0?delay:remaining)-1e-7));
+  const state=delay>0?seconds:-seconds;
+  const elapsed=clock-tickAt;
+  tickAt=clock;
+  if(last!==state){
+   const row=delay>0?0:10;
+   previous=current;
+   current=[row,row+floor(seconds/60),row+floor(seconds%60/10),row+seconds%10];
+   moving=!!previous&&!quiet&&elapsed>0&&elapsed<.5;
+   last=state;start=clock;
+  }else if(!moving)return;
+  const t=moving&&clock>=start?clamp((clock-start)/.21):1;
+  moving=t<1;
+  for(const {n,d,top,bottom,hinge} of leaves){
+   const next=current[n],flip=moving&&previous[n]!==next;
+   half(top,n,next,false);
+   half(bottom,n,flip?previous[n]:next,true);
+   // The outgoing top leaf tips forward, revealing the new bottom
+   // on its reverse. Collapse the leaf into its hinge between ticks.
+   const back=t>=.5,edge=flip?.275*cos(t*PI):0,depth=flip?.275*sin(t*PI):0;
+   if(flip)half(hinge,n,back?next:previous[n],back);
+   for(let j=0;j<4;j++){
+    const free=(j>1)===back;
+    pos.setY(hinge+j,2.54+(free?edge:0));
+    pos.setZ(hinge+j,d*(2.548+(free?depth:0)));
+   }
+  }
+  pos.needsUpdate=tex.needsUpdate=true;
+ }
+ mesh.userData.update=update;update();
+ return mesh;
 }

@@ -437,9 +437,9 @@ function comingTown(p){
 }
 // Seconds until arrival. A negative value means the train is still
 // alongside. Every platform uses this, including its waiting travellers.
-function platformTime(call,minimum=0){
+function platformTime(call,minimum=0,clock=railClock){
  const {interval,wrap,count}=railway;
- const offset=call.arrive-railClock;
+ const offset=call.arrive-clock;
  const slot=Math.ceil((offset+call.hold-minimum)/interval)-1;
  const delay=offset-slot*interval;
  return {index:wrap(slot,count),delay,remaining:delay+call.hold};
@@ -670,7 +670,7 @@ function platformShell(call){
 // and carry the deck down to the bank on pairs of braced posts.
 function townPlatform(T,sky,call){
  const b=facets(T),p=railway.at(call.distance);
- postalPlatform(b,call.id,true);
+ const instruments=postalPlatform(T,b,call);
  for(const d of [-1,1]){
   for(const z of [-1.73,-4.45]){
    const pt=railFrame(call,d*4*call.side,-z*call.side);
@@ -687,30 +687,9 @@ function townPlatform(T,sky,call){
  m.position.set(local.x,p.y,-local.s);
  m.rotation.y=atan2(call.sn,call.c)+(call.side<0?PI:0);
  m.layers.enable(1);
- const sign=document.createElement('canvas');sign.width=512;sign.height=72;
- const k=sign.getContext('2d');
- const texture=new T.CanvasTexture(sign);texture.colorSpace=T.SRGBColorSpace;
- let last;
- function update(){
-  const {delay,remaining}=platformTime(call);
-  const text=(delay>0?'In ':'Leaves ')+railDuration(delay>0?delay:remaining);
-  if(text===last)return;
-  last=text;
-  k.fillStyle='#241733';k.fillRect(0,0,512,72);
-  k.strokeStyle='#ffcd70';k.lineWidth=3;k.strokeRect(4,4,504,64);
-  k.textAlign='center';k.fillStyle='#fff2c4';k.font='bold 39px Georgia';k.fillText(call.name,177,49,315);
-  k.fillStyle=delay>0?'#633048':'#18565a';k.fillRect(347,8,157,56);
-  k.fillStyle=delay>0?'#ffdf90':'#aaffdf';k.font='bold 26px system-ui';k.fillText(text,425,45,147);
-  texture.needsUpdate=true;
- }
- update();
- const paint=new T.MeshBasicMaterial({map:texture});
- for(const d of [-1,1]){
-  const board=new T.Mesh(new T.PlaneGeometry(6.4,.9),paint);
-  board.rotation.y=d===1?0:PI;board.position.set(0,2.83,d===1?-.76:-5.44);m.add(board);
- }
+ m.add(instruments);
  const g=new T.Group();g.add(m);
- g.userData.update=update;
+ g.userData.update=instruments.userData.update;
  if(region.id===call.id)g.add(stationLane(T,sky,call,p));
  return g;
 }
@@ -921,7 +900,10 @@ function makeRailway(T,scene,sky){
   // Run a single preview of the Whalesong approach, station stop and
   // departure. Both axles follow the surveyed bends past the portals.
   // Leave the player's timetable untouched, including during tea.
-  const preview=title&&!teaVisit?railway.motion(quiet?railStops[0].arrive+2:(time+36)%96-38):null;
+  const previewTime=title&&!teaVisit?(quiet?railStops[0].arrive+2:(time+36)%96-38):null;
+  const preview=previewTime==null?null:railway.motion(previewTime);
+  const post=family.crossings[0];
+  if(post.visible)post.userData.updateBoard?.(previewTime??railClock);
   const services=preview?[{index:vellumExpress,...railway.at(preview.distance)}]:
    title?[]:trainsNear(here.x,here.s,211);
   let closest=Infinity;

@@ -311,7 +311,10 @@ function* spans(T,light,book,station){
    b.box(0,14.55,0,39,.242,4.97,moss);
    b.masonry(0);
    yield* coastLine(T,light,g,b,grove,r,station);
-   if(station!=null)postalPlatform(b,station);
+   if(station!=null){
+    const instruments=postalPlatform(T,b,railStops[station]);
+    g.add(instruments);g.userData.updateBoard=instruments.userData.update;
+   }
   }
   if(kind!==2)for(const d of [-1,1]){
    yield;
