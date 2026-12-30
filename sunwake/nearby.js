@@ -1,3 +1,37 @@
+// Record only what was painted in this view. The icon and caption can
+// move independently to clear the wings, other controls and dialogue.
+function markFlightTarget(site,x,y,halfWidth,halfHeight){
+ g.bay.flightTargets.push({site,x,y,halfWidth,halfHeight});
+}
+function visibleFlightTargets(){
+ const v=g?.bay;
+ if(!v||mode!=='fly'||paused||v.trailScene||v.trainView||g.coast.coach||
+    !questRows.hidden||bayDialog.open||windMap.open)return null;
+ return v.flightTargets;
+}
+function flightTargetAt(x,y,touch=false){
+ const targets=visibleFlightTargets();
+ const pad=touch?22:0;
+ // Test in reverse paint order when two labels crowd the same edge.
+ for(let i=(targets?.length||0)-1;i>=0;i--){
+  const m=targets[i];
+  if(abs(x-m.x)<=max(pad,m.halfWidth+3)&&abs(y-m.y)<=max(pad,m.halfHeight+3))return m.site;
+ }
+ return null;
+}
+function focusFlightTarget(site){
+ const v=g.bay,e=g.coast;
+ if(!visibleFlightTargets()?.some(m=>m.site===site))return;
+ // Like Track on the map, but pressing the current goal always recentres it.
+ // Selecting a destination never starts a Ride or accepts a job.
+ if(v.threadFlight)leaveTrail(v,e);
+ v.launched=true;v.pilot=null;v.course=null;
+ markQuest(v,site);
+ storeBay();
+ updateFirefly(v,e);
+ const target=localGuide(v);
+ if(target)controls.look.turnTo(target);
+}
 // One direction per activity. Use the actual next reachable object, so
 // each marker follows the live balloon, race mask and carried mail.
 function localHints(v,e){
@@ -19,19 +53,12 @@ function localHints(v,e){
    }else if(kind==='race'?v.rematch>e.age||finishedSite(v,a)&&!v.race:finishedSite(v,a))continue;
   }
   if(layers.bySite[eyeKey(a)]?.on===false)continue;
-  let best,dist=115;
-  const points=meet||a===v.host||kind==='flock'?[bayPoint(v,a)]:a.points;
-  for(const p of points){
-   if(!meet&&(kind==='race'?v.race?.bits&1<<p.index:!mail&&v.log.found[a.id]&1<<p.index))continue;
-   if(p.index&&(kind==='mail'||kind==='relay')&&!v.log.found[a.id])continue;
-   const target=kind==='mail'&&p.index===1?pickupPose(p):p;
-   const dx=target.x-e.x,ds=target.s-e.s,dy=target.y-e.y;
-   const d=chartMetres*hypot(dx,ds,dy);
-   if(d>=dist)continue;
-   best={a,p:target,d,angle:atan2(dx,ds)-e.heading-controls.look.orbit,mail:mail||kind==='mail'||kind==='relay'||a.town!=null};
-   dist=d;
-  }
-  if(!best||dist<2.3)continue;
+  // Use the same stop as tracking, including the order of a multi-stop job.
+  const p=meet||(a!==v.host&&kind!=='flock'&&a.points.length===1?a.points[0]:bayPoint(v,a));
+  if(!p||!meet&&(kind==='race'?v.race?.bits&1<<p.index:!mail&&v.log.found[a.id]&1<<p.index))continue;
+  const dx=p.x-e.x,ds=p.s-e.s,dist=chartMetres*hypot(dx,ds,p.y-e.y);
+  if(dist>=115||dist<2.3)continue;
+  const best={a,p,d:dist,angle:atan2(dx,ds)-e.heading-controls.look.orbit,mail:mail||kind==='mail'||kind==='relay'||a.town!=null};
   const last=v.hints?.find(m=>m.a===a);
   // A small margin stops two equally near targets swapping every frame.
   best.rank=dist-(last?1.35:0)-(mail?52:0);
@@ -128,6 +155,10 @@ function drawLocalHints(v,e,caption,bearing){
   m.slot=slot;
   obstacles.push(slot);
   c.save();c.globalAlpha=ramp(115,87,m.d)*ramp(2.3,5,m.d)*(quiet?1:ramp(0,.18,e.age-m.since));
+  if(c.globalAlpha>.15){
+   markFlightTarget(m.a,slot.x+(slot.labelRight?1:-1)*1.39*r,slot.y,2.39*r,r);
+   markFlightTarget(m.a,slot.x+sin(m.angle)*r,slot.y-cos(m.angle)*r,r,r);
+  }
   edgeMedallion(m,r);c.restore();
  }
 }

@@ -11,6 +11,7 @@ node sunwake/build.cjs
 npm install --no-save --package-lock=false playwright
 node qa/offline.cjs
 node qa/streets.cjs
+node qa/markers.cjs
 node qa/platform.cjs
 node qa/edges.cjs
 node qa/wren-bank.cjs bridges

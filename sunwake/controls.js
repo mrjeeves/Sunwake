@@ -8,7 +8,7 @@ function mountLook(startDrive){
  // Only the camera keeps a little of the last mouse movement in reserve.
  // Input still turns the paper immediately. A change from orbit to steer
  // transfers the same bearing, without adding the drag a second time.
- let followX=0,followY=0;
+ let followX=0,followY=0,swing=null;
  const wrap=x=>atan2(sin(x),cos(x));
  function face(dx,dy){
   const e=g.coast;
@@ -30,11 +30,12 @@ function mountLook(startDrive){
   }
   if(buttons===3&&last!==3)startDrive();
  }
- function press(ev,onSpeaker){
+ function press(ev,onTarget){
+  swing=null;
   pointer=ev.pointerId;
   canvas.setPointerCapture(pointer);
   canvas.classList.add('looking');
-  if(onSpeaker)canvas.classList.add('offering');
+  if(onTarget)canvas.classList.add('offering');
   hideWisp();setButtons(ev.buttons);
  }
  // Talking releases capture so the dialog stays clickable. Resume the
@@ -87,7 +88,46 @@ function mountLook(startDrive){
  const fingers=new Map();
  let levelTap=false,viewAt=0;
  function align(){
+  swing=null;
   face(orbit,tilt);orbit=tilt=0;
+ }
+ // A one-shot turn, independent of throttle. Start from the visible
+ // bearing after free look, and take the short arc even across north.
+ function turnTo(site){
+  const v=g.bay,e=g.coast,q=v.firefly;
+  const p=q?.site===site?q.p:bayPoint(v,site);
+  const start=(e.attitude?.view??e.heading)+orbit-followX;
+  const pitch=clamp((e.aimPitch||0)+tilt-followY,-1.2,1.2);
+  if(tilt||followY){
+   e.aimPitch=e.heldPitch=pitch;
+   if(e.attitude)e.attitude.pitch=e.attitude.grade=pitch;
+  }
+  orbit=tilt=followX=followY=0;
+  e.heading=start;e.yaw=0;
+  if(e.attitude)e.attitude.view=start;
+  const dx=p.x-e.x,ds=p.s-e.s;
+  let arc=hypot(dx,ds)<.01?0:wrap(atan2(dx,ds)-start);
+  // Directly astern, honour the side the arrow settled on.
+  if(q?.site===site&&q.side&&abs(arc)>2.84&&arc*q.side<0)arc+=q.side*TAU;
+  swing={site,start,pitch,arc,t:0,duration:.24+.16*abs(arc)};
+ }
+ function turnStep(e,dt){
+  const v=g.bay;
+  if(e.keyTurn||e.turn||v.pilot||v.threadFlight||v.trailScene||e.coach||
+     localGuide(v)!==swing.site){swing=null;return}
+  const q=v.firefly,p=q?.site===swing.site?q.p:bayPoint(v,swing.site);
+  const dx=p.x-e.x,ds=p.s-e.s,d=hypot(dx,ds);
+  const {start,pitch,duration}=swing;
+  swing.t=quiet?1:min(1,swing.t+dt/duration);
+  const f=smooth(swing.t);
+  // Allow for drift during the turn without chasing a point we've passed.
+  if(d>.5)swing.arc+=clamp(wrap(atan2(dx,ds)-start-swing.arc),-2*dt,2*dt);
+  const angle=start+swing.arc*f;
+  e.mouseBank=quiet?0:clamp((angle-e.heading)*.064/max(dt,.001),-.36,.36);
+  e.heading=angle;e.yaw=0;
+  e.heldPitch=mix(pitch,clamp(atan2(p.y-e.y,d),-1.2,1.2),f);
+  if(e.attitude)e.attitude.view=angle;
+  if(swing.t>=1)swing=null;
  }
  function pan(dx,dy){
   orbit=wrap(orbit+dx);
@@ -146,6 +186,7 @@ function mountLook(startDrive){
   zoomTarget=clamp(zoomTarget*exp(clamp(lines*.0016,-.43,.43)),.69,2.25);
  },{passive:false});
  function reset(level=false){
+  swing=null;
   release();fingers.clear();levelTap=false;orbit=tilt=followX=followY=0;
   if(level){
    zoomTarget=1;
@@ -153,6 +194,7 @@ function mountLook(startDrive){
   }
  }
  function step(e,dt,moving){
+  if(swing)turnStep(e,dt);
   if(followX||followY){
    const retain=quiet?0:exp(-21*dt);
    followX*=retain;followY*=retain;
@@ -164,7 +206,7 @@ function mountLook(startDrive){
    if(abs(orbit)+abs(tilt)<.0005)orbit=tilt=0;
   }
  }
- return {press,move,touch,dragView,liftView,align,reset,step,snapshot,restore,get viewing(){return fingers.size>0},get active(){return !!buttons||fingers.size>0},get steering(){return !!(buttons&2)},
+ return {press,move,touch,dragView,liftView,align,turnTo,reset,step,snapshot,restore,get viewing(){return fingers.size>0},get active(){return !!buttons||fingers.size>0},get steering(){return !!(buttons&2)},
   get running(){return buttons===3},get orbit(){return orbit-followX},get tilt(){return tilt-followY},get zoom(){return zoom}};
 }
 function createControls(){
@@ -511,13 +553,16 @@ function createControls(){
  function countTap(e,start,source){
   if(!g.bay||!start)return;
   const mouse=source==='mouse';
-  // Reserve the first press on a speaker. It must never arm a cruise
-  // gesture, and a drag, chord, cancel or lost capture cannot open a panel.
-  if(start.speaker){
+  // An interaction can't arm a cruise gesture. Keep the target picked
+  // on press, even when the marker slides slightly before release.
+  if(start.speaker||start.marker){
    clearTaps();
    if(e.type==='pointerup'&&e.button===0&&!e.buttons&&!start.dragged&&!start.aimed&&
-      e.timeStamp-start.at<520&&hypot(e.clientX-start.x0,e.clientY-start.y0)<=(mouse?6:13)&&
-      speakerAt(e.clientX,e.clientY,!mouse)===start.speaker)talk(start.speaker);
+      e.timeStamp-start.at<520&&hypot(e.clientX-start.x0,e.clientY-start.y0)<=(mouse?6:13)){
+    if(start.speaker){
+     if(speakerAt(e.clientX,e.clientY,!mouse)===start.speaker)talk(start.speaker);
+    }else focusFlightTarget(start.marker);
+   }
    return;
   }
   if(e.type!=='pointerup'||paused||mode!=='fly'||e.timeStamp-start.at>285||g.coast.age-start.flightAt>.31||
@@ -590,7 +635,8 @@ function createControls(){
   // ring still turns immediately, even without a drag.
   if(free){
    thumb.speaker=speakerAt(e.clientX,e.clientY,true);
-   thumb.reveal=setTimeout(placeDial,90);
+   if(!thumb.speaker)thumb.marker=flightTargetAt(e.clientX,e.clientY,true);
+   if(!thumb.marker)thumb.reveal=setTimeout(placeDial,90);
   }
   if(free||g.bay&&hypot(thumb.x0-thumb.cx,thumb.y0-thumb.cy)<=box.width*.215){
    thumb.cx=thumb.x0;thumb.cy=thumb.y0;
@@ -717,9 +763,13 @@ function createControls(){
    // chord or long press uses the existing mouse controls exclusively.
    clickStart=e.button===0&&e.buttons===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey?
     {id:e.pointerId,at:e.timeStamp,flightAt:g.coast.age,x0:e.clientX,y0:e.clientY}:null;
-   if(clickStart)clickStart.speaker=speakerAt(e.clientX,e.clientY);
-   if(!clickStart||clickStart.speaker)clearTaps();
-   e.preventDefault();look.press(e,!!clickStart?.speaker);
+   if(clickStart){
+    clickStart.speaker=speakerAt(e.clientX,e.clientY);
+    if(!clickStart.speaker)clickStart.marker=flightTargetAt(e.clientX,e.clientY);
+   }
+   const hit=clickStart?.speaker||clickStart?.marker;
+   if(!clickStart||hit)clearTaps();
+   e.preventDefault();look.press(e,!!hit);
    return;
   }
   if(g.bay){
@@ -737,7 +787,7 @@ function createControls(){
   if(e.pointerId===clickStart?.id&&(e.buttons!==1||e.button!==-1||hypot(e.clientX-clickStart.x0,e.clientY-clickStart.y0)>6)){
    canvas.classList.remove('offering');clickStart=null;clearTaps();
   }
-  if(e.pointerId===clickStart?.id&&clickStart.speaker)return;
+  if(e.pointerId===clickStart?.id&&(clickStart.speaker||clickStart.marker))return;
   if(drag){
    if(e.pointerId!==drag.id)return;
    if(offCourse()){

@@ -7,6 +7,7 @@ function tapPractice(){
  resume();controls.trainer(true);
 }
 const instrumentGuide=[
+ ['Flight markers','Click or tap a marker or its label to track it and turn toward it.'],
  ['− / +','Resize the minimap'],
  ['Active Game','Use the medal beside the minimap to pick a game, check your level or switch games off. Games use Relax at 30 m/s.'],
  ['Sun or moon','Check the time. Solo pilots and hosts can set it or hold the sky still while everyone keeps flying.'],
@@ -98,6 +99,7 @@ function bayRadar(e,k){
 // Dialogue and story shots keep the real world and suppress the flight HUD.
 function bayDraw(a,e){
  const v=g.bay;
+ (v.flightTargets??=[]).length=0;
  updateFirefly(v,e);trailHud(v,e);
  c.clearRect(0,0,w,h);world.draw(a);
  body.classList.toggle('closeUp',!!a.closeUp);
@@ -169,6 +171,8 @@ function bayDraw(a,e){
  if(!hasPrize(v,e)&&(!compactFlight()||!caption||!v.receipt?.ok||e.age-v.souvenir?.at<1.3))drawReceipt(v,e,a);
  coastCompass(e);
  const bearing=showBearing(e);
+ if(bearing?.site)markFlightTarget(bearing.site,(bearing.left+bearing.right)/2,(bearing.top+bearing.bottom)/2,
+   (bearing.right-bearing.left)/2,(bearing.bottom-bearing.top)/2);
  $('#retryTrain').hidden=!v.trainView?.miss||v.outside;
  if(!v.trailScene&&(!compactFlight()||questRows.hidden)&&!(v.firefly?.show&&v.firefly.age<1.6))drawLocalHints(v,e,caption,bearing);
  dockRideAction(v,e,a,caption);

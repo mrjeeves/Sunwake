@@ -28,12 +28,13 @@ for(const [key,hot,down] of [['quill',false,false],['offer',true,false],['press'
  document.documentElement.style.setProperty('--'+key,foldedPointer(hot,down));
 }
 const wisp={x:0,y:0,active:false,trail:[],speaker:null};
-function highlightSpeaker(a){
- if(a===wisp.speaker)return;
+function highlightSpeaker(a,marker=null){
+ if(a===wisp.speaker&&marker===wisp.marker)return;
+ wisp.marker=marker;
  wisp.speaker=a;
- canvas.classList.toggle('speaker',!!a);
+ canvas.classList.toggle('speaker',!!(a||marker));
  chatButton.classList.toggle('lit',!!a);
- if(a)wisp.trail.length=0;
+ if(a||marker)wisp.trail.length=0;
 }
 function followWisp(e){
  if(e.pointerType!=='mouse'||e.buttons&&g?.bay)return;
@@ -48,8 +49,9 @@ function drawWisp(){
  canvas.classList.toggle('greeting',!!(mode==='home'&&!paused&&wisp.active&&canGreet(wisp.x,wisp.y)));
  if(!wisp.active||paused||!canSteer()||controls.look.active){highlightSpeaker(null);return}
  const {x,y,trail}=wisp,site=speakerAt(x,y);
- highlightSpeaker(site);
- if(site){
+ const marker=site?null:flightTargetAt(x,y);
+ highlightSpeaker(site,marker);
+ if(site||marker){
   // Tiny highlights on either side leave the click point unobscured.
   if(!quiet){
    const pulse=sin(4*time);

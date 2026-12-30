@@ -623,6 +623,10 @@ function drawFirefly(q,a,e,caption){
  // Keep the flight line and the subject visible through the centre.
  const fade=quiet?1:ramp(.23,.63,t);
  const power=fade*(off||d>5||clock?1:ramp(1.2,5,d));
+ if(power>.15){
+  markFlightTarget(q.site,x,y,off?23:r+2,off?23:r+2);
+  if(showLabel)markFlightTarget(q.site,labelX,labelY(),len/2,13);
+ }
  if(!off&&at.depth>0){
   if(at.y-y>62){c.globalAlpha=power*.6;line(x,y+22,at.x,at.y-15,hue,1.28)}
   c.globalAlpha=power*(.42+.52*q.bright);

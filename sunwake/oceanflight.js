@@ -226,7 +226,9 @@ function showBearing(e){
  if((quest||v.firefly?.site===local)&&!status)return;
  if(compactFlight()){
   const text=status||((local?local.name:seas[a.id].short)+'  ·  '+a.name+' '+shortDistance(a.distance));
-  return edgeNote(text,1,true);
+  const box=edgeNote(text,1,true);
+  if(box&&!status)box.site=local;
+  return box;
  }
  // The tracker already shows the active step. Keep a destination label
  // for a letter's recipient, a detour or a train announcement.
@@ -267,7 +269,7 @@ function showBearing(e){
  else if(a.distance<2)circle(0,0,6,ink);
  else shape('M0 -12 8 8 0 5 -8 8Z',ink);
  c.restore();c.restore();
- return {left:x-width*.5,top:y-half,right:x+width*.5,bottom:y+half};
+ return {left:x-width*.5,top:y-half,right:x+width*.5,bottom:y+half,site:!status&&local};
 }
 function steerForSea(id){
  const v=g.bay;

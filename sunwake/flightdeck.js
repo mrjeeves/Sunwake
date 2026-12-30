@@ -22,6 +22,15 @@ function edgeNote(text,opacity=1,bottom=false){
  }
  const width=min(cap,max(...lines.map(l=>c.measureText(l).width))+24),height=lines.length*17+11;
  let top=bottom?h-(portrait?157:66)-height:portrait?max(127,h*.125):max(56,h*.15);
+ // The portrait throttle, lamp and coach stack above the sticks. Keep
+ // the whole touch target clear as the controls fold or the phone rotates.
+ if(bottom){
+  for(const selector of ['#flightActions','#drift','#wingmates','#tapCoach','#ridePlay']){
+   const b=$(selector).getBoundingClientRect();
+   if(b.height&&b.width&&b.left<(w+width)/2&&b.right>(w-width)/2&&b.top>h/2)
+    top=min(top,b.top-height-12);
+  }
+ }
  if(!bottom&&!rideBrief.hidden&&!rideBrief.classList.contains('catchMode'))top=max(top,rideBrief.getBoundingClientRect().bottom+5);
  const x=w/2;
  c.beginPath();c.roundRect(x-width/2,top,width,height,14);fill('#101e3dde');
@@ -107,6 +116,7 @@ function questSky(v,e,a,caption){
  if(off&&x===w-inset)y=clamp(y,max(87,h*.31),h*.61);
  if(!off)y-=16;
  c.save();c.translate(x,y);c.globalAlpha=ramp(4.6,9.2,d);
+ if(c.globalAlpha>.15)markFlightTarget(target,x,y,16,16);
  const pulse=quiet?0:sin(time*3.1);
  glow(0,0,21+2*pulse,'#ffcf517a');
  if(off){
@@ -122,6 +132,7 @@ function questSky(v,e,a,caption){
   c.font='bold 14px system-ui';c.textBaseline='middle';c.textAlign='center';
   const text=shortDistance(m)+alt,span=c.measureText(text).width+14;
   const tx=clamp(x,span*.5+4,w-span*.5-4)-x;
+  if(c.globalAlpha>.15)markFlightTarget(target,x+tx,y-29,span/2,11);
   c.beginPath();c.roundRect(tx-span/2,-40,span,22,10);fill('#132341e0');c.fillStyle='#ffe397';c.fillText(text,tx,-29);
  }
  c.restore();
