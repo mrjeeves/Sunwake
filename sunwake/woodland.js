@@ -337,6 +337,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   const p=i/segments,t=(i+1)/segments;
   const radius=u=>width*(1.01-.9*u+.59*max(0,1-u*segments));
   const next=trunk(t*.93);
+  grove.stem(...last,...next,radius(p),radius(t));
   twig(last,next,radius(p),radius(t),hero?10:5);last=next;
  }
  if(hero||(!spire&&H>6)){

@@ -115,6 +115,7 @@ function* growBellsong(T,sky,scene,camera){
  // Keep unfinished work detached. Cancelling a generator mid-build never
  // uploads a partial atlas or leaves a half-planted group in the scene.
  const root=new T.Group();root.name='Bellsong Wood';
+ root.stems=[];
  const tiny=matchMedia('(pointer:coarse)').matches;
  const atlas=yield* bellPrint(T);
  if(tiny)atlas.anisotropy=2;
@@ -419,6 +420,8 @@ function* growBellsong(T,sky,scene,camera){
   const W=H*(old?.064:.039),lean=(r()-.5)*H*.25;
   const trunk=base.clone().add(V(lean*.66,H*(.235+.19*r()),sin(a)*H*.069));
   const shoulder=base.clone().lerp(trunk,.55).add(V(-W*.5,.02,W*.43));
+  root.stems.push(...base.toArray(),...shoulder.toArray(),1.36*W,.9*W,
+   ...shoulder.toArray(),...trunk.toArray(),.9*W,.71*W);
   tube([base.clone().add(V(0,-W,0)),base,shoulder,trunk],[1.68*W,1.36*W,.9*W,.71*W],bark,old?10:6,old?12:7,.88);
   if(old||abs(u)<8)for(let i=0;i<8;i++){
    const theta=i*.785+r()*.46;
@@ -614,6 +617,7 @@ function* growBellsong(T,sky,scene,camera){
    vec2 bend=vec2(cos(angle),sin(angle));
    float wind=sin(dot(root,vec2(.75,.43))+field*2.-1.94*clock);
    vec2 tip=bend*(.18+.68*habit.z)+vec2(.29+.27*wind,.06*wind);
+   tip+=downwash(vec3(root.x,y,root.y));
    float wide=(.009+.009*habit.z)*dye.z*min(1.,edge*1.43);
    vec2 across=vec2(-bend.y,bend.x)*wide*(1.-v*.96)*side;
    vec3 arc=arcAt(tip,v,.549);

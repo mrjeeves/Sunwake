@@ -591,7 +591,7 @@ function trailGear(e,r){
 }
 function flyTrail(e,prev,rail,drive,pace,dt){
  if(dt<=0)return true;
- const v=g.bay,r=v.threadFlight,{path,q}=r;
+ const v=g.bay,r=v.threadFlight,{q}=r;
  if(drive||e.heave||e.strafe||e.turn||e.lift||e.dodge||e.heldPitch||v.pilot||
     v.firefly!==q||e.coach&&!r.boarding||v.trainView||v.outside||v.handoff){
   leaveTrail(v,e);return false;
@@ -604,7 +604,10 @@ function flyTrail(e,prev,rail,drive,pace,dt){
   trailLeg(v,e,q,r);
   return flyTrail(e,prev,rail,drive,pace,dt);
  }
- const w=path.way;
+ // Streamed timber can arrive after the previous frame's HUD pass.
+ // Survey before the aircraft moves, even when the line is hidden.
+ if(!r.loop&&trailObstructed(r.path,v.region.id))refreshThread(v,e,q,r);
+ const path=r.path,w=path.way;
  if(path.last<path.count&&w[path.last].arc-r.arc<90)path.extend(w[r.i].d+156);
  const remaining=path.last===path.count?max(0,w[path.last].arc-r.arc):Infinity;
  const hover=!q.desk&&q.site.kind==='garden'&&q.index===1;
@@ -692,6 +695,11 @@ function moveOnTrail(v,e,prev,r,p,y,dt,rail){
   freeClearance(e,prev,rail,dt);
   if(rail.exit)r.exit=q.window;
  }else e.y=e.target=clearPassage(e,prev,clamp(y,.49,83),true);
+ if(e.blocked&&e.contact==='tree'&&!r.loop&&!r.boarding&&e.age>=(r.retryTree??0)){
+  r.retryTree=e.age+1;
+  refreshThread(v,e,q,r);
+  return true;
+ }
  if(e.blocked||y>83){
   q.path=null;leaveTrail(v,e,'Take the controls · Look for an opening');return true;
  }

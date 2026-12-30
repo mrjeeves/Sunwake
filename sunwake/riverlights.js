@@ -115,7 +115,9 @@ function* lanternBanks(T,sky,coast,sites){
    }
    b.masonry(9);
    b.shell(18,13);
+   const thickness=t=>H*(.018+.098*(1-t)**2+.037*(1-t));
    for(let j=0;j<13;j++){
+    leaf.stem(...spine(j/13),...spine((j+1)/13),thickness(j/13),thickness((j+1)/13));
     const ring=(k,a)=>{
      const t=k/13,[x,y,z]=spine(t),R=H*(.012+.098*(1-t)**2+.037*(1-t)+.006*sin(6*a+t*7));
      return [x+R*sin(a+.34*t),y,z+R*cos(a+.34*t)];

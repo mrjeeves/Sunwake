@@ -191,7 +191,7 @@ function highlands(T,sky,group,id){
     centres.push(k);
     faces.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
    }
-   if(h<.09||h>40)continue;
+   if(max(h,east,north,far)<.09||h>40)continue;
    // Trains need a clear canopy. The low meadow can still grow under
    // trestles and along the cutting, away from the ballast and portals.
    const trackClear=railway.railBed(X,S)<h+11;
@@ -254,7 +254,6 @@ function highlands(T,sky,group,id){
    }
    const dx=landHash(5*v,u),ds=landHash(-u,v),xx=x+dx*stride,z=-s-ds*stride;
    const base=landHeight(h,east,north,far,dx,ds);
-   if(base<.085)continue;
    const patch=detailHill(X+12,S,13),jitter=landHash(v+13,u),paint=biomePaint[id];
    // The rock face is the ridge itself. Scree collects on low slopes
    // under a cliff. No detached pinnacles on the vertical walls.
@@ -265,14 +264,14 @@ function highlands(T,sky,group,id){
    const shelter=patch+.14*flow;
    const tileSlope=max(abs(h-east),abs(h-north),abs(east-far),abs(north-far));
    const grassLine=ice?18:id===7?24:sandstone?27:37+3*shelter;
-   if(tileSlope<3.75&&base>.49&&base<grassLine&&(!sandstone||shelter>.55||base<2)){
+   if(tileSlope<3.75&&max(h,east,north,far)>.17&&base<grassLine&&(!sandstone||shelter>.55||base<2)){
     // Each patch keeps all four terrain heights. A vertex is rooted on
     // exactly the same folded surface used for the ground and collisions.
     const power=(id===2?.42:id===9?.93:sandstone?.59:id===3?1.16:id===6?1.08:1)*(.98+.248*flow+.12*jitter)*ramp(4.1,1.87,tileSlope);
     // Sign bit flags a possible shoulder without growing the instance buffer.
     seedBank.push(x,-s,m,(roadside?-power:power)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
    }
-   if(cleared||trackClear||h>32||m<.16)continue;
+   if(h<.09||base<.085||cleared||trackClear||h>32||m<.16)continue;
    // The scatter point can be two units nearer the viaduct than the
    // tile origin. Reserve space for the full crown along tall piers.
    if(railway.trackside(X+dx*stride,S+ds*stride)?.d<6.2)continue;
@@ -426,6 +425,8 @@ function highlands(T,sky,group,id){
    const rootX=xx+lean*.64,rootZ=z+twist*.44;
    if(id!==5){
     const trunk=jitter>.66?'#85594b':jitter>.24?'#684651':'#704c40';
+    grove.stem(xx,base-.28,z,rootX,base+H*.38,rootZ,H*.055,H*.03);
+    grove.stem(rootX,base+H*.374,rootZ,xx+lean,base+H*.857,z+twist,.031*H,.008*H);
     trees.limb(xx,base-.28,z,H*.055,H*.03,H*.38+.28,trunk,6,rootX-xx,rootZ-z);
     trees.limb(rootX,base+H*.374,rootZ,.031*H,.008*H,.483*H,trunk,5,lean*.36,twist*.56);
     if(H>3.3)for(let j=0;j<3;j++){
@@ -437,6 +438,7 @@ function highlands(T,sky,group,id){
     // The wild relatives share the house caps' paint, at a tenth of
     // their mesh density. Keep this in the terrain tile's existing draw.
     const N=9,phase=dx*TAU,stem=H*(.56+.08*ds);
+    grove.stem(xx,base-.34,z,xx+lean,base+stem,z+twist,H*.072,H*.039);
     const hue=jitter>.69?'#b6458c':m>.76?'#6954af':'#9a57b5';
     trees.drum(xx,base-.34,z,H*.072,H*.039,stem+.34,'#b98394',7,lean,twist);
     const row=(i,t)=>{

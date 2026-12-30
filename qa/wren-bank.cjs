@@ -60,6 +60,10 @@ function rig(){
     float t=float(gl_VertexID/3)*.1;
     int i=gl_VertexID%3;
     p=arcAt(vec2(sin(t),cos(t*.7)),i==0?0.:i==1?.54:1.,.54);
+    if(gl_VertexID<12){
+     vec3 foot=vec3(gl_VertexID<3?-.29:.29,gl_VertexID>=9?3.:0.,gl_VertexID<6?-.5:-3.);
+     p=arcAt(downwash(foot),i==0?0.:i==1?.54:1.,.54);
+    }
     gl_Position=vec4(p,1.);
    }`);
   shader(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(1.);}');
@@ -67,6 +71,15 @@ function rig(){
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
+  const U={},track=grassTrail(THREE,U);
+  for(let i=0;i<=30;i++)track({x:0,y:.1,z:i/15-2},i/60,3);
+  const samples=U.grassWake.value;
+  gl.uniform1f(gl.getUniformLocation(program,'wakeRadius2'),U.wakeRadius2.value);
+  gl.uniform4fv(gl.getUniformLocation(program,'grassWake[0]'),samples.flatMap(p=>p.toArray()));
+  track({x:51,y:.1,z:1},.52,3);
+  if(samples.slice(1).some(p=>p.w>0))throw Error('Wake across a teleport');
+  track({x:51,y:.1,z:1},.53,null);
+  if(samples.some(p=>p.w>=0))throw Error('Wake outside flight');
   const points=new Float32Array(9*64),buffer=gl.createBuffer();
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
   gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ);
@@ -77,12 +90,88 @@ function rig(){
   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,points);
   gl.deleteBuffer(buffer);gl.deleteProgram(program);
   if(gl.getError())throw Error('Wind readback failed');
+  if(points[6]>-.55||points[15]<.55||points[24]||points[33])throw Error('Wake did not part and recover '+points.slice(0,36));
   let err=0;
   for(let i=0;i<points.length;i+=9){
    const [x,y,z,u,v,w,a,b,c]=points.subarray(i,i+9);
    err=Math.max(err,Math.hypot(x,y,z),Math.abs(Math.hypot(u,v,w)-.54),Math.abs(Math.hypot(a-u,b-v,c-w)-.46));
   }
-  return {err,swing:Math.abs(points[6]-points[16*9+6])};
+  return {err,swing:Math.abs(points[5*9+6]-points[42*9+6])};
+ };
+ window.woodViews=Object.entries(woodWalks).map(([id,w])=>[w.x,w.s,1.1,4,.09,.14,+id]);
+ // A flat field isolates changes of direction or height caused by the
+ // tree solver itself. Test a late tile, a small opening and an unload.
+ window.checkOpening=()=>{
+  const T=THREE,index=standingTimber(T),m=new T.Group(),id=-1;
+  const place=(i,x,s)=>({x,s,floor:1,y:1.86,raw:1.86,d:i*.46});
+  const way=Array.from({length:81},(_,i)=>place(i,0,i*.46));
+  const route={way,index:0,last:80,revision:0};
+  m.position.set(0,1,-10);m.updateMatrixWorld();
+  index.begin(id);index.add(m,[0,0,0,0,14,0,.52,.18,2,0,0,2,14,0,.52,.18]);index.finish();
+  const {cells}=flightCharts.get(id);
+  if(!trailObstructed(route,id))throw Error('Missed newly streamed wood');
+  if(!forestPass(way,0,80,cells.trees,place,.38))throw Error('Missing detour');
+  gradeTrail(way,0,80,way[80].d,1.86);
+  route.revision=-1;
+  if(trailObstructed(route,id)||way.some((p,i)=>Math.abs(p.y-1.86)>.001||i>40&&p.x))
+   throw Error('Climbed or zigzagged out of an open grove');
+  index.begin(id);index.finish();
+  if(cells.trees.size)throw Error('Stale trunk on unload');
+  flightCharts.delete(id);
+ };
+ window.checkWoods=()=>{
+  const v=g.bay,e=g.coast,id=region.id,{cells}=flightCharts.get(id),trees=cells.trees;
+  const group=new Set();
+  for(const items of trees.values())for(const stem of items)
+   if(Math.hypot(stem.x-e.x,stem.s-e.s)<44)group.add(stem);
+  if(!group.size)throw Error('No collision survey for '+id);
+  let swept=0,near=0;
+  for(const p of group){
+   const h=(p.hi-p.lo)*.5,y=p.lo+h,x=p.x+h*p.dx,s=p.s+h*p.ds;
+   const r=p.r+p.dr*h,hit={t:2};
+   sweepStem(p,x-r-2,s,y,2*r+4,0,0,hit,.052);
+   if(Math.abs(hit.t*(2*r+4)-1.948)>.00001||hit.x>=0)throw Error('Missed trunk '+id);
+   hit.t=2;sweepStem(p,x-r-2,s,p.hi+1,2*r+4,0,0,hit,.052);
+   if(hit.t<2)throw Error('Invisible wall over tree');
+   swept++;
+   if(r<.02||near>=12)continue;
+   const test={x:x+r+.25,s,y};
+   clearPassage(test,{x:x-r-.25,s,y},y);
+   if(!test.blocked||test.x>x+r-.001)throw Error('Flight passed through wood '+id);
+   near++;
+  }
+  // Ride the actual interpolant across and out of a planted forest.
+  const issues=[],legs=[];
+  let run;
+  for(const [dx,ds] of [[0,61],[32,19],[-34,11],[7,-39],...Array.from({length:12},(_,i)=>[45*Math.cos(i*.524),45*Math.sin(i*.524)])]){
+   const x=e.x+dx,s=e.s+ds,y=e.chart.floorAt(x,s,true,true,true)+.86;
+   const q={kind:'letter',site:{kind:'post'},p:{x,s,y},distance:hypot(dx,ds)};
+   const path=layFireflyPath(v,e,q),way=path.way,last=way[path.last];
+   let a=way[0],i=0,low=0;
+   for(let arc=.21;arc<last.arc+.21;arc+=.21){
+    const b=trailPoint(path,arc,i),hit={t:2};i=b.i;
+    airContact(cells,a.x,a.s,a.y,b.x-a.x,b.s-a.s,b.y-a.y,hit);
+    if(hit.kind==='tree'){issues.push({dx,ds,i});break}
+    a=b;
+   }
+   for(const pt of way)if(pt.y-pt.floor<1.8)low++;
+   legs.push(Math.round(100*low/way.length));
+   if(!run&&low>=.94*way.length)run={q,path};
+  }
+  const {q,path}=run,r={speed:0,chain:0,number:0};
+  const saved=rideMode;rideMode=0;
+  q.path=path;v.firefly=q;v.threadFlight=r;
+  trailLeg(v,e,q,r);
+  const goal=path.way[path.last].arc-2;
+  for(let i=0;i<1100&&r.arc<goal;i++){
+   const dt=1/30;
+   e.age+=dt;
+   flyTrail(e,{x:e.x,s:e.s,y:e.y},null,false,1,dt);
+   if(e.blocked||!v.threadFlight)throw Error('Ride stopped in '+id+' at '+r.arc+' '+e.contact);
+  }
+  if(r.arc<goal)throw Error('Ride stalled in '+id);
+  v.threadFlight=v.firefly=null;rideMode=saved;
+  return {id,swept,near,legs:legs.length,flown:Math.round(r.arc),issues};
  };
  window.checkJoinery=()=>{
   const designs=new Set(),T=window.THREE;
@@ -178,9 +267,12 @@ function rig(){
    assert(err<.00001&&swing>.2,'Wind must bend the grass at fixed segment lengths');
   }
   const organs=process.argv[2]==='organs';
+  const woods=process.argv[2]==='woods';
+  if(woods)await p.evaluate(()=>checkOpening());
   const shore=process.argv[2]==='shore';
   if(shore)await p.evaluate(()=>window.shore=true);
-  const views=process.env.POSES?JSON.parse(process.env.POSES):shore?[
+  const views=process.env.POSES?JSON.parse(process.env.POSES):woods?
+   await p.evaluate(()=>woodViews):shore?[
    [-83,-317,6,92,.065,.14,6],[-72,-319,8,108,.11,.14,6],
    [-60,-318,6,96,.085,.14,6],[-55,-343,16,124,.45,.14,6]
   ]:organs?[
@@ -205,6 +297,12 @@ function rig(){
   ];
   for(const [i,pose] of views.entries()){
    const result=await p.evaluate(a=>bank(a),pose);
+   if(woods){
+    const check=await p.evaluate(()=>checkWoods());
+    console.log(JSON.stringify(check));
+    if(check.issues.length||!check.near)process.exitCode=1;
+    assert.deepEqual(errors,[]);continue;
+   }
    if(shore&&i===0){
     const counts=await p.evaluate(()=>checkCoast());
     console.log('Coastal grass patches',counts);

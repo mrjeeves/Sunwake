@@ -288,6 +288,8 @@ const coppice=[
  ['cherry',.92,1.07,1.05,1.04,.94]
 ];
 function woodland(T,light,book,b,seed,alpine=false){
+ const stems=[];
+ function stem(x,y,z,X,Y,Z,r,R){stems.push(x,y,z,X,Y,Z,r,R)}
  const r=random(seed),cold=book.landmark==='ice',pink=book.landmark==='pagoda',autumn=[6,19,21].includes(book.index);
  const boughs=cold?['#5898ae','#82b7c3','#c8ebed']:pink?['#e26369','#ff967a','#ffbac6']:
    autumn?['#a4473f','#e98333','#ffba44']:['#23645e','#398765','#7aad57'];
@@ -324,6 +326,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   bush(x,y-.12,z,s*(alpine?.287:.414),cold?grass:flourish>.1?'#7fa147':'#408967',flourish>.8?7:1);
  }
  function firTree(x,y,z,h,snow,near=false){
+  stem(x,y-.29,z,x,y+.97*h,z,h*.039,h*.009);
   const tint=snow?(r()>.37?'#497e91':'#38587e'):r()>.46?'#195650':'#305f59';
   const radius=h*(.212+.107*r());
   b.limb(x,y-.29,z,h*.039,h*.009,.97*h+.29,'#483440',6,0,0,.44);
@@ -349,6 +352,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   const pine=(!pink&&!autumn&&r()<(book.landmark==='beacon'?.571:.31));
   const tint=boughs[floor(r()*3)],lean=(r()-.5)*.165*h;
   if(!near){
+   stem(x,y-.18,z,x+lean,y+.79*h,z,h*.053,h*.013);
    b.limb(x,y-.18,z,.053*h,.013*h,h*.79+.18,bark,6,lean);
    if(pine)spray(x+lean,y+h*.52,z,h*(.42+r()*.34),h*1.09,tint,3);
    else spray(x+lean,y+h*.624,z,h*1.14,h*.916,tint,pink?7:1);
@@ -357,12 +361,14 @@ function woodland(T,light,book,b,seed,alpine=false){
   const angle=r()*TAU;
   const style=pink?3:autumn?(lean>0?4:10):[0,6,11,12][floor(angle*4/TAU)];
   b.limb(x,y-h*.035,z,h*.051,h*.021,h*.593,bark,6,lean);
+  stem(x,y-h*.035,z,x+lean,y+h*.558,z,h*.051,h*.021);
   for(let i=0;i<3;i++){
    const a=angle+i*TAU/3;
    b.limb(x+cos(a)*h*.084,y-.032,z+sin(a)*h*.084,h*.044,.012,h*(.186+.009*i),bark,5,-cos(a)*h*.082,-sin(a)*h*.082);
   }
   if(pine){
    b.limb(x+lean,y+h*.55,z,h*.024,.006,h*.416,bark,5);
+   stem(x+lean,y+h*.55,z,x+lean,y+h*.966,z,h*.024,.006);
    spray(x+lean,y+h*.565,z,h*.789,h*1.14,tint,3,true);
    for(let k=0;k<28;k++)r();
   }else{
@@ -384,6 +390,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   for(const [name,data,size] of [['position',p,3],['color',colors,3],['sizeType',dims,4]])
    geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(data),size));
   geo.leafStyles=new Uint8Array(styles);
+  if(stems.length)geo.stems=new Float32Array(stems);
   geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));
   geo.setIndex([0,1,2,2,1,3]);geo.instanceCount=p.length/3;
   geo.computeBoundingSphere();geo.boundingSphere.radius+=8;
@@ -392,8 +399,11 @@ function woodland(T,light,book,b,seed,alpine=false){
   return crowns;
  }
  function plot(){
-  const first=p.length;
-  return transform=>{for(let k=first;k<p.length;k+=3)transform(p,k)};
+  const first=p.length,start=stems.length;
+  return transform=>{
+   for(let k=first;k<p.length;k+=3)transform(p,k);
+   for(let k=start;k<stems.length;k+=8){transform(stems,k);transform(stems,k+3)}
+  };
  }
- return {spray,bush,tree,firTree,flowers,ivy,mesh,grass,plot};
+ return {spray,bush,tree,firTree,flowers,ivy,mesh,grass,plot,stem};
 }

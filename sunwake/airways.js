@@ -172,6 +172,96 @@ function treeBends(v,x,s,ux,us,run,base){
  };
 }
 
+// A marker can sit inside a bole. End on its accessible side within
+// reach, without moving the item, desk, or signed crossing of a gate.
+function treeLanding(trees,e,p){
+ if(!trees)return;
+ function clear(x,s){
+  const group=trees.get(roomCell(x,s));
+  if(group)for(const a of group){
+   if(p.y<a.lo-.16||p.y>a.hi+.16)continue;
+   const h=clamp(p.y,a.lo,a.hi)-a.lo;
+   if((x-a.x-a.dx*h)**2+(s-a.s-a.ds*h)**2<(a.r+a.dr*h+.18)**2)return false;
+  }
+  return true;
+ }
+ if(clear(p.x,p.s))return;
+ const heading=atan2(e.x-p.x,e.s-p.s);
+ for(let i=1;i<=9;i++)for(let j=0;j<12;j++){
+  const a=heading+(j%2?-1:1)*Math.ceil(j*.5)*PI/6;
+  const x=p.x+.16*i*sin(a),s=p.s+.16*i*cos(a);
+  if(clear(x,s)){p.x=x;p.s=s;return}
+ }
+}
+// The broad survey knows the landmark trees ahead of streaming. Check
+// the actual flight height against every planted trunk as tiles arrive.
+// Change only obstructed stretches, favouring the smallest lateral move.
+// Never feed trees into the roof solver, which would climb over them.
+function forestPass(way,start,end,trees,place,margin){
+ if(!trees?.size||end-start<2)return false;
+ const hit={t:2},runs=[];
+ for(let i=start+1;i<=end;i++){
+  const a=way[i-1],b=way[i],group=trees.get(roomCell(a.x,a.s));
+  if(!group)continue;
+  hit.t=2;
+  for(const p of group){
+   sweepStem(p,a.x,a.s,a.y,b.x-a.x,b.s-a.s,b.y-a.y,hit,margin);
+   if(hit.t<=1)break;
+  }
+  if(hit.t>1)continue;
+  const from=max(start,i-16),to=min(end,i+15),last=runs.at(-1);
+  if(last&&last.to>=from)last.to=to;
+  else runs.push({from,to});
+ }
+ if(!runs.length)return false;
+ // Solve a narrow ribbon around the existing line, including curved
+ // road approaches. Each row costs one lookup per candidate gap. The
+ // centre is always cheapest in open ground, including at the exit.
+ const mid=14,width=mid*2+1,step=.26;
+ const row=new Float32Array(width),prev=new Float32Array(width);
+ for(const {from,to} of runs){
+  const n=to-from,back=new Uint8Array((n+1)*width);
+  const side=new Float32Array(n+1),axes=[];
+  prev.fill(Infinity);prev[mid]=0;
+  for(let i=1;i<=n;i++){
+   const j=from+i,a=way[j],l=way[max(from,j-3)],r=way[min(to,j+3)];
+   const length=max(.001,hypot(r.x-l.x,r.s-l.s)),ux=(r.s-l.s)/length,us=(l.x-r.x)/length;
+   axes[i]={ux,us};
+   for(let k=0;k<width;k++){
+    const d=(k-mid)*step;
+    let best=Infinity,parent=mid;
+    for(let z=max(0,k-2);z<=min(width-1,k+2);z++){
+     const cost=prev[z]+(k-z)**2;
+     if(cost<best){best=cost;parent=z}
+    }
+    back[i*width+k]=parent;
+    const x=a.x+ux*d,s=a.s+us*d;
+    const group=trees.get(roomCell(x,s));
+    let pressure=0;
+    if(group)for(const p of group){
+     if(a.y<p.lo-.48||a.y>p.hi+.48)continue;
+     const h=clamp(a.y,p.lo,p.hi)-p.lo;
+     const X=x-p.x-p.dx*h,S=s-p.s-p.ds*h,R=p.r+p.dr*h;
+     if(abs(X)>R+1||abs(S)>R+1)continue;
+     const gap=sqrt(X*X+S*S)-R;
+     pressure=max(pressure,gap<margin?500+500*(margin-gap):max(0,.72-gap)*4);
+    }
+    row[k]=best+.32*d*d+pressure;
+   }
+   prev.set(row);
+  }
+  for(let i=n,k=mid;i>0;i--){side[i]=(k-mid)*step;k=back[i*width+k]}
+  for(let i=1;i<n;i++){
+   const d=(side[i-1]+2*side[i]+side[i+1])*.25;
+   if(d){
+    const j=from+i,a=way[j],{ux,us}=axes[i];
+    way[j]=place(j,a.x+ux*d,a.s+us*d);
+   }
+  }
+ }
+ return true;
+}
+
 // A span can be solid at only some heights. Clip the horizontal segment
 // against its oriented footprint, then retain the slope at both cuts.
 // The planner can pass UNDER the arch or above it without filling it in.
@@ -213,11 +303,11 @@ function surveyLeg(a,b,chart,cells){
 // New addresses stream in as a district comes into view. Only replace
 // a trail if a loaded solid actually crosses the upcoming line.
 function trailObstructed(path,id){
- const chart=flightCharts.get(id),rev=chart?.done.size||0;
+ const chart=flightCharts.get(id),rev=(chart?.done.size||0)+(chart?.cells.planted||0);
  if(rev===path.revision)return false;
  path.revision=rev;
  const hit={t:2};
- for(let i=path.index+1;i<path.way.length;i++){
+ for(let i=path.index+1;i<=path.last;i++){
   const a=path.way[i-1],b=path.way[i];
   airContact(chart?.cells,a.x,a.s,a.y,b.x-a.x,b.s-a.s,b.y-a.y,hit);
   if(hit.t<=1)return true;

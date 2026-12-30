@@ -119,7 +119,7 @@ function layFireflyPath(v,e,q){
   const a=q.p.angle||0,u=sin(a),z=cos(a);
   const pass=(p.x-e.x)*u+(p.s-e.s)*z<0?-.6:.6;
   p.x+=pass*u;p.s+=pass*z;
- }
+ }else treeLanding(cells?.trees,e,p);
  const launch=v.threadFlight?e.y:0;
  const dx=p.x-e.x,ds=p.s-e.s;
  // For an indoor delivery, arrive along an aisle instead of cutting the
@@ -158,7 +158,9 @@ function layFireflyPath(v,e,q){
  // its bank before entering talking range, even on a short return leg.
  const approach=door||min(length*(q.desk?1:.78),max(q.desk?16:5,2.75*rise));
  const air=!q.desk&&!hollow&&(q.site.kind==='garden'||['gate','wind','bird'].includes(q.kind));
- const start=air?min(e.y,p.y):0;
+ // A distant airborne target calls for a climb on approach, not a
+ // climb out of the woods at departure. Preserve high gate-to-gate runs.
+ const start=air&&e.y>terrain(e.x,e.s)+3?min(e.y,p.y):0;
  const stride=water?.54:.62;
  function position(distance){
   const d=distance-offset,left=length-distance;
@@ -189,12 +191,16 @@ function layFireflyPath(v,e,q){
    const a=position(d-span),b=position(d+span),u=position(d-span*.5),w=position(d+span*.5);
    x=(a.x+2*u.x+3*x+2*w.x+b.x)/9;s=(a.s+2*u.s+3*s+2*w.s+b.s)/9;
   }
+  return place(i,x,s);
+ }
+ function place(i,x,s){
+  const d=i*step,left=length-d;
   const floor=terrain(x,s),above=stride+.24*ramp(0,1.5,floor);
   const rail=track(x,s);
   let y=floor+above;
   // Let the last lights leave the ground and lead up to the actual
   // pickup. Keep flying challenges aloft between successive gates.
-  if(air)y=max(y,mix(start,p.y,smooth(i/count))-.55*sin(PI*i/count));
+  if(start)y=max(y,mix(start,p.y,smooth(i/count))-.55*sin(PI*i/count));
   // Carry the outgoing height off a pickup instead of diving to the
   // start of a new ground-level trail and then climbing straight back.
   if(launch)y=max(y,launch-d*.53);
@@ -211,12 +217,18 @@ function layFireflyPath(v,e,q){
   const last=min(count,Math.ceil(to/step));
   if(last<=sealed)return;
   const far=min(count,last+Math.ceil(85/step));
-  for(let i=way.length;i<=far;i++){
-   const a=plot(i);
-   if(i)surveyLeg(way[i-1],a,chart,flightCharts.get(id)?.cells);
-   way.push(a);
+  const spans=flightCharts.get(id)?.cells;
+  for(let i=way.length;i<=far;i++)way.push(plot(i));
+  // Recheck the unlit reserve too. New forest tiles may have loaded
+  // since the last extension. Leave all lit samples and arc lengths fixed.
+  for(let pass=0;pass<3;pass++){
+   for(let i=max(1,sealed+1);i<=far;i++){
+    way[i].bands=null;
+    surveyLeg(way[i-1],way[i],chart,spans);
+   }
+   gradeTrail(way,sealed+1,far,length,p.y);
+   if(pass===2||!forestPass(way,max(0,sealed),far,spans?.trees,place,pass?.22:.38))break;
   }
-  gradeTrail(way,sealed+1,far,length,p.y);
   for(let i=sealed+1;i<=last;i++){
    const a=way[i],prev=way[i-1];
    a.arc=prev?prev.arc+hypot(a.x-prev.x,a.s-prev.s,a.y-prev.y):0;
@@ -224,7 +236,7 @@ function layFireflyPath(v,e,q){
   sealed=last;
  }
  const path={p,way,count,step,length,extend,get last(){return sealed},index:0,since:e.age,
-  revision:flightCharts.get(id)?.done.size||0};
+  revision:(cells?.planted||0)+(flightCharts.get(id)?.done.size||0)};
  extend(156);
  return path;
 }
@@ -250,6 +262,14 @@ function followFireflyPath(path,e,q){
  if(path.lost!=null&&e.age-path.lost>delay+(quiet?0:.27))return false;
  path.fade=path.lost==null||quiet?1:ramp(delay+.27,delay,e.age-path.lost);
  return true;
+}
+function refreshThread(v,e,q,r){
+ const fresh=q.path=layFireflyPath(v,e,q);
+ fresh.since=e.age-1;
+ if(r&&r.q===q){
+  r.path=fresh;r.next-=r.arc;r.arc=r.i=0;
+  r.entry=e.y-fresh.way[0].y;
+ }
 }
 // Both the thread and the wider wash under it use the same world-space
 // distance. Only the travelling light advances. The camera-facing edge
@@ -388,15 +408,7 @@ function lightThread(T,parent,lighting){
   // must never drag a line across the station or through another car.
   if(q.train!=null){q.path=null;return}
   if(!v.threadFlight&&(!q.path||!followFireflyPath(q.path,e,q)))q.path=layFireflyPath(v,e,q);
-  if(trailObstructed(q.path,v.region.id)){
-   const fresh=q.path=layFireflyPath(v,e,q);
-   fresh.since=e.age-1;
-   const r=v.threadFlight;
-   if(r){
-    r.path=fresh;r.next-=r.arc;r.arc=r.i=0;
-    r.entry=e.y-fresh.way[0].y;
-   }
-  }
+  if(trailObstructed(q.path,v.region.id))refreshThread(v,e,q,v.threadFlight);
   const path=q.path;
   if(path!==drawn||first>0&&path.index-first<208||end<path.last&&end-path.index<208)write(path);
   const dt=e.age-path.since,delta=path.p;

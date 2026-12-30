@@ -40,10 +40,11 @@ function plantBatch(T,scene,geo,material,name,capacity){
  };
 }
 function fieldStudy(T,sky,scene,camera){
+ const timber=standingTimber(T);
  const mobile=matchMedia('(pointer:coarse)').matches;
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{...sky.U,leaves:{value:leafPrints(T)}},
-  vertexShader:sky.common+crownBlend+`
+  vertexShader:sky.common+crownBlend+grassAir+`
    attribute vec4 root,dimensions,tone,brush;
    varying vec4 leafUV,base,lobe;
    varying vec4 dryBrush;
@@ -107,6 +108,13 @@ function fieldStudy(T,sky,scene,camera){
      shape.xz*=fine;
     }
     wp=root.xyz+vec3(w,h,w)*shape;
+    if(k==4.||k==5.){
+     vec3 foot=root.xyz-vec3(0.,k==5.?.41*h:0.,0.);
+     vec2 push=downwash(foot)*.23;
+     float lift=max(0.,wp.y-foot.y);
+     wp.xz+=push*lift;
+     wp.y-=lift*.41*dot(push,push);
+    }
     // Share filtered shadow values across the leaves on a single bough.
     // Keep the little dapples attached to the branch as it flexes.
     vec3 ray=wp-cameraPosition;
@@ -378,6 +386,7 @@ function fieldStudy(T,sky,scene,camera){
  }
  function collect(m){
   const geo=m.geometry;
+  if(geo?.stems||m.stems)timber.add(m,geo?.stems||m.stems);
   if(geo?.ridge){ridges.gather(m,eye,frustum);return}
   if(geo?.sprouts)grass.gather(m,eye,frustum);
   if(!m.material?.userData.foliage||!geo?.instanceCount)return;
@@ -449,11 +458,13 @@ function fieldStudy(T,sky,scene,camera){
  }
  return ()=>{
   umbra.instanceCount=0;shelter=0;
+  timber.begin(g.bay?region.id:null);
   if(sky.U.bay.value>.5){
    eye.setFromMatrixPosition(camera.matrixWorld);
    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    scene.traverseVisible(collect);
   }
+  timber.finish();
   sky.U.understory.value=ramp(.7,19,shelter);
   motes.visible=!quiet&&sky.U.understory.value>.012;
   shadow.visible=umbra.instanceCount>0;

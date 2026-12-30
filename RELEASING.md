@@ -14,6 +14,7 @@ node qa/streets.cjs
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
 node qa/wren-bank.cjs verge
+node qa/wren-bank.cjs woods
 node qa/wren-bank.cjs shore
 node qa/wren-bank.cjs organs
 node qa/canopy.cjs
@@ -27,7 +28,9 @@ Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across
 
 The street check tests planting clearance on every station walk. The joinery check verifies the wrap on the piers and posts, the four cupboard finishes and the planting beside Sunflower Bank. It captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat it at the phone viewport.
 
-The verge check measures blade segment lengths through a gust on the GPU, checks the road mask in Marigold and captures both meadow shaders. It also accepts `MOBILE=1`.
+The verge check measures blade segment lengths, downwash and recovery on the GPU, checks the road mask in Marigold and captures both meadow shaders. It also accepts `MOBILE=1`.
+
+The woods check sweeps through planted trunks at speed, tests streaming and unloading, samples 160 routes and runs the Ride controller through a low passage in each zone. A flat clearing checks that the route returns to its original course at ground level.
 
 The shore check renders Marigold across the water and counts grass patches as frame times improve, slow down and recover. Set `MOBILE=1` for the phone profile. Set `ADAPT=1` on the canopy test to exercise the frame controller with simulated intervals, then fly at maximum foliage distance.
 

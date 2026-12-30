@@ -2,9 +2,65 @@
 // after a mesh is streamed out and rebuilt. No triangle or furniture tests.
 const flightCharts=new Map();
 const roomCell=(x,s)=>floor(x/12)+65536*floor(s/12);
-function flightShell(id,key,X,S,Y,angle=0,size=1){
+function flightChart(id){
  let chart=flightCharts.get(id);
  if(!chart)flightCharts.set(id,chart={done:new Set(),cells:new Map()});
+ return chart;
+}
+// Keep only the planted trees in the current stream. The crown batch
+// carries its trunk survey even when individual twigs are out of LOD.
+// The shop and rooftop queries can continue to read just the buildings.
+function standingTimber(T){
+ const meshes=new Map(),trees=new Map(),a=new T.Vector3(),b=new T.Vector3();
+ let cells,frame=0;
+ function begin(id){
+  const next=id==null?null:flightChart(id).cells;
+  if(next!==cells){
+   if(cells)delete cells.trees;
+   meshes.clear();trees.clear();cells=next;
+   if(cells)cells.trees=trees;
+  }
+  frame++;
+ }
+ function remove(record){
+  for(const [key,items] of record.entries){
+   const group=trees.get(key);
+   for(const p of items)group.delete(p);
+   if(!group.size)trees.delete(key);
+  }
+ }
+ function add(m,list){
+  if(!cells)return;
+  const old=meshes.get(m),M=m.matrixWorld;
+  if(old&&old.M.equals(M)){old.frame=frame;return}
+  if(old)remove(old);
+  const entries=new Map(),scale=M.getMaxScaleOnAxis();
+  meshes.set(m,{entries,M:M.clone(),frame});
+  for(let i=0;i<list.length;i+=8){
+   a.fromArray(list,i).applyMatrix4(M);b.fromArray(list,i+3).applyMatrix4(M);
+   const h=b.y-a.y;
+   if(h<.001)continue;
+   const r=list[i+6]*scale,R=list[i+7]*scale,margin=max(r,R)+1.36;
+   const p={x:a.x,s:-a.z,lo:a.y,hi:b.y,r,dx:(b.x-a.x)/h,ds:(a.z-b.z)/h,dr:(R-r)/h};
+   for(let u=floor((min(a.x,b.x)-margin)/12);u<=floor((max(a.x,b.x)+margin)/12);u++)
+    for(let v=floor((-max(a.z,b.z)-margin)/12);v<=floor((-min(a.z,b.z)+margin)/12);v++){
+     const key=u+65536*v;
+     if(!trees.has(key))trees.set(key,new Set());
+     if(!entries.has(key))entries.set(key,[]);
+     trees.get(key).add(p);entries.get(key).push(p);
+    }
+  }
+  cells.planted=(cells.planted||0)+1;
+ }
+ function finish(){
+  for(const [m,record] of meshes)if(record.frame!==frame){
+   remove(record);meshes.delete(m);
+  }
+ }
+ return {begin,add,finish};
+}
+function flightShell(id,key,X,S,Y,angle=0,size=1){
+ const chart=flightChart(id);
  if(chart.done.has(key))return null;
  chart.done.add(key);
  const c=cos(angle),n=sin(angle);
@@ -153,6 +209,34 @@ function groundContact(chart,x,s,y,dx,ds,dy,hit,survey=false){
   last=t;deficit=gap;
  }
 }
+// Clip the flight to the height of a tapered limb, then solve the
+// moving circle in its leaning frame. Even a boost can hit a sapling.
+function sweepStem(p,x,s,y,dx,ds,dy,hit,pad){
+ const lo=p.lo-pad,hi=p.hi+pad;
+ if(max(y,y+dy)<lo||min(y,y+dy)>hi)return;
+ let t=0,end=min(hit.t,1);
+ if(abs(dy)>1e-9){
+  t=max(0,((dy>0?lo:hi)-y)/dy);
+  end=min(end,((dy>0?hi:lo)-y)/dy);
+  if(t>end)return;
+ }
+ const h=y+t*dy-p.lo,X=x+t*dx-p.x-h*p.dx,S=s+t*ds-p.s-h*p.ds;
+ const r=p.r+pad+h*p.dr,c=X*X+S*S-r*r;
+ if(c<=0){
+  if(!t)return; // Allow departure from an old save inside a trunk.
+  hit.x=hit.s=0;hit.y=dy>0?-1:1;
+ }else{
+  const u=dx-dy*p.dx,v=ds-dy*p.ds,w=dy*p.dr;
+  const b=X*u+S*v-r*w,d=b*b-(u*u+v*v-w*w)*c;
+  if(d<=0)return;
+  const den=sqrt(d)-b;
+  if(den<=0||c>(end-t)*den)return;
+  const f=c/den;t+=f;
+  hit.x=X+u*f;hit.s=S+v*f;
+  hit.y=-p.dx*hit.x-p.ds*hit.s-p.dr*(r+w*f);
+ }
+ hit.t=t;hit.kind='tree';
+}
 function airContact(cells,x,s,y,dx,ds,dy,hit){
  // Each cell includes a 1.3-unit border. Longer moves may cross cells
  // during a low frame rate or while plotting a tight hairpin.
@@ -164,6 +248,8 @@ function airContact(cells,x,s,y,dx,ds,dy,hit){
   key=k;
   const group=cells?.get(k);
   if(group)for(const p of group)sweepSpace(p,x,s,y,dx,ds,dy,hit);
+  const trunks=cells?.trees?.get(k);
+  if(trunks)for(const p of trunks)sweepStem(p,x,s,y,dx,ds,dy,hit,.052);
  }
 }
 function clearPassage(e,prev,y,checkGround=false){
@@ -182,7 +268,7 @@ function clearPassage(e,prev,y,checkGround=false){
   const dot=(dx*hit.x+ds*hit.s+dy*hit.y)/(hit.x**2+hit.s**2+hit.y**2);
   dx-=dot*hit.x;ds-=dot*hit.s;dy-=dot*hit.y;
   if(!pass){
-   e.blocked=true;
+   e.blocked=true;e.contact=hit.kind;
    if(hit.kind==='shutter')notice(g.bay,'shutter','Shutters latched · Try another side');
    if(g.bay.pilot&&hit.kind!=='rock'){
     g.bay.pilot=null;e.speed=0;
