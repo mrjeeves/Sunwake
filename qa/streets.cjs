@@ -2,7 +2,77 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 function audit(){
  function check(ok,why){if(!ok)throw Error(why)}
- let count=0,privatePaths=0,walks=0,landings=0,piers=0,porches=0,gardens=0,towns=0;
+ let count=0,privatePaths=0,walks=0,landings=0,piers=0,porches=0,gardens=0,towns=0,waterfront=0;
+ function gap(x,z,l){
+  const dx=x-l.x,dz=z-l.z,c=cos(l.angle),s=sin(l.angle);
+  return max(abs(dx*c+dz*s)-l.depth/2,abs(dz*c-dx*s)-l.width/2);
+ }
+ function checkAccess(t,mask){
+  const seen=[];
+  for(const [i,l] of t.lots.entries()){
+   const tag=t.name+' shop '+i,first=l.path[0],samples=[first];
+   if(!t.ground){
+    waterfront++;
+    const {x,z}=first,reach=quayLine(t,l.d,z)+1.205+.275*cos(.39*z+t.phase);
+    // A direct porch has another .44 of boards beyond the surveyed point.
+    if(l.garden)check(abs(abs(z)-25)<1.33&&abs(x)<22,'Missed pier '+tag);
+    else check(abs(x)<reach+(l.path.length===1?.44*cos(l.angle):0),'Missed quay '+tag);
+   }
+   for(let j=1;j<l.path.length;j++){
+    const a=l.path[j-1],b=l.path[j],n=Math.ceil(hypot(b.x-a.x,b.z-a.z)*4);
+    if(!t.ground)for(const k of [-.935,.935]){
+     const x=b.x-a.x-k*(b.dz-a.dz),z=b.z-a.z+k*(b.dx-a.dx);
+     check(x*a.dx+z*a.dz>0&&x*b.dx+z*b.dz>0,'Folded pier at '+tag);
+    }
+    for(let k=1;k<=n;k++)samples.push({x:mix(a.x,b.x,k/n),z:mix(a.z,b.z,k/n)});
+   }
+   for(const {x,z} of samples){
+    if(!t.ground&&l.path.length>1){
+     const p=townWorld(t,x,z);
+     check(laneWear(mask,p.x,-p.s)>.96,'Planting on pier at '+tag);
+    }
+    for(const other of t.lots)if(other!==l&&abs(z-other.z)<10)
+     check(gap(x,z,other)>1.08,'Path cuts through neighbour at '+tag);
+    for(const q of seen)if(abs(q.z-z)<2)
+     check(hypot(x-q.x,z-q.z)>1.85,'Overlapping shop approaches at '+tag);
+   }
+   seen.push(...samples);
+  }
+ }
+ function checkStation(call,points,edges){
+  const tip=points.at(-1),name=call.name;
+  const t=call.capital?null:waters[call.id].towns[call.town];
+  if(!t){
+   const [x,s]=wonderSurvey[0][0];
+   check(hypot(tip.x-x-86,tip.z+s-84)<.3,'Missed Station Parade');
+  }else{
+   const {x,z}=t.walk.at(-1);
+   const lane=abs(z)===25&&abs(abs(x)-22)<.1;
+   const street=abs(abs(z)-54)<.3&&abs(x-streetBend(t,z))<streetHalf(z);
+   const road=abs(z)>54&&postRoads[call.id].paths.some(path=>
+    path.some(([u,v,,w])=>abs(hypot(u-tip.x,v+tip.z)-w)<.45));
+   check(lane||street||road,'Station must meet a public curb at '+name);
+   check(abs(tip.y-(t.ground||1.9)-.24)<.03,'Raised landing at '+name);
+  }
+  for(const [i,p] of points.entries()){
+   if(i){
+    const a=points[i-1];
+    check(abs(p.y-a.y)<.49*(p.along-a.along),'Steep station approach at '+name);
+    for(const side of [-1.84,1.84]){
+     const u=edges[i-1](side),v=edges[i](side);
+     check((v[0]-u[0])*(p.x-a.x)+(v[2]-u[2])*(p.z-a.z)>0,'Folded station deck at '+name);
+    }
+   }
+   if(!t)continue;
+   const x=((p.x-t.x)*t.cs+(p.z+t.s)*t.sn)/townScale;
+   const z=((p.z+t.s)*t.cs-(p.x-t.x)*t.sn)/townScale;
+   for(const l of t.lots){
+    check(gap(x,z,l)>1.6,'Station clips building at '+name);
+    check(l.path.every(q=>hypot(x-q.x,z-q.z)>1.52),'Station blocks doorstep at '+name);
+   }
+   if(abs(abs(z)-25)<2.25)check(abs(x)>21.9,'Station running over side street at '+name);
+  }
+ }
  function checkThroughStreet(t){
   const at=z=>townWorld(t,streetBend(t,z),z);
   const mid=at(0),name=streetPin(mid.x,mid.s).name;
@@ -93,12 +163,15 @@ function audit(){
   const dir=streetDirectory(r);
   const mask=laneAtlas(window.THREE,r.id),margins=stationMargins(r.id);
   useSea(r.id);
-  for(const t of r.towns)if(t.ground){
+  for(const t of r.towns){
+   checkAccess(t,mask);
+   if(!t.ground)continue;
    checkThroughStreet(t);
    for(const lot of t.lots)checkPorch(r.id,t,lot,mask);
   }
   for(const call of localCalls(r.id)){
    const {points,edges}=stationWalk(call);
+   checkStation(call,points,edges);
    for(const [i,p] of points.entries()){
     check(margins.has(roadKey(p.x,-p.z)),'Missing walk clearance at '+call.name);
     for(const side of [-1.4,0,1.4]){
@@ -199,7 +272,8 @@ function audit(){
  rock.dispose();
  check(landings===88&&piers===14,'Incomplete bridge survey '+[landings,piers]);
  check(porches>350&&gardens>0,'Incomplete doorway survey');
- return {regions:waters.length,towns,posts:count,privatePaths,walks,landings,piers,porches,gardens};
+ check(walks===24&&waterfront>150,'Incomplete station or waterfront survey');
+ return {regions:waters.length,towns,posts:count,privatePaths,walks,landings,piers,porches,gardens,waterfront};
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});

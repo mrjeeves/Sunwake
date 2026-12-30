@@ -169,7 +169,7 @@ function laneAtlas(T,id){
  // Reserve the curved paving for individual roots too, without painting
  // a dirt track through it or widening the cleared strip along the road.
  scanLanes(id,1,(x,s,d,w)=>reserve(x,s,d-w,1.17),(zone,send)=>{
-  for(const t of waters[zone].towns)if(t.ground){
+  for(const t of waters[zone].towns){
    const at=(x,z,w)=>{
     const p=townWorld(t,x,z);
     return [p.x,p.s,t.ground,w,0];
@@ -177,7 +177,7 @@ function laneAtlas(T,id){
    for(const lot of t.lots){
     let a;
     for(const p of lot.path){
-     const b=at(p.x,p.z,2.13);
+     const b=at(p.x,p.z,t.ground?2.13:1.87);
      if(a)send(a,b);
      a=b;
     }

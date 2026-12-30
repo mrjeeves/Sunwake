@@ -23,7 +23,7 @@ function townPlan(t){
  const pattern={
   crescent:[[11,-19,-.41],[17,-13,-.76],[21,-5,-.29],[21,5,.24],[17,13,.72],t.ground?[11,18.45,.34]:[11,19,.4]],
   harbour:t.ground?[[10,-18,-.08],[11,-10.5,-.16],[20,-5,-.28],[20,5,.26],[12,11,.25],[10,19,.13]]:
-    [[10,-18,-.08],[11,-10,-.16],[19,-6,-.83],[20,5,.71],[12,11,.25],[10,19,.13]],
+   [[10,-18,-.08],[11,-10,-.16],[19,-6,-.36],[20,5,.34],[12,11,.25],[10,19,.13]],
   lagoon:[[12,-20,-.61],[21,-14,.25],[17,-5,-.35],[22,6,.31],[11,13,-.12],[19,19,.79]],
   steps:[[11,-18,-.29],[19,-13,-.54],[22,-4,-.12],[19,6,.55],[11,11,.22],[12,19.1,.06]],
   orchard:[[11,-17,-.25],[22,-12,-.59],[22,0,.08],[19,12,.63],[10,17,.17]],
@@ -56,7 +56,7 @@ function townPlan(t){
   const bank=profiles[plan];
   for(let j=0;j<3;j++){
    const r=bank[outward?j:2-j]+(dice()-.5)*2.8;
-   const z=end*((t.ground?31.95+j*8.47:30+j*9.45)+(outward?.2:-.68)+dice());
+   const z=end*(31.95+j*8.47+(outward?.2:-.68)+dice());
    const rise=plan==='steps'?1.8+j*1.33:plan==='grove'?.92+j*.85:0;
    const turn=(bank[min(2,j+1)]-bank[max(0,j-1)])*.061;
    lots.push({d,x:r*d,z,y:rise,angle:d*end*((outward?-turn:turn)+dice()*.22-.11),
@@ -64,6 +64,18 @@ function townPlan(t){
   }
  }
  t.oldCount=oldCount;
+ // The cross piers need the same setback as the garden lanes. Keep
+ // the corners of the old waterfront shops behind the public landing.
+ if(!t.ground)for(const a of lots)if(!a.outer){
+  a.z=clamp(a.z,-18.55,18.55);
+  // Corner shops can open directly onto the landing. The alternative
+  // is a second pier trying to squeeze behind the nearer row of shops.
+  if(abs(a.z)>17&&abs(a.x)>17){
+   a.garden=true;
+   a.x=a.d*min(abs(a.x),20.5);
+   a.angle=-a.d*Math.sign(a.z)*PI/2;
+  }
+ }
  // Grow the houses into the space that is actually free on each lot.
  // Test both sets of local axes so the eaves on an angled pair never
  // block the alley. These dimensions also drive doorways and flight.
@@ -79,7 +91,7 @@ function townPlan(t){
   for(const axis of ['depth','width']){
    const old=a[axis];
    a[axis]*=1.018;
-   const onWalk=t.ground&&abs(abs(a.z)-25)<2.25+projects(a,PI/2);
+   const onWalk=abs(abs(a.z)-25)<2.25+projects(a,PI/2);
    if(onWalk||lots.some(b=>a!==b&&!clear(a,b)))a[axis]=old;
   }
  }
@@ -100,10 +112,11 @@ function villageBed(t,local,z,h,warp,rock){
  if(margin>68)return h;
  // Cut a shallow route down from the platform through tall ground,
  // leaving wet reaches intact underneath the elevated boardwalk.
- if(t.walk&&margin>5){
+ const bounds=t.walkBounds;
+ if(bounds&&margin>0&&local>bounds.left&&local<bounds.right&&z>bounds.near&&z<bounds.far){
   let dist=Infinity;
   for(const p of t.walk)dist=min(dist,(p.x-local)**2+(p.z-z)**2);
-  if(dist<100)h=min(h,t.ground+.29+38*ramp(2.7,9.3,sqrt(dist))**2);
+  if(dist<100)h=min(h,t.ground+.04+38*ramp(2.7,9.3,sqrt(dist))**2);
  }
  const water=!t.ground,line=quayLine(t,local<0?-1:1,z);
  const inshore=water?-1.9+ramp(line-.38,line+4.7,side)*2.34:t.ground;

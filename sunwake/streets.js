@@ -20,6 +20,19 @@ const crossingNames=[
 // share the same route from the inside of the curb to the porch boards.
 function layPorches(t){
  const plots=t.lots.map(l=>({l,c:cos(l.angle),s:sin(l.angle)}));
+ const water=!t.ground;
+ function reserve(p){
+  // Four-unit rows with a six-unit margin for the terrain blend.
+  for(let j=floor((p.z-6+64)/4);j<=floor((p.z+6+64)/4);j++)(t.verges[j]??=[]).push(p);
+ }
+ function setTangents(path,dx,dz){
+  for(let i=0;i<path.length-1;i++){
+   const p=path[i],a=path[i-1]||p,b=path[i+1];
+   const len=hypot(b.x-a.x,b.z-a.z);
+   p.dx=(b.x-a.x)/len;p.dz=(b.z-a.z)/len;
+  }
+  path.at(-1).dx=dx;path.at(-1).dz=dz;
+ }
  function clearanceCost(l,x,z){
   let cost=l.d===t.side?max(0,5.35-hypot(x-10.7*l.d,z))**2*24:0;
   if(!l.garden)cost+=max(0,2.62-abs(abs(z)-25))**2;
@@ -40,11 +53,16 @@ function layPorches(t){
  for(const {l,c,s} of plots.sort((a,b)=>abs(a.l.x)-abs(b.l.x))){
   const {d,depth}=l,reach=d*(depth*.5+(t.ground?.5:1.35));
   const x=l.x-reach*c,z=l.z-reach*s;
-  if(!t.ground){
-   l.path=[{x:d*(quayLine(t,d,z)+.86),z},{x,z}];
+  // Many canal porches already extend onto the quay. Drawing a pier
+  // backwards from one of these puts its posts in the public way.
+  const edge=v=>water?d*(quayLine(t,d,v)+.58):streetBend(t,v)+d*(streetHalf(v)-.79);
+  const gap=d*(x-edge(z));
+  if(water&&gap<.63){
+   l.path=[{x,z,run:0}];
+   reserve(l.path[0]);
    continue;
   }
-  const span=max(1,d*(x-streetBend(t,z))-streetHalf(z)+.79);
+  const span=max(1,gap);
   const aim=z-d*s*min(3.4,span*.56);
   let best=Infinity;
   // Try the natural approach first. Slide the mouth along the street
@@ -53,7 +71,7 @@ function layPorches(t){
    const shift=Math.ceil(k/2)*.85*(k%2?1:-1);
    if(shift*shift*.035>=best)break;
    const v=l.garden?Math.sign(z)*24.2:clamp(aim+shift,-52,52);
-   const u=l.garden?x-d*c*2:streetBend(t,v)+d*(streetHalf(v)-.79);
+   const u=l.garden?x-d*c*2:edge(v);
    const len=hypot(x-u,z-v),arm=min(4,len*.39),n=max(4,Math.ceil(len/(l.y?.64:1.2)));
    const bend=.09*arm*sin(t.phase+l.z);
    // The bow vanishes with zero slope at both ends of the cubic, so
@@ -72,18 +90,23 @@ function layPorches(t){
      const last=path[i-1],run=last?last.run+hypot(X-last.x,Z-last.z):0;
      path.push({x:X,z:Z,run});
     }
+    if(cost>=best)continue;
+    // Penalise tight hairpins near the waterfront monuments. Both
+    // edges must advance, even on the short inside of a turn.
+    if(water){
+     setTangents(path,d*c,d*s);
+     for(let i=1;i<path.length;i++){
+      const a=path[i-1],p=path[i],x=p.x-a.x,z=p.z-a.z;
+      const turn=abs(a.dx*p.dz-a.dz*p.dx);
+      const inner=min(x*a.dx+z*a.dz,x*p.dx+z*p.dz)-.935*turn;
+      cost+=max(.09-inner,0)**2*12000+turn*turn*2;
+     }
+    }
     if(cost<best){best=cost;l.path=path}
    }
   }
-  const path=l.path;
-  for(let i=0;i<path.length;i++){
-   const p=path[i],a=path[i-1]||p,b=path[i+1]||p;
-   const len=hypot(b.x-a.x,b.z-a.z);
-   p.dx=i===path.length-1?d*c:(b.x-a.x)/len;
-   p.dz=i===path.length-1?d*s:(b.z-a.z)/len;
-   // Four-unit rows with a six-unit margin for the terrain blend.
-   for(let j=floor((p.z-6+64)/4);j<=floor((p.z+6+64)/4);j++)(t.verges[j]??=[]).push(p);
-  }
+  if(!water)setTangents(l.path,d*c,d*s);
+  for(const p of l.path)reserve(p);
  }
 }
 function porchDistance(t,x,z){
@@ -146,6 +169,7 @@ function streetDirectory(r){
    return [p.x,p.s,h,w];
   }
   function approach(parent,lot){
+   if(lot.path.length===1)return;
    const total=lot.path[lot.path.length-1].run;
    index(parent,lot.path.map(p=>point(p.x,p.z,2.13,y+(lot.y?lot.y*townScale*ramp(.14,1,p.run/total):0))));
   }
@@ -171,8 +195,13 @@ function streetDirectory(r){
    else if(z<0){
     const l=-quayLine(t,-1,z)+.53,h=quayLine(t,1,z)-.53;
     const arch=Array.from({length:25},(_,i)=>point(mix(l,h,i/24),z,2.66,2.12+3.86*sin(PI*i/24)));
-    add(stem+' Footbridge','walk',[at(-22),...arch,at(22)]).overWater=true;
-   }else for(const d of [-1,1])add(stem+(d===t.side?' Ferry Steps':' Landing'),'pier',[at(d*22),at(d*quayLine(t,d,z))]);
+    const walk=add(stem+' Footbridge','walk',[at(-22),...arch,at(22)]);
+    walk.overWater=true;
+    for(const lot of t.lots)if(lot.garden&&lot.z<0)approach(walk,lot);
+   }else for(const d of [-1,1]){
+    const pier=add(stem+(d===t.side?' Ferry Steps':' Landing'),'pier',[at(d*22),at(d*quayLine(t,d,z))]);
+    for(const lot of t.lots)if(lot.garden&&lot.z>0&&lot.d===d)approach(pier,lot);
+   }
   }
  }
  for(const call of localCalls(id)){

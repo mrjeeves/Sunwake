@@ -231,14 +231,14 @@ function highlands(T,sky,group,id){
      if(abs(lx-a.x)>128||abs(ls-a.s)>128)return false;
      const X=((lx-a.x)*a.cs-(ls-a.s)*a.sn)/townScale,Z=(-(lx-a.x)*a.sn-(ls-a.s)*a.cs)/townScale;
      const reserved=abs(X)<15&&abs(Z)<54||a.lots.some(o=>(X-o.x)**2+(Z-o.z)**2<36);
-     if(!a.ground||abs(X)>29||abs(Z)>59)return reserved;
+     if(abs(X)>29||abs(Z)>59)return reserved;
      // A walk to a back row or a garden can cross open meadow beyond
      // the old plot clearance. Mark those cells for the root mask too.
      const u=X+(a.cs-a.sn)/townScale,v=Z-(a.sn+a.cs)/townScale;
      const verge=porchDistance(a,u,v);
      if(verge<2.06)return true;
      if(verge<3.65)roadside=cleared=true;
-     if(!reserved||walk===undefined)return reserved;
+     if(!a.ground||!reserved||walk===undefined)return reserved;
      // Between the walk and the backs of shops, use the actual plinths
      // and stairs. Keep the broad setback for tree crowns and quays.
      cleared=true;

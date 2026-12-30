@@ -48,7 +48,10 @@ function surveyNodes(){
     }else{
     const t=r.towns[town];
     const centre=surveyPosition(t,r.id);
-    const reach=townScale*(9.5+max(...t.lots.map(l=>abs((t.cs*l.x-t.sn*l.z)*sn+(t.sn*l.x+t.cs*l.z)*c))));
+    // An end-on platform needs room to descend outside the high street,
+    // even when the last houses stop well short of the town boundary.
+    const endOn=abs(t.cs*sn+t.sn*c)<.15;
+    const reach=townScale*max(endOn?69:0,9.5+max(...t.lots.map(l=>abs((t.cs*l.x-t.sn*l.z)*sn+(t.sn*l.x+t.cs*l.z)*c))));
     stop={x:centre.x+side*sn*reach,s:centre.s-side*c*reach,c,sn,side,town,id:r.id,name:t.name};
     planConnection(t,stop);
     }

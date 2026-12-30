@@ -17,6 +17,10 @@ function planConnection(t,stop){
  // during string pulling, so a bend can't cut back through an eave.
  const origin={x:px,z:pz},solids=t.lots.map(l=>({...l,c:cos(l.angle),s:sin(l.angle)}));
  const open=(x,z,pad=2.06)=>{
+  // Stop on the outside of the network. Never cut back across a street
+  // or use the front of a shop as a shortcut to the high street.
+  if(abs(z)<54&&side*x<(t.ground?side*streetBend(t,z)+streetHalf(z):quayLine(t,side,z)+1.48)+1.1)return false;
+  if(abs(x)<26&&abs(z)<55&&porchDistance(t,x,z)<2.24)return false;
   for(const a of solids){
    const u=x-a.x,v=z-a.z;
    if(abs(u)>9||abs(v)>9)continue;
@@ -30,9 +34,26 @@ function planConnection(t,stop){
   return true;
  };
  const goals=[];
- for(const d of [side,-side])for(const z of [-51,-25,25,51]){
-  const x=d*(t.ground?2.78:quayLine(t,d,z)+.18);
-  if(open(x,z))goals.push({x,z});
+ // Each goal is a pair. The outer point lines up the final few boards
+ // with the receiving curb. The inner point is the actual threshold.
+ for(const sign of [-1,1]){
+  const z=sign*25;
+  goals.push({x:side*25,z,join:{x:side*21.94,z}});
+  if(sign*Z<48)continue;
+  if(t.ground&&abs(X)<11){
+   // Land on the near lip of an incoming country road if one already
+   // reaches the end of the high street. Keep the gate off the junction.
+   const x=clamp(px,streetBend(t,53*sign)-1.72,streetBend(t,53*sign)+1.72);
+   let lip=53.95;
+   for(const path of postRoads[stop.id].paths)for(const [east,north,,width] of path){
+    const u=((east-t.x)*t.cs-(north-t.s)*t.sn)/townScale;
+    const v=-sign*((east-t.x)*t.sn+(north-t.s)*t.cs)/townScale;
+    const r=width/townScale;
+    if(v<52||v>abs(pz)-3||abs(u-x)>=r)continue;
+    lip=max(lip,v+sqrt(r*r-(u-x)**2));
+   }
+   goals.unshift({x,z:sign*(lip+3),join:{x,z:sign*(lip-.18)}});
+  }
  }
  // A bounded flood across the town plan. Search from the outside in.
  const queue=[origin],visited=new Set(),directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -47,11 +68,11 @@ function planConnection(t,stop){
    const x=p.x+u,z=p.z+v,key=round(x)*512+round(z);
    if(abs(x)>76||abs(z)>77||visited.has(key))continue;
    visited.add(key);
-   if((x-px)*tx+(z-pz)*tz<-.27||!open(x,z,2.03))continue;
-   if(!t.ground&&abs(x)<5&&abs(z)<54)continue;
+   if((x-px)*tx+(z-pz)*tz<-.39||!open(x,z,2.03))continue;
    queue.push({x,z,prev:p});
   }
  }
+ if(!end)throw Error('No station landing at '+t.name);
  const path=[];
  for(let p=end;p;p=p.prev)path.push(p);
  path.reverse();
@@ -61,17 +82,33 @@ function planConnection(t,stop){
   while(j>i+1&&!clear(path[i],path[j]))j--;
   turns.push(path[j]);i=j;
  }
+ turns.push(end.join);
+ // Round the corners inside the reserved corridor. Leave the two
+ // thresholds square so neither edge turns back across its own deck.
+ const route=[turns[0]];
+ for(let i=1;i<turns.length-1;i++){
+  const a=turns[i-1],p=turns[i],b=turns[i+1];
+  const step=q=>min(.44,2.15/(hypot(q.x-p.x,q.z-p.z)||1));
+  const u=step(a),v=step(b);
+  for(let j=0;j<=4;j++){
+   const s=u*(1-j/4)**2,t=v*(j/4)**2;
+   route.push({x:p.x+(a.x-p.x)*s+(b.x-p.x)*t,z:p.z+(a.z-p.z)*s+(b.z-p.z)*t});
+  }
+ }
+ route.push(end.join);
  t.walk=[];
- for(let i=1;i<turns.length;i++){
-  const a=turns[i-1],b=turns[i],n=Math.ceil(hypot(b.x-a.x,b.z-a.z)/.94);
+ for(let i=1;i<route.length;i++){
+  const a=route[i-1],b=route[i],n=Math.ceil(hypot(b.x-a.x,b.z-a.z)/.94);
   for(let j=0;j<n;j++)t.walk.push({x:mix(a.x,b.x,j/n),z:mix(a.z,b.z,j/n)});
  }
- t.walk.push(turns.at(-1));
+ t.walk.push(end.join);
+ const xs=t.walk.map(p=>p.x),zs=t.walk.map(p=>p.z);
+ t.walkBounds={left:min(...xs)-10,right:max(...xs)+10,near:min(...zs)-10,far:max(...zs)+10};
 }
 function lanePoints(call){
  if(call.capital){
   const [x,s]=wonderSurvey[0][0];
-  return Array.from({length:13},(_,i)=>({x:x+105-2*i,s:s-84}));
+  return [{x:x+105,s:s-84},{x:x+85.85,s:s-84}];
  }
  const t=waters[call.id].towns[call.town];
  return t.walk.map(p=>townWorld(t,p.x,p.z));
@@ -84,33 +121,36 @@ function pierBoards(b,a,z,c,d,start,count){
 }
 function stationWalk(call,track=railway.at(call.distance)){
  if(call.approach)return call.approach;
- const line=lanePoints(call),first=line[0],points=[];
+ const line=lanePoints(call),points=[];
  // In world units the garden paving reaches street + .13, with inlaid
  // strips up to +.158. The quays reach 2.02. Keep a shallow wooden step
  // above both, even where the terrain drops away under the walk.
  const landing=call.capital?crownBase+1.55:(waters[call.id].towns[call.town].ground||1.90)+.24;
- function sample(x,s){
-  const prev=points.at(-1);
-  const along=prev?prev.along+hypot(x-prev.x,s+prev.z):hypot(x-first.x,s-first.s);
-  if(along>=4.22)points.push({x,z:-s,along,land:localGround(call.id,x,s)});
- }
+ // Resample by distance so closely spaced bend controls never make
+ // sliver boards or put two lamp pairs on top of one another.
+ let length=0;
  for(let i=1;i<line.length;i++){
-  const a=line[i-1],p=line[i],n=Math.ceil(hypot(p.x-a.x,p.s-a.s)/1.58);
-  for(let j=0;j<n;j++){
-   sample(mix(a.x,p.x,j/n),mix(a.s,p.s,j/n));
-  }
+  const a=line[i-1],p=line[i];
+  a.along=length;
+  length+=hypot(p.x-a.x,p.s-a.s);
  }
- const last=line.at(-1);sample(last.x,last.s);
+ line.at(-1).along=length;
+ const start=4.53,steps=Math.ceil((length-start)/.96);
+ for(let j=0,i=1;j<=steps;j++){
+  const along=mix(start,length,j/steps);
+  while(i<line.length-1&&line[i].along<along)i++;
+  const a=line[i-1],b=line[i],f=(along-a.along)/(b.along-a.along);
+  const x=mix(a.x,b.x,f),s=mix(a.s,b.s,f);
+  points.push({x,z:-s,along,land:localGround(call.id,x,s)});
+ }
  // Spread the turn across neighbouring planks so the inside rail
  // doesn't fold back on itself at a sharp bend. Extend the first
  // tangent back onto the platform to keep the joint square.
  const run=min(call.capital?22:36,points.at(-1).along);
  const edges=points.map((p,i)=>{
-  const a=i>=5?points[i-5]:{
-   x:points[0].x+(i-5)*(points[1].x-points[0].x),
-   z:points[0].z+(i-5)*(points[1].z-points[0].z)
-  };
-  const q=points[i?min(i+5,points.length-1):1],angle=atan2(q.z-a.z,q.x-a.x);
+  const reach=min(3,i,steps-i);
+  const a=i?points[i-(reach||1)]:{x:line[0].x,z:-line[0].s};
+  const q=i===steps?points[i]:points[i+(reach||1)],angle=atan2(q.z-a.z,q.x-a.x);
   const dx=sin(angle),dz=-cos(angle);
   const bank=max(p.land,localGround(call.id,p.x+1.84*dx,-p.z-1.84*dz),
     localGround(call.id,p.x-1.84*dx,-p.z+1.84*dz));
@@ -133,7 +173,7 @@ function stationLane(T,sky,call,track){
  const b=facets(T),wood='#784444',brass='#f4b75c',cream='#fff0b5',jade='#276a6a';
  const start=points.findIndex(p=>p.along>5.1);
  call.footpath=start<0?[]:points.slice(start);
- const entrance=call.capital?-1:edges.length-2;
+ const entrance=call.capital?-1:edges.length-4;
  for(let i=1;i<edges.length;i++){
   const a=edges[i-1],q=edges[i],p=points[i];
   pierBoards(b,q(-1.84),q(1.84),a(1.84),a(-1.84),i*17,3);
@@ -148,7 +188,7 @@ function stationLane(T,sky,call,track){
    b.quad(a(u),q(u),q(u,.21),a(u,.21),wood);
    b.quad(a(v,.21),q(v,.21),q(v),a(v),wood);
    if(i===edges.length-1)b.quad(q(u,.21),q(u),q(v),q(v,.21),wood);
-   if(i%4!==1||i===entrance)continue;
+   if(i%4!==1||entrance>=0&&i>=entrance-2)continue;
    const h=max(.58,p.y-p.land+.68);
    b.post(...q(x,-h),.31,.19,h+1.14,wood,7);
    // A flared socket beneath the glass, with a narrow ferrule above
