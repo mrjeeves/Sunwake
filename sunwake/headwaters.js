@@ -72,15 +72,16 @@ function springBank(p,h,x,z,warp,rock){
 function summitRelief(id,x,s,h,warp,rock){
  if(h<5.1)return h;
  const cold=id===2||id===9;
- const exposure=ramp(5.1,cold?24:20,h);
+ const river=id===8;
+ const exposure=ramp(river?8:5.1,river?30:cold?24:20,h);
  const bend=warp*1.67+9*sin(s*.024+id);
- const q=x+bend+.29*s,v=s-.23*x+4.1*rock;
+ const q=x+bend+.29*s,v=s-.23*x+(river?1.35:4.1)*rock;
  const crest=abs(sin(.026*q+.69*sin(.033*v)+.173*warp+id*1.47));
  const ridge=(1-crest)**1.58;
  const rib=1-abs(sin(.094*v-.032*abs(q)+1.51*crest+.35*rock));
  const tooth=.5+.5*cos(.062*v+.05*q+warp*.16);
  const mass=ridge*(13+tooth*19+6*rib)+rib*6.4+rock*1.26;
- const strength=cold?1.12:id===0?.94:id===6?.075:id===3?.26:id===4?.43:.69;
+ const strength=cold?1.12:id===0?.94:id===6?.075:id===3?.26:id===4?.43:river?.4:.69;
  return h+strength*exposure*(mass+max(0,h-11)*.51);
 }
 // The range behind the last falls rises above the northern arm of the bay.

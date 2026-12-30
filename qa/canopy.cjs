@@ -344,19 +344,30 @@ function rig(){
   return {springs,hills,open};
  };
  window.landSurvey=()=>{
-  // Sample both axes across the cultivated bank. Count four-unit-wide
-  // depressions separately from long slopes, riverbanks and high peaks.
-  let points=0,cuts=0,steep=0,worst=0;
-  for(let s=-320;s<=320;s+=4)for(let x=80;x<316;x+=4){
-   const h=localGround(6,x,s);
-   if(h<3||h>24)continue;
-   const a=localGround(6,x+2,s),b=localGround(6,x-2,s),c=localGround(6,x,s+2),d=localGround(6,x,s-2);
-   const cut=(a+b+c+d)*.25-h;
-   points++;if(cut>.7)cuts++;
-   if(Math.max(Math.abs(a-h),Math.abs(b-h),Math.abs(c-h),Math.abs(d-h))>1.5)steep++;
-   worst=Math.max(cut,worst);
+  // Opposite pairs cancel the grade of a long slope. Count sharp dips
+  // separately from sustained steep terrain and preserve the peaks.
+  const id=region.id;
+  function scan(at,x0,x1,s0,s1,stride,ceiling=Infinity){
+   let points=0,cuts=0,deep=0,steep=0,worst=0,peak=0;
+   for(let s=s0;s<s1;s+=stride)for(let x=x0;x<x1;x+=stride){
+    const h=at(x,s);
+    if(h<3||h>ceiling)continue;
+    const a=at(x+2,s),b=at(x-2,s),c=at(x,s+2),d=at(x,s-2);
+    const cut=(a+b+c+d)*.25-h;
+    if(!Number.isFinite(cut))throw Error('Invalid ground '+[id,x,s]);
+    points++;if(cut>.7)cuts++;if(cut>1.5)deep++;
+    if(max(abs(a-h),abs(b-h),abs(c-h),abs(d-h))>1.5)steep++;
+    worst=max(cut,worst);peak=max(peak,h);
+   }
+   return {points,cuts,deep,steep,worst,peak};
   }
-  return {points,cuts,steep,worst};
+  // Measure native relief before engineered cuts. Then check the actual
+  // ground under the Marigold pasture and Glass River's north rail approach.
+  const terrain=scan((x,s)=>sculptCoast(region,x,s,'watershed'),-542,554,-611,681,10);
+  const ground=(x,s)=>localGround(id,x,s);
+  const pasture=id===6?scan(ground,80,316,-320,321,4,24):null;
+  const north=id===8?scan(ground,-166,166,601,739,2):null;
+  return {terrain,pasture,north};
  };
  window.checkShadowEase=()=>{
   const T=window.THREE,e=g.coast,output=new T.WebGLRenderTarget(96,96);
@@ -640,10 +651,16 @@ function rig(){
    for(const high of [false,true]){
     const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE]);
     if(process.env.SPRINGS&&high&&!process.env.BASE)console.log('Island survey',id,await p.evaluate(()=>inspectWater()));
-    if(process.env.SURVEY&&id===6&&high){
-     const survey=await p.evaluate(()=>landSurvey());
-     console.log('Hill survey',JSON.stringify(survey));
-     if(!process.env.BASE)assert(survey.points>6000&&survey.cuts<40&&survey.steep<500,'Marigold gullies');
+    if(process.env.SURVEY&&high){
+     const {terrain,pasture,north}=await p.evaluate(()=>landSurvey());
+     console.log('Hill survey',id,JSON.stringify({terrain,pasture,north}));
+     if(!process.env.BASE){
+      const alpine=id===2||id===9;
+      assert(terrain.points>5000&&terrain.peak>(alpine?80:40),'Lost uplands in zone '+id);
+      assert(terrain.cuts/terrain.points<(alpine?.065:.04)&&terrain.deep/terrain.points<.017,'Gullies in zone '+id);
+      if(pasture)assert(pasture.points>6000&&pasture.cuts<40&&pasture.steep<500,'Marigold gullies');
+      if(north)assert(north.points>7000&&north.cuts/north.points<.035&&north.worst<4,'Glass River rail approach');
+     }
     }
     console.log(JSON.stringify(result));assert(!result.gl&&result.triangles[0]>10000);
     if(!process.env.BASE&&id===2&&!high&&!process.env.WALKS)

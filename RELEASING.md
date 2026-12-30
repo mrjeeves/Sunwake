@@ -40,7 +40,7 @@ Set `HD=1` for a 1920 by 1080 desktop viewport. The canopy test reports median, 
 
 With `ZONES=6` and `TREELINE=1`, the canopy test measures the ridge shader against two backgrounds on approach and retreat. It checks the growth and opacity curves, stagger between trees, inner silhouette and quality changes. Two overlapping crowns test whether a fading tree hides a solid tree behind it. A 16-heading sweep checks the live instance buffer for trees along both screen edges. Repeat with `TIER=2` and the phone profile to start at minimum draw distance.
 
-The canopy test also follows individual flowers from partial visibility into the foreground. Their roots and dimensions must stay fixed as they come into view. Set `SURVEY=1` with Marigold enabled to check for sharp depressions and steep banks in the pasture. Use `VIEWS=6-downs,6-slope,6-orchards,6-fields` with the screenshot options above to inspect those hills.
+The canopy test also follows individual flowers from partial visibility into the foreground. Their roots and dimensions must stay fixed as they come into view. Set `SURVEY=1` in the ten-zone test to check for sharp depressions in each watershed and verify that the mountains retain their height. This also measures the finished terrain in Marigold's pasture and at the northern railway entrance to Glass River. Use `VIEWS=6-downs,6-slope,6-orchards,6-fields` with the screenshot options above to inspect the pasture.
 
 Set `SPRINGS=1` in the ten-zone canopy test to check the island water connections, spring courses, hillside foundations and beacons. For Marigold use `VIEWS=6-headwater,6-riverbend,6-upland` to see the flower island, its outlet and the hillside garden.
 

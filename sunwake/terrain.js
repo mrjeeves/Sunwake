@@ -287,21 +287,21 @@ function sculptCoast(r,localX,localS,survey=false){
    break;
   }
  }
- // Cut branching spurs into the exposed uplands of the other regions.
+ // Keep the long divides, but let alluvial hills carry less exposed rock.
  if(id!==2&&id!==9&&id!==6&&h>3){
   const bedrock=highDivide(X,S,warp,b);
-  h+=ramp(3,18,h)*((bedrock-.61)*(id===4?6.3:9.3)+(f-.5)*2.7);
+  const strength=id===8||id===3?3.1:id===4?6.3:7.5;
+  h+=ramp(3,18,h)*strength*(bedrock-.61+.17*(f-.5));
  }
  x=localX;s=localS;
  if(!id)h=whaleSounds(x,s,h,warp,rock);
- // Pasture folds in Marigold, exposed ridgelines and gullies elsewhere.
- if(id===6&&h>1){
-  const swell=detailHill(x+34*id,s,38);
-  h+=ramp(1,12,h)*(.74+(swell-.45)*3.25+.39*(detailHill(x,s,14)-.5));
- }else if(h>1){
-  const g=detailHill(x+34*r.id,s,19),f=detailHill(x,s,7);
-  const run=abs(g+.13*f-.54);
-  h+=ramp(1,12,h)*(1.7+(g-.48)*5.6+1.75*(f-.5)-5.6*ramp(.101,.013,run));
+ // A narrow cut along a noise contour used to trace closed trenches
+ // across every slope. Let the watershed define the actual ravines.
+ if(h>1){
+  const gentle=id===6||id===8||id===3;
+  const swell=detailHill(x+34*id,s,gentle?38:29);
+  const grain=detailHill(x,s,gentle?14:12);
+  h+=ramp(1,12,h)*(.74+(swell-.45)*(gentle?3.25:4.7)+(grain-.5)*(gentle?.39:.82));
  }
  h=riverMeadow(id,x,s,h,warp,rock);
  h=summitRelief(id,x,s,h,warp,rock);
