@@ -700,6 +700,64 @@ function windOrgan({id,j,b,lit,trees,shell,pivot,brass,ink,r}){
   lit.ember(x+nx*reach,y,z+nz*reach,6.8*size,.78,id,frost?1:0);
   shell?.column(x+nx*reach,z+nz*reach,size*2.35,y-2.43*size,y+2.43*size);
  }
+ // Cast the mouth in two mirrored halves. The only open edge is the
+ // flange buried inside the shaft. Even the pane shares its edges with
+ // the walls of the throat, with no backing plate behind the lip.
+ function mouth(port,y){
+  const outline=[[0,1.84],[.24,1.63],[.49,1.5],[.62,1.22],[.62,.94],
+   [.62,.15],[.39,-.07],[0,-.315]];
+  for(const d of [-1,1]){
+   const p=(u,h,v)=>port(d*u,y+h,v);
+   const tri=(a,c,e,col)=>d>0?b.tri(a,c,e,col):b.tri(a,e,c,col);
+   const quad=(a,c,e,f,col,q=b)=>d>0?q.quad(a,c,e,f,col):q.quad(a,f,e,c,col);
+   const rim=(s,v)=>outline.map(([u,h])=>p(s*u,.7+s*(h-.7),v));
+   const band=(A,B,col)=>{
+    for(let i=0;i<A.length-1;i++)quad(A[i],B[i],B[i+1],A[i+1],col);
+   };
+   const root=outline.map(([u,h])=>p(u,h,sqrt(1-u*u)-.06));
+   const skirt=rim(1,1.075),edge=rim(.91,1.18),seat=rim(.81,1.12);
+   b.masonry(90);
+   band(root,skirt,'#824429');
+   b.masonry(89);
+   band(skirt,edge,gilt);
+   band(edge,seat,brass);
+
+   // A four-point star chased into the enamel above the wind slot.
+   const crest=seat.slice(0,5).concat([p(0,.99,1.12)]);
+   const star=[[0,1.51],[.066,1.30],[.124,1.265],[.30,1.215],[.074,1.16],
+    [0,1.035]].map(([u,h])=>p(u,h,1.12));
+   b.masonry(90);
+   band(crest,star,lacquer);
+   b.masonry(89);
+   const boss=p(0,1.224,1.204);
+   for(let k=0;k<5;k++)tri(star[k],boss,star[k+1],k<3?gilt:brass);
+
+   // Fold the hood out to a sharp gilded lip, then back into the
+   // shadow above the reed. The sill slopes back to the lower point.
+   const top=p(0,.765,1.36),wing=p(.445,.7,1.3);
+   const lip=p(0,.695,1.37),tip=p(.445,.63,1.31);
+   const back=p(0,.63,1.05),corner=p(.39,.565,1.05);
+   const pane=p(0,.48,1.05),end=p(.39,.415,1.05);
+   const foot=p(0,.265,1.05),toe=p(.39,.265,1.05);
+   const sill=p(0,.205,1.25),heel=p(.445,.205,1.2);
+   quad(crest[5],top,wing,seat[4],brass);
+   quad(top,lip,tip,wing,gilt);
+   quad(lip,back,corner,tip,dark);
+   quad(back,pane,end,corner,ink);
+   lit.masonry(17);
+   quad(pane,foot,toe,end,glass,lit);
+   lit.masonry(0);
+   quad(foot,sill,heel,toe,gilt);
+   tri(tip,corner,end,dark);
+   quad(tip,end,toe,heel,dark);
+   tri(seat[4],wing,tip,gilt);
+   quad(seat[4],tip,heel,seat[5],brass);
+   tri(seat[5],heel,seat[6],brass);
+   b.masonry(90);
+   quad(sill,seat[7],seat[6],heel,lacquer);
+   b.masonry(0);
+  }
+ }
  for(const side of [-1,1]){
   const at=(a,y,radius)=>[side*radius*cos(a),y,side*radius*sin(a)];
   // A continuous, curved wind chest. The coping follows the same arc
@@ -788,19 +846,12 @@ function windOrgan({id,j,b,lit,trees,shell,pivot,brass,ink,r}){
     }
     b.masonry(0);
    }
-   // A dark mouth, sloping upper lip and a lit reed face the listener.
    const port=(u,y,v)=>[x+w*side*(-v*cos(a)-u*sin(a)),y,z+w*side*(-v*sin(a)+u*cos(a))];
    const y=low+.39+(h-low-4)*.23;
-   const face=(q,width,start,end,V,W,tint)=>
-    q.quad(port(-width,start,V),port(width,start,V),port(width,end,W),port(-width,end,W),tint);
-   face(b,.56,y-.15,y+1.694,1.02,1.02,dark);
-   face(b,.55,y+.84,y+1.71,1.22,.835,gilt);
-   lit.masonry(17);
-   face(lit,.39,y+.08,y+.55,1.05,1.05,glass);
-   lit.masonry(0);
-   for(const d of [-1,1])timber(b,port(.54*d,y-.14,.945),port(.54*d,y+1.41,.945),.17,brass,.41);
+   mouth(port,y);
    if(m%2===0){
-    lit.ember(...port(0,y+.31,1.3),4.29,.87,id,frost?1:0);
+    // Seat the glow inside the recess so it doesn't flare on the rim.
+    lit.ember(...port(0,y+.36,1.11),3.16,.69,id,frost?1:0);
     lit.wash(...port(0,y+.83,1.07),h-y,.8,id,frost?1:0);
    }
    if(i<4){

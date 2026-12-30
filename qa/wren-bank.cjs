@@ -47,8 +47,37 @@ function rig(){
   }
   return count;
  };
+ // Trace from the aisle through each reed, hood and crest. The first
+ // surface behind the fitting must be the etched shaft, never another
+ // plate or a coplanar sliver. Exclude the reflection copy of the pipes.
+ function checkMouths(group){
+  const T=THREE,ray=new T.Raycaster(),point=new T.Vector3(),vertex=new T.Vector3();
+  const meshes=group.children.filter(m=>m.layers.test(ray.layers)&&m.geometry?.attributes.masonry);
+  const finish=hit=>hit?.object.geometry.attributes.masonry.getX(hit.face.a);
+  const mouths=new Set();
+  for(const m of meshes){
+   const {position,masonry}=m.geometry.attributes;
+   for(let j=0;j<position.count;j+=3){
+    if(masonry.getX(j)!==17)continue;
+    point.set(0,0,0);
+    for(let i=0;i<3;i++)point.add(vertex.fromBufferAttribute(position,j+i));
+    point.multiplyScalar(1/3);
+    mouths.add(Math.sign(point.x)*(10+round(Math.atan(point.z/point.x)/.26)));
+    ray.ray.direction.set(point.x,0,point.z).transformDirection(group.matrixWorld);
+    for(const [rise,kinds] of [[0,[17]],[.49,[89]],[.89,[89,90]]]){
+     ray.ray.origin.copy(point);ray.ray.origin.y+=rise;
+     ray.ray.origin.applyMatrix4(group.matrixWorld).addScaledVector(ray.ray.direction,-2);
+     const [front,pipe]=ray.intersectObjects(meshes,false);
+     if(!kinds.includes(finish(front))||finish(pipe)!==92||pipe.distance-front.distance<.03)
+      throw Error('Missing or overlapping organ mouth '+[point.x,point.y,point.z,rise,finish(front),finish(pipe)]);
+    }
+   }
+  }
+  if(mouths.size!==18)throw Error('Expected 18 organ mouths, got '+mouths.size);
+ }
  window.checkOrgan=()=>{
   const keys=world.scene.getObjectByName('Organ keys');
+  checkMouths(keys.parent);
   const v=g.bay,e=g.coast,site=v.pages.find(a=>a.design==='pipes');
   const p=site.points[0],scale=keys.parent.scale.x;
   const cells=flightCharts.get(region.id).cells;
@@ -319,7 +348,8 @@ function rig(){
    [-61,-85,17,6,.01,.11,6],[-65,-84,18,11,.03,.96,6,174],
    [-346,56,15,0,-.04,.21,1],[-356,410,24,0,-.04,.11,2],
    [-66,-484,17,0,0,.24,3],[-206,36,17,0,0,.77,5,212],[44,-484,17,0,0,.22,9],
-   [-60,-45,11,61,.39,.14,6]
+   [-60,-45,11,61,.39,.14,6],[-53,-45,11,73,.22,.14,6],
+   [-46,-40,10.84,68,.01,.14,6],[-47,-35,10.45,118,.07,.94,6]
   ]:verge?[
    [114,349,1.33,18,.31,.18,6],[116,362,2.5,17,.8,.17,6],
    [109,361,2.9,221,.64,.154,6],[112,360,5,22,1.14,.15,6],[-43,395,2.6,8,.32,.16,0]

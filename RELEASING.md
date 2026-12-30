@@ -37,7 +37,7 @@ The woods check sweeps through planted trunks at speed, tests streaming and unlo
 
 The shore check renders Marigold across the water and counts grass patches as frame times improve, slow down and recover. Set `MOBILE=1` for the phone profile. Set `ADAPT=1` on the canopy test to exercise the frame controller with simulated intervals, then fly at maximum foliage distance.
 
-The organs check flies the camera to all six wind organs, tests clearance through each postcard passage and contact with the pipes, and checks that the keys move on collection and settle without idle uploads. Set `MOBILE=1` to repeat at phone size.
+The organs check visits all six wind organs and traces through the reeds, hoods and crests to catch overlapping surfaces. It tests clearance through each postcard passage, contact with the pipes and key movement on collection, including idle uploads. Set `MOBILE=1` to repeat at phone size.
 
 ## Prepare the AMS release
 
