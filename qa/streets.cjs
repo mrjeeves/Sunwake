@@ -2,7 +2,40 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 function audit(){
  function check(ok,why){if(!ok)throw Error(why)}
- let count=0,privatePaths=0,walks=0,landings=0,piers=0;
+ let count=0,privatePaths=0,walks=0,landings=0,piers=0,porches=0,gardens=0;
+ function checkPorch(id,t,lot,mask){
+  const tag=t.name+' plot '+t.lots.indexOf(lot),quads=[];
+  pavePorch({inlay(...q){quads.push(q)},quad(){},masonry(){}},lot,t.ground,'');
+  const up=(a,b,c)=>(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+  const [left,,,right]=quads[0];
+  for(const [x,,z] of [left,right]){
+   const inside=lot.garden?abs(abs(z)-25)<1.33:abs(x-streetBend(t,z))<streetHalf(z);
+   check(inside,'Gap at curb '+tag);
+  }
+  const [,u,v]=quads.at(-1);
+  for(const [x,y,z] of [u,v]){
+   const front=lot.d*((lot.x-x)*cos(lot.angle)+(lot.z-z)*sin(lot.angle))-lot.depth/2;
+   check(front>0&&front<.63&&abs(t.ground+.08+lot.y-y)<.02,'Gap at porch '+tag);
+  }
+  check(abs((u[0]+v[0]-2*lot.x)*sin(lot.angle)-(u[2]+v[2]-2*lot.z)*cos(lot.angle))<.001,'Off-centre '+tag);
+  for(const [a,b,c,d,,start,,end] of quads){
+   check(up(a,b,c)>0&&up(c,d,a)>0,'Inverted paving '+tag);
+   check(start<end&&end<=1,'Broken stone courses '+tag);
+   const mid=townWorld(t,(b[0]+c[0])/2,(b[2]+c[2])/2);
+   check(laneWear(mask,mid.x,-mid.s)>.96,'Missing planting clearance '+tag);
+   for(const [x,y,z] of [a,b,c,d]){
+    const p=townWorld(t,x,z);
+    check(localGround(id,p.x,p.s)<t.ground+townScale*(y-t.ground),'Buried path '+tag);
+    check(hypot(x-t.side*10.7,z)>3.72,'Crossed monument '+tag);
+    for(const o of t.lots)if(o!==lot&&o.d===lot.d){
+     const dx=x-o.x,dz=z-o.z,C=cos(o.angle),S=sin(o.angle);
+     check(abs(dx*C+dz*S)>o.depth/2+.63||abs(dz*C-dx*S)>o.width/2+.5,'Crossed another house '+tag);
+    }
+   }
+  }
+  porches++;
+  if(lot.garden)gardens++;
+ }
  const T=window.THREE,rock=new T.MeshBasicMaterial({side:T.DoubleSide});
  const ray=new T.Raycaster();ray.ray.direction.set(0,-1,0);
  function checkBridge(id,path,first,last){
@@ -44,6 +77,7 @@ function audit(){
   }
   const dir=streetDirectory(r),nodes=streetJunctions(dir);
   const mask=laneAtlas(window.THREE,r.id),margins=stationMargins(r.id);
+  for(const t of r.towns)if(t.ground)for(const lot of t.lots)checkPorch(r.id,t,lot,mask);
   for(const call of localCalls(r.id)){
    const {points,edges}=stationWalk(call);
    for(const [i,p] of points.entries()){
@@ -124,7 +158,8 @@ function audit(){
  check(moves===2&&lines>postRoads[6].paths[3].length,'Street trace should extend into town without a connecting chord');
  rock.dispose();
  check(landings===88&&piers===14,'Incomplete bridge survey '+[landings,piers]);
- return {regions:waters.length,posts:count,privatePaths,walks,landings,piers};
+ check(porches>350&&gardens>0,'Incomplete doorway survey');
+ return {regions:waters.length,posts:count,privatePaths,walks,landings,piers,porches,gardens};
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});

@@ -231,17 +231,21 @@ function highlands(T,sky,group,id){
      if(abs(lx-a.x)>128||abs(ls-a.s)>128)return false;
      const X=((lx-a.x)*a.cs-(ls-a.s)*a.sn)/townScale,Z=(-(lx-a.x)*a.sn-(ls-a.s)*a.cs)/townScale;
      const reserved=abs(X)<15&&abs(Z)<54||a.lots.some(o=>(X-o.x)**2+(Z-o.z)**2<36);
-     if(!reserved||walk===undefined||!a.ground)return reserved;
+     if(!a.ground||abs(X)>29||abs(Z)>59)return reserved;
+     // A walk to a back row or a garden can cross open meadow beyond
+     // the old plot clearance. Mark those cells for the root mask too.
+     const u=X+(a.cs-a.sn)/townScale,v=Z-(a.sn+a.cs)/townScale;
+     const verge=porchDistance(a,u,v);
+     if(verge<2.06)return true;
+     if(verge<3.65)roadside=cleared=true;
+     if(!reserved||walk===undefined)return reserved;
      // Between the walk and the backs of shops, use the actual plinths
      // and stairs. Keep the broad setback for tree crowns and quays.
      cleared=true;
-     const u=X+(a.cs-a.sn)/townScale,v=Z-(a.sn+a.cs)/townScale;
      if(abs(u)<7.5||abs(v)<7||abs(abs(v)-25)<2.5)return true;
      return a.lots.some(lot=>{
       const dx=u-lot.x,dz=v-lot.z;
       if(abs(dz)>8)return false;
-      const {endX,endZ,fromX}=porchApproach(a,lot);
-      if(abs(v-endZ)<1.91&&u>min(fromX,endX)-1&&u<max(fromX,endX)+1)return true;
       const c=cos(lot.angle),s=sin(lot.angle);
       // The lane atlas trims roots in cells straddling a foundation.
       return abs(dx*c+dz*s)<lot.depth*.5+.54&&abs(dz*c-dx*s)<lot.width*.5+.44;

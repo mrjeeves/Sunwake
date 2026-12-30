@@ -21,24 +21,26 @@ function townPlan(t){
  // Each tuple describes a cluster facing a pier, a courtyard, or a gap in
  // the trees. Separate the rows with a cross street wide enough to bank.
  const pattern={
-  crescent:[[11,-19,-.41],[17,-13,-.76],[21,-5,-.29],[21,5,.24],[17,13,.72],[11,19,.4]],
-  harbour:[[10,-18,-.08],[11,-10,-.16],[19,-6,-.83],[20,5,.71],[12,11,.25],[10,19,.13]],
+  crescent:[[11,-19,-.41],[17,-13,-.76],[21,-5,-.29],[21,5,.24],[17,13,.72],t.ground?[11,18.45,.34]:[11,19,.4]],
+  harbour:t.ground?[[10,-18,-.08],[11,-10.5,-.16],[20,-5,-.28],[20,5,.26],[12,11,.25],[10,19,.13]]:
+    [[10,-18,-.08],[11,-10,-.16],[19,-6,-.83],[20,5,.71],[12,11,.25],[10,19,.13]],
   lagoon:[[12,-20,-.61],[21,-14,.25],[17,-5,-.35],[22,6,.31],[11,13,-.12],[19,19,.79]],
-  steps:[[11,-18,-.29],[19,-13,-.54],[22,-4,-.12],[19,6,.55],[11,12,.22],[12,20,.06]],
-  orchard:[[11,-17,-.25],[22,-12,-.89],[22,0,.08],[19,12,.98],[10,17,.17]],
-  court:[[11,-17,-.17],[19,-14,-1.22],[22,-5,0],[22,4,0],[18,13,1.17],[10,16,.11]],
-  grove:[[12,-20,-.43],[19,-13,-.87],[22,-5,.14],[18,4,.1],[20,13,.72],[10,19,.67]]
+  steps:[[11,-18,-.29],[19,-13,-.54],[22,-4,-.12],[19,6,.55],[11,11,.22],[12,19.1,.06]],
+  orchard:[[11,-17,-.25],[22,-12,-.59],[22,0,.08],[19,12,.63],[10,17,.17]],
+  court:[[11,-17,-.17],[19,-14,-.72],[22,-5,0],[22,4,0],[18,13,.69],[10,16,.11]],
+  grove:[[12,-18.7,-.34],[19,-13.8,-.69],[22,-5,-.08],[19,5,.08],[20,14,.49],[10,19,.67]]
  }[plan];
  for(const d of [-1,1]){
   // One bank looks out across the water, the other opens around a landmark.
   const line=d===side?pattern:plan==='lagoon'?[[20,-19,-.62],[11,-13,.14],[14,-4,-.4],[11,5,.22],[22,11,-.49],[14,19,.64]]:
-    plan==='grove'||plan==='orchard'?[[16,-18,-.87],[10,-9,-.06],[12,3,.31],[21,10,.38],[12,18,.38]]:
-    [[11,-18,-.21],[11,-10,.12],[14,-2,-.22],[10,6,.26],[12,15,.31],[21,19,.76]];
+    plan==='grove'||plan==='orchard'?[[16,-18,-.37],[10,-9,-.06],[12,1.5,.18],[21,10,.05],[12,18,.22]]:
+    [t.ground?[11,-18.6,-.14]:[11,-18,-.21],[11,-10,.12],[14,-2,-.22],[10,6,.26],[12,15,.31],t.ground?[20,18,-1.48,true]:[21,19,.76]];
   const flip=dice()>.5?1:-1;
   for(let i=0;i<line.length;i++){
-   const [r,z,turn]=line[i];
-   const y=plan==='steps'?max(0,r-10)*.34:plan==='grove'?max(0,r-12)*.18:0;
-   lots.push({d,x:d*(r+.91*dice()),z:flip*z+dice()-.5,y,
+   const [r,z,turn,garden]=line[i];
+   // The last corner shop opens onto the cross street at garden level.
+   const y=garden?0:plan==='steps'?max(0,r-10)*.34:plan==='grove'?max(0,r-12)*.18:0;
+   lots.push({d,x:d*(r+.91*dice()),z:flip*z+dice()-.5,y,garden,
      angle:d*flip*(turn+.25*dice()-.125),width:5.2+1.23*dice(),depth:4.46+dice()*.77});
   }
  }
@@ -54,7 +56,7 @@ function townPlan(t){
   const bank=profiles[plan];
   for(let j=0;j<3;j++){
    const r=bank[outward?j:2-j]+(dice()-.5)*2.8;
-   const z=end*(30+j*9.45+(outward?.2:-.68)+dice());
+   const z=end*((t.ground?31.95+j*8.47:30+j*9.45)+(outward?.2:-.68)+dice());
    const rise=plan==='steps'?1.8+j*1.33:plan==='grove'?.92+j*.85:0;
    const turn=(bank[min(2,j+1)]-bank[max(0,j-1)])*.061;
    lots.push({d,x:r*d,z,y:rise,angle:d*end*((outward?-turn:turn)+dice()*.22-.11),
@@ -77,10 +79,13 @@ function townPlan(t){
   for(const axis of ['depth','width']){
    const old=a[axis];
    a[axis]*=1.018;
-   if(lots.some(b=>a!==b&&!clear(a,b)))a[axis]=old;
+   const onWalk=t.ground&&abs(abs(a.z)-25)<2.25+projects(a,PI/2);
+   if(onWalk||lots.some(b=>a!==b&&!clear(a,b)))a[axis]=old;
   }
  }
- return Object.assign(t,{plan,landmark,side,lots,phase:dice()*TAU});
+ Object.assign(t,{plan,landmark,side,lots,phase:dice()*TAU});
+ layPorches(t);
+ return t;
 }
 // Ease onto a straight axis around the compass in the market square.
 // Residents, lamplighters and the chart all follow this same survey.
@@ -122,6 +127,8 @@ function villageBed(t,local,z,h,warp,rock){
  if(t.plan==='lagoon')surface=mix(surface,-1.6,ramp(7,13,side));
  if(side>9&&nearest>0)surface+=rock*ramp(0,7,nearest)*.74;
  const bed=mix(h,surface,apron);
+ // Include the corners of the terrain cells beneath the edge stones.
+ if(!water&&side<29&&along<59)return mix(bed,t.ground,ramp(6,2.85,porchDistance(t,local,z)));
  // Hold the bank below the deck and the mill's stone footing. A small
  // overlap accounts for interpolation across the shore mesh.
  if(water&&along<8&&t.landmark.endsWith('wheel')){

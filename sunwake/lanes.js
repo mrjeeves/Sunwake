@@ -137,6 +137,12 @@ function gradeRoad(id,x,s,land,cut){
  }
  if(cut)graded=mix(graded,cut.foot?cut.h:min(graded,cut.h),cut.blend);
  if(p?.blend)graded=mix(graded,p.blend<0?min(graded,p.landing):p.landing,abs(p.blend));
+ // The incoming country road must yield to the surveyed town grade.
+ if(p&&!p.bridge&&!p.blend)for(const t of waters[id].towns){
+  if(!t.ground||abs(x-t.x)>130||abs(s-t.s)>130)continue;
+  const u=((x-t.x)*t.cs-(s-t.s)*t.sn)/townScale,v=-((x-t.x)*t.sn+(s-t.s)*t.cs)/townScale;
+  graded=mix(graded,t.ground,ramp(5,2.75,porchDistance(t,u,v)));
+ }
  return graded;
 }
 function onRoad(id,x,s){return !!roadBed(id).get(roadKey(x,s))?.clear}
@@ -160,6 +166,25 @@ function laneAtlas(T,id){
   mask[k]=max(mask[k],round(255*clamp(1-edge/verge)));
  }
  scanLanes(id,1,(x,s,d,w)=>reserve(x,s,d-w,1.47),walkSection);
+ // Reserve the curved paving for individual roots too, without painting
+ // a dirt track through it or widening the cleared strip along the road.
+ scanLanes(id,1,(x,s,d,w)=>reserve(x,s,d-w,1.17),(zone,send)=>{
+  for(const t of waters[zone].towns)if(t.ground){
+   const at=(x,z,w)=>{
+    const p=townWorld(t,x,z);
+    return [p.x,p.s,t.ground,w,0];
+   };
+   for(const lot of t.lots){
+    let a;
+    for(const p of lot.path){
+     const b=at(p.x,p.z,2.13);
+     if(a)send(a,b);
+     a=b;
+    }
+   }
+   for(const z of [-25,25])send(at(-22,z,2.66),at(22,z,2.66));
+  }
+ });
  // Paint the other edge of narrow beds against the actual rotated
  // foundations. The same lookup keeps flowers out of the shop floor.
  const margins=stationMargins(id);

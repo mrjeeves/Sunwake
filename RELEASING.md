@@ -38,7 +38,7 @@ The canopy test also follows individual flowers from partial visibility into the
 
 Set `SPRINGS=1` in the ten-zone canopy test to check the island water connections, spring courses, hillside foundations and beacons. For Marigold use `VIEWS=6-headwater,6-riverbend,6-upland` to see the flower island, its outlet and the hillside garden.
 
-The street check tests planting clearance on every station walk. It compares the deck, flight floor and bank at 88 landings and checks that 14 pier ends stay open. The bridges check captures both banks and the water in Marigold, plus Wren Post, a harbour bend and a high mountain crossing.
+The street check tests planting clearance on every station walk. It compares the deck, flight floor and bank at 88 landings and checks that 14 pier ends stay open. It also checks the paving from curb to porch in every land town, including stair treads, garden entrances, face orientation, terrain height and clearance from nearby buildings. The bridges check captures both banks and the water in Marigold, plus Wren Post, a harbour bend and a high mountain crossing.
 
 The joinery check verifies the wrap on the piers and posts, the four cupboard finishes and the planting beside Sunflower Bank. It captures the station lanterns and the Blue Basket. Set `MOBILE=1` to repeat the bridges or joinery check at the phone viewport.
 
@@ -46,7 +46,7 @@ The courts check matches guide lights to their stone, enamel, glass and roof geo
 
 The verge check reads blade lengths, full-width range and wind response from the GPU. It compares short grass, fine grass, seed heads, coarse stems, clover and pressed grass in still air, a breeze and a gust. At 30 and 120 steps per second it checks that the glider holds grass apart beneath it while older strokes gradually recover over ten game minutes. It also checks adjacent grass, repeat passes, leaving the area, the Marigold road mask, stable plant placement under load, unique patches across detail levels and bent blades in Bellsong Wood. It accepts `MOBILE=1`.
 
-The verge check also compares the GPU grass curve with the CPU foliage curve and checks that nearby plant detail stays steady as the frame budget changes. The canopy check approaches and retreats from trees and bushes in zones 1 and 6. It samples both layers at half growth and checks that the main crown keeps its size through the distant transition.
+The verge check also compares the GPU grass curve with the CPU foliage curve and checks that nearby plant detail stays steady as the frame budget changes. The canopy check approaches and retreats from trees and bushes in zones 1 and 6 and checks needles in zone 2. It samples the fine detail blend on both sides of the previous cutoff and checks that the main crown keeps its size through the distant transition.
 
 Phones with a coarse primary pointer and a screen short edge below 600 CSS pixels use lighter foliage meshes in either orientation. The tablet test checks the existing touch budget. Compare the `foliage` counts for grass, crowns and herbs separately from whole-scene triangles. The counts include Bellsong Wood.
 

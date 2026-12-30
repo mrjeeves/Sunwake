@@ -1285,7 +1285,7 @@ function seaLight(T,camera){
        // Bow each course of setts across the lane. Texture coordinates
        // follow the two curbs, while the stone scale stays in local units.
        bool alley=paintKind>76.5;
-       float run=alley?masonryCoord.x:masonryCoord.y;
+       float run=alley?roundover.x*32.:masonryCoord.y;
        float halfSpan=alley?1.065:2.89+1.23*(1.-smoothstep(0.,12.,abs(run)));
        float u=(2.*roundover.y-1.)*halfSpan;
        float curb=halfSpan-abs(u);

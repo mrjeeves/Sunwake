@@ -12,6 +12,28 @@ const townStyles={
  moon:['#d5cde9','#4859a3','#735799','#ffd353',4,2],
  snow:['#a75645','#c6f1fa','#6185a4','#ef735b',5,2]
 };
+function pavePorch(trim,lot,ground,stone){
+ // Orient each cross-section relative to travel, so both banks face
+ // the sky. The last course sits under the lip of the rotated porch.
+ const path=lot.path,total=path[path.length-1].run;
+ const edge=(p,k,h)=>[p.x-k*1.065*p.dz,ground+h,p.z+k*1.065*p.dx];
+ let prev=.024;
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i];
+  const h=.024+(.044+lot.y)*ramp(.14,1,b.run/total);
+  const start=lot.y?h:prev;
+  const A=edge(a,1,start),B=edge(b,1,h),C=edge(b,-1,h),D=edge(a,-1,start);
+  trim.inlay(A,B,C,D,57,a.run/32,0,b.run/32,1,'#d7af87');
+  if(lot.y){
+   trim.masonry(38);
+   if(h>prev)trim.quad(A,D,edge(a,-1,prev),edge(a,1,prev),stone);
+   trim.quad(A,edge(a,1,-.18),edge(b,1,-.18),B,stone);
+   trim.quad(C,edge(b,-1,-.18),edge(a,-1,-.18),D,stone);
+   trim.masonry(0);
+  }
+  prev=h;
+ }
+}
 function* buildTown(T,sky,r,t,index){
  const group=new T.Group(),walls=facets(T,true),trim=facets(T,true),paint=facets(T),lights=facets(T),spin=[];
  const seed=832746+r.id*425+index*4359,rand=random(seed);
@@ -243,23 +265,21 @@ function* buildTown(T,sky,r,t,index){
   for(let i=start;i<group.children.length;i++){
    const m=group.children[i],p=m.position.toArray();local(p,0);m.position.fromArray(p);m.rotation.y-=angle;
   }
-  // A flight of stairs or a little pier joins each plot to the lane.
-  const {endX,endZ,fromX}=porchApproach(t,lot);
-  if(!water&&!lot.y){
-   const point=(x,side)=>[x,ground+.023,endZ+1.065*side];
-   trim.inlay(point(fromX,-1),point(endX,-1),point(endX,1),point(fromX,1),57,0,0,1,1,'#bc937a');
+  if(!water){
+   pavePorch(trim,lot,ground,stone);
    continue;
   }
-  const distance=abs(endX-fromX),steps=max(1,Math.ceil(distance/(water?.44:.7)));
+  const [{x:fromX},{x:endX,z:endZ}]=lot.path;
+  const distance=abs(endX-fromX),steps=max(1,Math.ceil(distance/.44));
+  trim.masonry(19);
   for(let i=0;i<steps;i++){
-   const f=(i+.5)/steps,X=mix(fromX,endX,f),h=y+lot.y*f;
-   const height=water?.18:lot.y*f+.47;
-   trim.box(X,h-height-.067,endZ,distance/steps-.005,height,water?1.87:2.13,
-     water?(i%4===1?deck:'#cd8e61'):i%3?'#c59c7a':'#deb796');
-   if((water||lot.y>1)&&i%6===2){
-    for(const side of [-1,1])if(clearWalk(X,endZ+side*.91))trim.drum(X,-.41,endZ+side*.91,.095,.082,h+.98,wood,5);
+   const X=mix(fromX,endX,(i+.5)/steps);
+   trim.box(X,y-.247,endZ,distance/steps-.005,.18,1.87,i%4===1?deck:'#cd8e61');
+   if(i%6===2){
+    for(const side of [-1,1])if(clearWalk(X,endZ+side*.91))trim.drum(X,-.41,endZ+side*.91,.095,.082,y+.98,wood,5);
    }
   }
+  trim.masonry(0);
  }
  // Project the storefront's centreline to the bunting poles. Slide the
  // whole span to the side if a post would stand in front of the lettering.
@@ -277,7 +297,7 @@ function* buildTown(T,sky,r,t,index){
    const border=random(seed+669+d);
    for(let i=0;i<146;i++){
     const z=-52+i*.71,x=d*(3.51+border()*1.65+.58*cos(z*.32)),h=.28+border()*.57;
-    if(abs(z)<4.1||!clearWalk(x,z,h)||t.lots.some(a=>a.d===d&&abs(z-a.z+d*(a.depth*.5+1.35)*sin(a.angle))<1.43))continue;
+    if(abs(z)<4.1||!clearWalk(x,z,h)||porchDistance(t,x,z)<1.38+h)continue;
     const wild=sin(z*.52+d)>-.19;
     grove.spray(x,ground+h*.31,z,1.93*h,h,wild?(r.id===6?'#e3b64e':'#619fa1'):'#819c52',wild?5:4);
    }
@@ -315,7 +335,7 @@ function* buildTown(T,sky,r,t,index){
    const z=rand()*105-52.5,x=d*(8.33+rand()*16);
    // Wide canal bends reach the old tree line. Keep the trunks and
    // their spreading undergrowth clear of the planks and side piers.
-   if(water&&(abs(x)<quayLine(t,d,z)+4.25||abs(abs(z)-25)<3.8))continue;
+   if(abs(abs(z)-25)<3.8||(water?abs(x)<quayLine(t,d,z)+4.25:porchDistance(t,x,z)<3.6))continue;
    if(t.walk?.some(p=>(p.x-x)**2+(p.z-z)**2<10)||t.lots.some(o=>hypot(x-o.x,z-o.z)<6.21)||abs(x)<16&&abs(z)<5.15||t.plan==='lagoon')continue;
    const h=(t.plan==='orchard'?2.2:3.6)+rand()*3.15;
    const root=townWorld(t,x,z);
@@ -365,36 +385,44 @@ function* buildTown(T,sky,r,t,index){
  for(const end of [-1,1]){
   const z=end*25;
   for(const d of [-1,1]){
-   const x=d*(water?quayLine(t,d,z):4.1);
+   const x=water?d*quayLine(t,d,z):streetBend(t,z)+d*(streetHalf(z)-.61);
    const edge=d*22,span=abs(x-edge),mid=(x+edge)*.5;
-   trim.box(mid,y-.27,z,span,.245,2.66,water?deck:'#dca679');
-   for(let k=0;k<4;k++){
-    const u=mix(x,edge,(k+.55)/4);
-    walls.drum(u,-.45,z,water?.19:.6,.17,y+.23,wood,6);
-    trim.box(u,y-.024,z,.124,.013,2.65,water?'#956045':'#b8785a');
+   if(water)trim.box(mid,y-.27,z,span,.245,2.66,deck);
+   else{
+    const p=(u,k)=>[u,ground+.031,z+k*d*1.33];
+    trim.inlay(p(x,1),p(edge,1),p(edge,-1),p(x,-1),57,0,0,span/32,1,'#d7af87');
    }
-   const X=d*7.64;
+   if(water)for(let k=0;k<4;k++){
+    const u=mix(x,edge,(k+.55)/4);
+    walls.drum(u,-.45,z,.19,.17,y+.23,wood,6);
+    trim.box(u,y-.024,z,.124,.013,2.65,'#956045');
+   }
+   const X=d*7.64,Z=water?z:z-end*1.66;
    const h=4.16+.36*(d*end);
-   if(clearWalk(X,z)){
-    walls.drum(X,y-.07,z,.153,.12,h,wood,8);
-    trim.drum(X,y+h-.09,z,.34,.07,.43,glaze,8);
-    beam([X-d*1.05,y+h-.47,z],[X+d*1.05,y+h-.47,z],.102,wood);
-    for(const sign of [-1,1])lantern(X+sign*.85,y+h-1.25,z,.39);
+   if(clearWalk(X,Z)){
+    trim.post(X,y-.19,Z,.153,.12,h+.12,wood,8);
+    trim.brass(X,y+h-.09,Z,.34,.07,.43,glaze,8);
+    beam([X-d*1.05,y+h-.47,Z],[X+d*1.05,y+h-.47,Z],.102,wood);
+    for(const sign of [-1,1])lantern(X+sign*.85,y+h-1.25,Z,.39);
    }
    if(!winter){
     for(const k of [-1,1]){
-     if(!clearWalk(X+.6*k,z+.92,.77))continue;
-     grove.bush(X+.6*k,y,z+.92,.68);
-     grove.flowers(X+.6*k,y+.28,z+.98,.67);
+     const bed=water?z+.92:Z-end*.52;
+     if(!clearWalk(X+.6*k,bed,.77))continue;
+     grove.bush(X+.6*k,y,bed,.68);
+     grove.flowers(X+.6*k,y+.28,bed+.06,.67);
     }
    }
-   if(d===end*t.side&&clearWalk(d*18,z,2.36)){
-    const U=d*18;
-    walls.drum(U,-.6,z,2.1,2.04,y+.7,stone,10);
-    trim.drum(U,y+.1,z,2.13,2.08,.18,paper,10);
-    if(winter)grove.firTree(U,y+.27,z,8.9,true,true);
+   const tree=d===end*t.side,U=d*(water?18:23.57),R=water?2.1:1.72;
+   if((tree||!water)&&clearWalk(U,z,R+.26)){
+    walls.masonry(38);
+    walls.drum(U,-.6,z,R,R-.06,y+.7,stone,10);
+    walls.masonry(0);
+    trim.drum(U,y+.1,z,R+.03,R-.02,.18,paper,10);
+    if(!tree)grove.bush(U,y+.32,z,1.69);
+    else if(winter)grove.firTree(U,y+.27,z,8.9,true,true);
     else grove.tree(U,y+.09,z,8.68,true);
-    for(let k=0;k<8;k++)grove.flowers(U+1.56*sin(k*.785),y+.31,z+1.56*cos(k*.785),.585);
+    for(let k=0;k<8;k++)grove.flowers(U+.74*R*sin(k*.785),y+.31,z+.74*R*cos(k*.785),.585);
    }
   }
  }
@@ -438,7 +466,7 @@ function* buildTown(T,sky,r,t,index){
   for(const s of [-1,1]){
    if(water&&!j&&s===t.side&&t.landmark.endsWith('wheel'))continue;
    const x=water?s*(quayLine(t,s,z)+.88):streetBend(t,z)+s*(streetHalf(z)+.21);
-   if(!clearWalk(x,z))continue;
+   if(!clearWalk(x,z)||!water&&porchDistance(t,x,z)<1.52)continue;
    const h=y+(water?1.63:2.27),a=(j+s+r.id)%3===0?1:0;
    trim.post(x,y-.26,z,.091,.064,h-y+.26,wood,8);
    trim.brass(x,h-.19,z,.157,.261,.137,wood,8);
@@ -525,7 +553,7 @@ function* buildTown(T,sky,r,t,index){
    for(const d of [-1,1]){
     if(rand()>.38){
      const size=.39+.52*rand(),x=bend+d*(half+.31*size);
-     if(clearWalk(x,z,size))grove.flowers(x,ground+.04,z,size);
+     if(clearWalk(x,z,size)&&porchDistance(t,x,z)>1.23+size&&abs(abs(z)-25)>1.33+size)grove.flowers(x,ground+.04,z,size);
     }
    }
   }

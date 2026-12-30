@@ -455,19 +455,20 @@ function fieldStudy(T,sky,scene,camera){
     if(cell===6){
      angle=-TAU*(a-floor(a))-(plain?0:atan2(mtx[8],mtx[10]));
     }
-    // Sample each clump once at its root. Fine shoots and fuller sprays
-    // follow the same two layers as the blades that surround them.
+    // Give the leaves and needles a longer approach. Ground plants
+    // and trailing ivy still follow the meadow.
+    const outer=!shrub&&(batch===0||batch===2)?treeReach:grassReach;
     const rank=seed%1,socket=herb?height*(cell===5?.42:.36):0;
     const dy=eye.y-tmp.y+socket;
     const horizontal=(eye.x-tmp.x)**2+(eye.z-tmp.z)**2;
     const ground2=meadowRange2(horizontal,dy),root2=horizontal+dy*dy;
-    const body=plantFade(max(ground2,root2*plantBodyFloor**2),bands.body,rank);
+    const body=plantFade(max(ground2,root2*plantBodyFloor**2),bands.body,rank,outer);
     if(herb){
      if(!body)continue;
      batches[batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],body);
      continue;
     }
-    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),bands.fine,rank);
+    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),bands.fine,rank,outer);
     batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],cell===6?tips:1);
     if(batch===0||batch===2){
      const support=crownSupport(body,distance2,span,rank,shrub);

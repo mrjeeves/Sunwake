@@ -324,7 +324,9 @@ function* growBellsong(T,sky,scene,camera){
   const angle=r()*TAU,seed=r();
   if((shrub||a===stones||a===dock||a===ferns||a===flowers)&&
      verge.get(roadKey(p.x,-p.z))?.rank<.6+.42*w)return;
-  const c=new T.Color(tint);a.push([p.x,p.y,p.z,angle,w,h,s,seed,c.r,c.g,c.b,bright]);
+  const c=new T.Color(tint),row=[p.x,p.y,p.z,angle,w,h,s,seed,c.r,c.g,c.b,bright];
+  if(shrub)row.shrub=true;
+  a.push(row);
  };
  function branches(hanging,skip=1,shadow=false){
   const p=[],uv=[],tier=[],ix=[],noise=random(78);
@@ -387,7 +389,9 @@ function* growBellsong(T,sky,scene,camera){
     // for the main and fine growth factors.
     if(mat===leafMat)for(let j=8;j<=10;j++)packed[i+j]*=.63+.37*row[11];
     packed[i+12]=swarms?2:1.86*max(row[4],row[5])+.1;
-    packed[i+13]=(range*(.81+.38*row[7]))**2;
+    // Leaf batches use this slot for their fade reach. Only hard
+    // surfaces need the squared geometry-switch distance.
+    packed[i+13]=mat===leafMat?(rows===crowns&&!row.shrub?treeReach:grassReach):(range*(.81+.38*row[7]))**2;
     i+=14;
    }
    bins.push({bounds:sphere,rows:packed});
@@ -412,11 +416,11 @@ function* growBellsong(T,sky,scene,camera){
      let target=full,body=1,tips=1;
      if(herb||leaf){
       const dy=eye.y-cell.center.y,dist=meadowRange2(max(0,d2-dy*dy),dy);
-      const rank=rows[i+7];
-      body=plantFade(max(dist,d2*plantBodyFloor**2),bands.body,rank);
+      const rank=rows[i+7],outer=leaf?rows[i+13]:grassReach;
+      body=plantFade(max(dist,d2*plantBodyFloor**2),bands.body,rank,outer);
       if(herb&&!body)continue;
       if(leaf){
-       tips=plantFade(max(dist,d2*plantFineFloor**2),bands.fine,rank);
+       tips=plantFade(max(dist,d2*plantFineFloor**2),bands.fine,rank,outer);
        if(mid&&!tips)target=body?mid:distant;
       }
      }else if(mid&&d2>=rows[i+13]*scale)target=mid;

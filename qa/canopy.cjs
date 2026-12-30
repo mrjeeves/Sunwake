@@ -27,7 +27,7 @@ function rig(){
   }
  };
  info.autoReset=false;
- window.inspectTrees=()=>{
+ window.inspectTrees=(evergreen=false)=>{
   const {camera,closePlants}=world,T=window.THREE;
   const saved=camera.matrixWorld.clone(),back=new T.Vector3().setFromMatrixColumn(saved,2).normalize();
   let checked=0,roots=0;
@@ -47,7 +47,7 @@ function rig(){
   });
   // Walk the camera in both directions through the transition. Always
   // keep a full-sized crown until the distant ink has taken over completely.
-  for(const name of ['bough','shrubs']){
+  for(const name of evergreen?['fir']:['bough','shrubs']){
    const geo=scene.getObjectByName('Garden '+name).geometry;
    const {root,dimensions}=geo.attributes;
    let point,span,angle,kind,rank;
@@ -61,14 +61,21 @@ function rig(){
    if(!point)throw Error('Missing test '+name);
    const end=crownRange(kind,span),distances=[5,17,38,.76*end,.94*end,end-.1,end+.1];
    const bands=plantBands(matchMedia('(pointer:coarse)').matches);
-   const layers=[[name==='bough'?'tips':'shoots',bands.fine,plantFineFloor],
-                 [name==='bough'?'sprays':'brush',bands.body,plantBodyFloor]];
+   const shrub=name==='shrubs';
+   const layers=[[evergreen?'needles':shrub?'shoots':'tips',bands.fine,plantFineFloor],
+                 [evergreen?'fans':shrub?'brush':'sprays',bands.body,plantBodyFloor]];
    const weight=(d,base,vertical)=>{
-    const body=plantFade(max(meadowRange2(d*d*(1-back.y**2),d*back.y),(d*vertical)**2),base,rank);
-    return base===bands.body?crownSupport(body,d*d,span,rank,name==='shrubs'):body;
+    const dist=sqrt(max(meadowRange2(d*d*(1-back.y**2),d*back.y),(d*vertical)**2));
+    const range=base*mix(plantRankMin,1,rank);
+    const body=ramp(shrub?1.69:2.16,1.38,dist/range);
+    return base===bands.body?crownSupport(body,d*d,span,rank,shrub):body;
    };
    if(name==='bough'&&span>=3&&weight(phonePlants?38:51,bands.body,plantBodyFloor)<.98)
     throw Error('Missing supporting branches at mid distance');
+   // Measure the new partial weights on both sides of the former cutoff.
+   // The full-detail point and the shrub response stay fixed.
+   const fine=bands.fine*mix(plantRankMin,1,rank);
+   for(const factor of [1.38,1.56,1.69,1.85,2.02,2.16])distances.push(fine*factor);
    // Include the two half-open poses, even if the camera is pitched.
    for(const [,base,vertical] of layers){
     let lo=0,hi=end;
@@ -96,7 +103,8 @@ function rig(){
       const detail=scene.getObjectByName('Garden '+layer).geometry;
       const {root,tone}=detail.attributes;
       let value=0;
-      for(let j=0;j<detail.instanceCount;j++)if(root.getW(j)===angle&&tmp.fromBufferAttribute(root,j).distanceTo(point)<.001)
+      const orientation=layer==='needles'?angle+2.51:angle;
+      for(let j=0;j<detail.instanceCount;j++)if(abs(root.getW(j)-orientation)<.00004&&tmp.fromBufferAttribute(root,j).distanceTo(point)<.001)
        value+=tone.getW(j);
       const expected=weight(d,base,vertical);
       if(abs(value-expected)>.001)throw Error(layer+' at '+d+': '+value+' vs '+expected);
@@ -107,6 +115,7 @@ function rig(){
     camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
    }
   }
+  if(evergreen)return {checked,roots};
   // Track the same flowers from the middle of their fade into the near
   // field. The colour weight must change without lifting or scaling them.
   const flowers=scene.getObjectByName('Garden florets').geometry;
@@ -587,6 +596,8 @@ function rig(){
      if(!process.env.BASE)assert(survey.points>6000&&survey.cuts<40&&survey.steep<500,'Marigold gullies');
     }
     console.log(JSON.stringify(result));assert(!result.gl&&result.triangles[0]>10000);
+    if(!process.env.BASE&&id===2&&!high&&!process.env.WALKS)
+     console.log('Needles',await p.evaluate(()=>inspectTrees(true)));
     if(!process.env.BASE&&[1,6].includes(id)&&!high&&!process.env.WALKS){
      assert(result.totals?.ridge>0||process.env.STRESS);
      console.log('Handoffs',await p.evaluate(()=>inspectTrees()));

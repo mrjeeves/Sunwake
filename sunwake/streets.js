@@ -16,11 +16,81 @@ const crossingNames=[
  'Gullwing|Swallowtail|Beacon','Ember|Russet','Winter','Firefly','Silkworm|Vermilion',
  'Echo','Wild Honey|Sunbeam','Moonbeam','Pearl|Ripple','Cloud|Dovetail'
 ].map(s=>s.split('|'));
-function porchApproach(t,lot){
- const {x,z,d,depth,angle}=lot,reach=d*(depth*.5+1.35);
- const endX=x-reach*cos(angle),endZ=z-reach*sin(angle);
- const fromX=t.ground?streetBend(t,endZ)+d*2.1:d*(quayLine(t,d,endZ)+.86);
- return {endX,endZ,fromX};
+// Survey once, in town space. The chart, paving, planting and terrain
+// share the same route from the inside of the curb to the porch boards.
+function layPorches(t){
+ const plots=t.lots.map(l=>({l,c:cos(l.angle),s:sin(l.angle)}));
+ function clearanceCost(l,x,z){
+  let cost=l.d===t.side?max(0,5.35-hypot(x-10.7*l.d,z))**2*24:0;
+  if(!l.garden)cost+=max(0,2.62-abs(abs(z)-25))**2;
+  for(const {l:b,c,s} of plots){
+   if(l===b||l.d!==b.d||abs(z-b.z)>14)continue;
+   if(b.path)for(const p of b.path){
+    const dist=(p.x-x)**2+(p.z-z)**2;
+    if(dist<5.76)cost+=(5.76-dist)*1.5;
+   }
+   if(abs(x-b.x)>8)continue;
+   const dx=x-b.x,dz=z-b.z;
+   const gap=max(abs(dx*c+dz*s)-b.depth*.5,abs(dz*c-dx*s)-b.width*.5);
+   cost+=max(0,2.02-gap)**2*28;
+  }
+  return cost;
+ }
+ t.verges=[];
+ for(const {l,c,s} of plots.sort((a,b)=>abs(a.l.x)-abs(b.l.x))){
+  const {d,depth}=l,reach=d*(depth*.5+(t.ground?.5:1.35));
+  const x=l.x-reach*c,z=l.z-reach*s;
+  if(!t.ground){
+   l.path=[{x:d*(quayLine(t,d,z)+.86),z},{x,z}];
+   continue;
+  }
+  const span=max(1,d*(x-streetBend(t,z))-streetHalf(z)+.79);
+  const aim=z-d*s*min(3.4,span*.56);
+  let best=Infinity;
+  // Try the natural approach first. Slide the mouth along the street
+  // when another shop or the monument occupies the direct line.
+  for(let k=0;k<=(l.garden?0:16);k++){
+   const shift=Math.ceil(k/2)*.85*(k%2?1:-1);
+   if(shift*shift*.035>=best)break;
+   const v=l.garden?Math.sign(z)*24.2:clamp(aim+shift,-52,52);
+   const u=l.garden?x-d*c*2:streetBend(t,v)+d*(streetHalf(v)-.79);
+   const len=hypot(x-u,z-v),arm=min(4,len*.39),n=max(4,Math.ceil(len/(l.y?.64:1.2)));
+   const bend=.09*arm*sin(t.phase+l.z);
+   // The bow vanishes with zero slope at both ends of the cubic, so
+   // even a long detour meets the boards squarely.
+   for(let m=0;m<=(len>8?10:0);m++){
+    const bow=Math.ceil(m/2)*.81*(m%2?1:-1);
+    let cost=shift*shift*.035+bow*bow*.14;
+    if(cost>=best)break;
+    const path=[];
+    for(let i=0;i<=n;i++){
+     const f=i/n,g=1-f;
+     const X=mix(u,x,smooth(f))+3*f*g*arm*d*((l.garden?c:1)*g-c*f);
+     const Z=mix(v,z,smooth(f))+3*f*g*(l.garden?s*arm*d*(g-f):bend*g-s*arm*d*f)+16*f*f*g*g*bow;
+     cost+=clearanceCost(l,X,Z);
+     if(cost>=best)break;
+     const last=path[i-1],run=last?last.run+hypot(X-last.x,Z-last.z):0;
+     path.push({x:X,z:Z,run});
+    }
+    if(cost<best){best=cost;l.path=path}
+   }
+  }
+  const path=l.path;
+  for(let i=0;i<path.length;i++){
+   const p=path[i],a=path[i-1]||p,b=path[i+1]||p;
+   const len=hypot(b.x-a.x,b.z-a.z);
+   p.dx=i===path.length-1?d*c:(b.x-a.x)/len;
+   p.dz=i===path.length-1?d*s:(b.z-a.z)/len;
+   // Four-unit rows with a six-unit margin for the terrain blend.
+   for(let j=floor((p.z-6+64)/4);j<=floor((p.z+6+64)/4);j++)(t.verges[j]??=[]).push(p);
+  }
+ }
+}
+function porchDistance(t,x,z){
+ let dist=36;
+ const row=t.verges[floor((z+64)/4)];
+ if(row)for(const p of row)dist=min(dist,(p.x-x)**2+(p.z-z)**2);
+ return min(sqrt(dist),max(abs(x)-22,abs(abs(z)-25)));
 }
 function streetDirectory(r){
  if(r.streetDirectory)return r.streetDirectory;
@@ -75,6 +145,10 @@ function streetDirectory(r){
    const p=townWorld(t,x,z);
    return [p.x,p.s,h,w];
   }
+  function approach(parent,lot){
+   const total=lot.path[lot.path.length-1].run;
+   index(parent,lot.path.map(p=>point(p.x,p.z,2.13,y+(lot.y?lot.y*townScale*ramp(.14,1,p.run/total):0))));
+  }
   for(const d of water?[-1,1]:[0]){
    const name=d?(d===t.side?t.landmark+' Quay':t.name.replace(/ Quay$/,'')+' Walk'):t.landmark+' Lane';
    const path=[];
@@ -85,17 +159,19 @@ function streetDirectory(r){
    // Keep the middle block and each approach separately addressable.
    const north=53-25,south=53+25;
    const blocks=d?[add(name,'quay',path)]:[path.slice(0,north+1),path.slice(north,south+1),path.slice(south)].map(p=>add(name,'town',p));
-   for(const lot of t.lots)if(!d||lot.d===d){
-    const {fromX,endX,endZ}=porchApproach(t,lot);
-    const parent=blocks[d||endZ<-25?0:endZ>25?2:1];
-    index(parent,[point(fromX,endZ,2.13),point(endX,endZ,2.13,y+lot.y*townScale)]);
+   for(const lot of t.lots)if(!lot.garden&&(!d||lot.d===d)){
+    const z=lot.path[0].z,parent=blocks[d||z<-25?0:z>25?2:1];
+    approach(parent,lot);
    }
    if(d)for(const z of [-9,8])index(blocks[0],[point(d*4.32,z,2.31),point(d*quayLine(t,d,z),z,2.31)]);
   }
   const stem=t.name.split(' ')[0];
   for(const z of [-25,25]){
    const at=x=>point(x,z,2.66);
-   if(!water)add(stem+(z<0?' Garden Walk':' Mews'),'walk',[at(-22),at(22)]);
+   if(!water){
+    const walk=add(stem+(z<0?' Garden Walk':' Mews'),'walk',[at(-22),at(22)]);
+    for(const lot of t.lots)if(lot.garden&&lot.z*z>0)approach(walk,lot);
+   }
    else if(z<0){
     const l=-quayLine(t,-1,z)+.53,h=quayLine(t,1,z)-.53;
     const arch=Array.from({length:25},(_,i)=>point(mix(l,h,i/24),z,2.66,2.12+3.86*sin(PI*i/24)));

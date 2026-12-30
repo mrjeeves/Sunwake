@@ -25,11 +25,11 @@ const phonePlants=matchMedia('(pointer:coarse)').matches&&min(window.screen.widt
 const plantCount=n=>phonePlants?round(n*.5):n;
 const plantBands=mobile=>mobile?{body:20,fine:14}:{body:25,fine:17};
 const plantBodyFloor=.22,plantFineFloor=.62;
-function plantFade(distance2,base,rank){
+function plantFade(distance2,base,rank,reach=grassReach){
  const range=base*mix(plantRankMin,1,rank);
- if(distance2>=(grassReach*range)**2)return 0;
+ if(distance2>=(reach*range)**2)return 0;
  if(distance2<=(2*fullGrass*range)**2)return 1;
- return ramp(grassReach,2*fullGrass,sqrt(distance2)/range);
+ return ramp(reach,2*fullGrass,sqrt(distance2)/range);
 }
 const meadowFootprint=`
  float rankedRange(float base,float rank){
