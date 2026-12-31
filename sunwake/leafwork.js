@@ -183,25 +183,25 @@ const phonePlants=matchMedia('(pointer:coarse)').matches&&min(window.screen.widt
 // Herbs use the meadow footprint, including its longer overhead reach.
 // Keep them eligible across the streamed tile until the root test.
 // Lengthen the handoff outward without dropping any close detail.
-const canopyOverlap=phonePlants?4:9;
+const canopyOverlap=phonePlants?8:14;
+const twigEnd=phonePlants?30:39,branchEnd=phonePlants?54:68;
 const crownRange=(kind,size)=>kind===4||kind===5?148:min(148,(kind===6?56:81)+size*20)+canopyOverlap;
-// Keep full detail at the same distance. Spread the fine leaf blend
-// over 0.78 ranked ranges instead of the meadow's 0.31.
-const treeReach=2.16;
+// Keep full detail at the same distance and taper individual tips longer.
+const treeReach=phonePlants?2.42:2.55;
 // A large branch can still span forty pixels over the next hill. Keep
 // its supporting sprays until then, without sending the twigs, individual
 // leaves or flowers that far. Small plants still follow the grass.
 function crownSupport(body,dist2,span,rank,shrub){
  if(body===1||span<.78)return body;
  const range=min(shrub?74:116,(shrub?34:39)+span*16)*(phonePlants?.76:1)*(.88+.12*rank);
- const end=shrub?range:1.13*range;
+ const end=shrub?range:1.23*range;
  if(dist2>=end*end)return body;
  return max(body,ramp(end,.69*range,sqrt(dist2)));
 }
 const crownBlend=`
  float paintedShare(float k,float span,float depth){
   float reach=min(148.,(k==6.?56.:81.)+span*20.);
-  return smoothstep(.81*reach,reach+${canopyOverlap}.,depth);
+  return smoothstep((k==6.?.81:.62)*reach,reach+${canopyOverlap}.,depth);
  }
 `;
 

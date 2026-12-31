@@ -230,16 +230,6 @@ const paintGLSL=`
  // Sample the light and dark of a painting while retaining the local
  // pigments (pink blossoms, blue firs and autumn crowns share a study).
  float inkValue(vec3 c){return dot(c,vec3(.262,.633,.105));}
- // A rake of tapered pencil strokes. The spacing is in surface units,
- // with a filtered edge and an early fade before a stroke gets subpixel.
- float scumble(vec2 p,float wash){
-  float line=p.y+.34*p.x+.53*wash+.25*sin(p.x*.47+p.y*.19);
-  float aa=max(.014,.61*fwidth(line));
-  float width=.135*(1.-smoothstep(.09,.43,aa));
-  float stroke=1.-smoothstep(width*.29,width+aa,abs(fract(line)-.5));
-  float ink=smoothstep(.49,.83,wash+.23*sin(p.x*.35+floor(line)*1.7));
-  return stroke*ink*(1.-smoothstep(.12,.46,aa));
- }
  vec3 orchard(vec3 col,vec3 leaf,float light,float depth){
   float v=inkValue(leaf);
   float pocket=1.-smoothstep(.21,.42,v);

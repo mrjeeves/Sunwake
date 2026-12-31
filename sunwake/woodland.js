@@ -10,9 +10,12 @@ function ridgeForest(T,sky,scene){
    attribute float plantedAt;
    uniform float apron,ridgeEnd,forestTime;
    uniform vec2 chartOffset;
-   varying vec3 tint,ridgeMist;
+   varying vec3 lowerInk,midInk,topInk,lightWash,ridgeMist;
    varying vec2 st,uvTree;
    varying float sun,bloom,opacity;
+   vec3 leafInk(float rgb){
+    return mod(floor(rgb/vec3(65536.,256.,1.)),256.)/255.;
+   }
    void main(){
     vec3 hub=stand.xyz-vec3(chartOffset.x,0.,chartOffset.y);
     vec3 look=hub-cameraPosition;
@@ -26,7 +29,7 @@ function ridgeForest(T,sky,scene){
     // once. Looking away and back must never restart that transition.
     float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
     float veil=smoothstep(0.,1.,entry)*ready;
-    opacity=smoothstep(108.,155.,range+apron+14.*(rank-.5))*veil;
+    opacity=smoothstep(94.,161.,range+apron+14.*(rank-.5))*veil;
     if(opacity<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=mod(floor(hue.w),8.),fir=1.-step(.5,abs(3.-kind));
     // Only the outer horizon changes size. Finish the last fifth of the
@@ -53,16 +56,18 @@ function ridgeForest(T,sky,scene){
     sun=pow(max(0.,dot(look,sunDir)),8.);
     vec4 sky=valleyAir(d,hub.y,sun);
     float side=position.x*dot(right,sunDir.xz);
-    float bounce=.39+.66*position.y+.29*side;
+    float bounce=.58+.45*position.y+.29*side;
     bloom=step(6.5,kind)*sky.w*(1.-night*.68);
     ridgeMist=sky.rgb;
-    tint=(hue.rgb*vec3(.86,.98,.91)+vec3(.032,.055,.082))*sky.w*
-      mix(vec3(1.),vec3(.39,.53,.79),night)*bounce;
+    lightWash=sky.w*mix(vec3(1.),vec3(.39,.53,.79),night)*bounce;
+    lowerInk=leafInk(hue.x)*vec3(.61,.76,.88)+vec3(.025,.052,.096);
+    midInk=leafInk(hue.y)*vec3(.86,.97,.89)+vec3(.026,.055,.061);
+    topInk=leafInk(hue.z)*vec3(1.,1.04,.88)+vec3(.098,.075,.025);
     gl_Position=projectionMatrix*viewMatrix*vec4(hub,1.);
    }`,
   fragmentShader:`
    uniform sampler2D sprigs;
-   varying vec3 tint,ridgeMist;
+   varying vec3 lowerInk,midInk,topInk,lightWash,ridgeMist;
    varying vec2 st,uvTree;
    varying float sun,bloom,opacity;
    void main(){
@@ -81,16 +86,26 @@ function ridgeForest(T,sky,scene){
     if(alpha<.002)discard;
     ink.rgb/=max(.48,ink.a);
     vec3 flower=vec3(.49,.341,.33)*ink.b*bloom;
-    vec3 leaf=tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower;
-    gl_FragColor=vec4(ridgeMist+mix(leaf,tint*vec3(.68,.37,.46),bark/alpha),opacity*alpha);
+    // Follow the painted lobes so adjacent crowns never form horizontal bands.
+    float lift=uvTree.y+.34*(ink.r-.52)+.12*ink.g;
+    vec3 dye=mix(lowerInk,midInk,smoothstep(.16,.58,lift));
+    dye=mix(dye,topInk,smoothstep(.63,1.04,lift));
+    vec3 leaf=lightWash*dye*(.48+.87*ink.r+.22*sun+.23*ink.g)+flower;
+    gl_FragColor=vec4(ridgeMist+mix(leaf,lightWash*vec3(.162,.097,.104),bark/alpha),opacity*alpha);
    }`});
  softenGrass(T,material);
+ // Three exact RGB8 triplets fit in the original three highp floats.
+ function rgb8(hex){
+  const c=new T.Color(hex);
+  return round(c.r*255)*65536+round(c.g*255)*256+round(c.b*255);
+ }
+ const firPaint=['#173f45','#245b54','#3a7564'].map(rgb8);
  const colours=woodlots.map((forms,id)=>{
   const inks={};
   for(const form of new Set([...forms,'willow','cedar'])){
    const paint=biomePaint[id];
    const palette=id===2||id===9?[paint[6],paint[7],id===2?'#dfedfe':'#9bc5c1']:crownInks(id,form);
-   inks[form]=palette.map(t=>new T.Color(t));
+   inks[form]=palette.map(rgb8);
   }
   return inks;
  });
@@ -101,12 +116,10 @@ function ridgeForest(T,sky,scene){
   const [arm,spread,tall]=treeHabits[form];
   const height=H*(shape==='fir'?1.06:shape==='sapling'?.87+.46*spread*tall:1+.32*spread*tall);
   const width=shape==='fir'?.64:clamp((1.74*arm+spread*.96)*H/height,.58,1.29);
-  const inks=colours[id][form],dark=inks[dx<.44?0:1],bright=inks[dx<.44?1:2];
+  const inks=shape==='fir'&&id!==2&&id!==9?firPaint:colours[id][form];
   // Eight age bands above the three atlas bits. Leave the fractional
   // width untouched so the two passes always agree on the crown edge.
-  const tint=.15+.61*ds+.11*(.5-age);
-  roots.push(x,y,z,height,mix(dark.r,bright.r,tint),mix(dark.g,bright.g,tint),
-   mix(dark.b,bright.b,tint),8*round(7*age)+kind+width*(.94+.12*ds)-.44);
+  roots.push(x,y,z,height,inks[0],inks[1],inks[2],8*round(7*age)+kind+width*(.94+.12*ds)-.44);
  }
  function seed(mesh,parts){
   const count=parts.reduce((n,p)=>n+p.length,0);
@@ -269,18 +282,60 @@ function ridgeForest(T,sky,scene){
 
 // Static wood uses one indexed mesh per terrain tile. Keeping actual
 // positions also lets the existing depth pass cast accurate branch shadows.
+// Landmarks and streamed woods use the same bark. Each supplies a grain
+// position anchored to the tree, even across a change of chart origin.
+const barkGLSL=`
+ vec3 barkPaint(vec3 bark,vec3 grainPoint,vec3 normal,float light,float damp,float d){
+  vec3 col=bark;
+  if(d<53.){
+   // Scumbled lengthwise washes, cross scars on birches and moss
+   // creeping up the cooler side. Anchor both projections in the chart.
+   vec2 p=grainPoint.xz;
+   float y=grainPoint.y;
+   float drift=n(p*3.16+vec2(.56,1.07)*y);
+   float ridge=n(vec2(p.x*.84+p.y,y*.19)*17.+drift*1.55);
+   float flake=n(vec2(p.y-.62*p.x,y*.116)*32.+drift);
+   float split=smoothstep(.54,.76,.49*ridge+.39*flake+.12*drift);
+   vec3 dye=col*(.64+.47*ridge+.27*flake+.25*drift-.52*split);
+   dye+=vec3(.144,.082,.041)*smoothstep(.51,.74,ridge-.35*split);
+   if(bark.g>.51)dye*=1.-.67*smoothstep(.62,.78,n(p*5.+vec2(0.,y*39.))*.63+.37*drift);
+   // A slanted projection alone made mirrored stripes on vertical
+   // trunks. Warp it with the existing grain in the bark, keeping
+   // separate patches of velvet moss and pale lichen at its edges.
+   vec3 speck=texture2D(grain,(p*23.+y*vec2(14.,-17.)+vec2(drift,ridge)*3.6)/256.).rgb;
+   float fleck=.58*speck.r+.42*speck.g;
+   // Slender dry streaks turn around the trunk. The darker lip
+   // sits just under the sunward edge of the same strip of bark.
+   vec2 fibre=vec2(p.x-p.y*.63,.17*y)*58.+vec2(1.69*drift,flake);
+   float furrow=n(fibre);
+   float splitLip=smoothstep(.52,.78,.69*furrow+.31*ridge);
+   dye+=((.077+.074*light)*smoothstep(.41,.58,furrow)-.193*splitLip)
+        *vec3(1.,.79,.61)*(1.-smoothstep(5.,23.,d));
+   // Break up the vertical wash on the root flare. Follow the bark at
+   // large scale, and pick out the small cushions with a finer grain.
+   float nap=n((p+vec2(.54,-.71)*y)*48.+drift*4.);
+   float moss=smoothstep(.54,.76,.42*drift+.13*flake+.09*ridge+.22*fleck+.14*nap+.17*normal.y-.12*light+.19*damp);
+   vec3 lichen=mix(vec3(.067,.235,.179),vec3(.548,.695,.249),smoothstep(.29,.86,.56*flake+.31*ridge+.29*speck.b));
+   dye=mix(dye,lichen*(.29+.34*drift+.28*fleck+.57*nap),moss*(bark.g>.51?.47:.89));
+   dye+=moss*vec3(.169,.186,.093)*smoothstep(.59,.83,speck.b+.16*ridge);
+   col=mix(col,dye,1.-smoothstep(19.,53.,d));
+  }
+  return col;
+ }
+`;
 function heartwood(T,sky){
  const material=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:sky.U,
   vertexShader:sky.common+`
    uniform vec2 chartOffset;
-   attribute float rootWet;
+   attribute float rootWet,branchTier;
    varying float damp,opacity;
    varying vec3 wp,bark,N,grainPoint;
    void main(){
     wp=(modelMatrix*vec4(position,1.)).xyz;
     float reach=distance(wp.xz,cameraPosition.xz);
     grainPoint=wp+vec3(chartOffset.x,0.,chartOffset.y);
-    opacity=1.-smoothstep(139.,174.,reach);
+    float end=branchTier>1.5?${twigEnd}.:branchTier>.5?${branchEnd}.:174.;
+    opacity=1.-smoothstep(branchTier>.5?.48*end:128.,end,reach);
     N=normal;
     bark=color;damp=rootWet;
     // The negative half of the moisture byte is reserved for fallen
@@ -294,7 +349,7 @@ function heartwood(T,sky){
     }
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
    }`,
-  fragmentShader:sky.common+`
+  fragmentShader:sky.common+barkGLSL+`
    varying vec3 wp,bark,N,grainPoint;
    varying float damp,opacity;
    void main(){
@@ -306,40 +361,7 @@ function heartwood(T,sky){
     float light=.49+.51*dot(sunDir,normal);
     float shade=d<80.?occlusion(wp+normal*.042)*(1.-smoothstep(61.,80.,d)):0.;
     float sun=(1.-shade)*smoothstep(.17,.91,light);
-    vec3 col=bark;
-    if(d<53.){
-     // Scumbled lengthwise washes, cross scars on birches and moss
-     // creeping up the cooler side. Anchor both projections in the chart.
-     vec2 p=grainPoint.xz;
-     float y=grainPoint.y;
-     float drift=n(p*3.16+vec2(.56,1.07)*y);
-     float ridge=n(vec2(p.x*.84+p.y,y*.19)*17.+drift*1.55);
-     float flake=n(vec2(p.y-.62*p.x,y*.116)*32.+drift);
-     float split=smoothstep(.54,.76,.49*ridge+.39*flake+.12*drift);
-     vec3 dye=col*(.64+.47*ridge+.27*flake+.25*drift-.52*split);
-     dye+=vec3(.144,.082,.041)*smoothstep(.51,.74,ridge-.35*split);
-     if(bark.g>.51)dye*=1.-.67*smoothstep(.62,.78,n(p*5.+vec2(0.,y*39.))*.63+.37*drift);
-     // A slanted projection alone made mirrored stripes on vertical
-     // trunks. Warp it with the existing grain in the bark, keeping
-     // separate patches of velvet moss and pale lichen at its edges.
-     vec3 speck=texture2D(grain,(p*23.+y*vec2(14.,-17.)+vec2(drift,ridge)*3.6)/256.).rgb;
-     float fleck=.58*speck.r+.42*speck.g;
-     // Slender dry streaks turn around the trunk. The darker lip
-     // sits just under the sunward edge of the same strip of bark.
-     vec2 fibre=vec2(p.x-p.y*.63,.17*y)*58.+vec2(1.69*drift,flake);
-     float furrow=n(fibre);
-     float splitLip=smoothstep(.52,.78,.69*furrow+.31*ridge);
-     dye+=((.077+.074*light)*smoothstep(.41,.58,furrow)-.193*splitLip)
-          *vec3(1.,.79,.61)*(1.-smoothstep(5.,23.,d));
-     // Break up the vertical wash on the root flare. Follow the bark at
-     // large scale, and pick out the small cushions with a finer grain.
-     float nap=n((p+vec2(.54,-.71)*y)*48.+drift*4.);
-     float moss=smoothstep(.54,.76,.42*drift+.13*flake+.09*ridge+.22*fleck+.14*nap+.17*normal.y-.12*light+.19*damp);
-     vec3 lichen=mix(vec3(.067,.235,.179),vec3(.548,.695,.249),smoothstep(.29,.86,.56*flake+.31*ridge+.29*speck.b));
-     dye=mix(dye,lichen*(.29+.34*drift+.28*fleck+.57*nap),moss*(bark.g>.51?.47:.89));
-     dye+=moss*vec3(.169,.186,.093)*smoothstep(.59,.83,speck.b+.16*ridge);
-     col=mix(col,dye,1.-smoothstep(19.,53.,d));
-    }
+    vec3 col=barkPaint(bark,grainPoint,normal,light,damp,d);
     col=col*mix(vec3(.56,.6,.62),vec3(1.19,.95,.76),sun)+vec3(.043,.052,.094);
     float rim=1.-abs(dot(eye,normal));
     col+=solar()*(.035+.16*rim*rim)*sun;
@@ -351,11 +373,11 @@ function heartwood(T,sky){
  return material;
 }
 function branchWood(T,material){
- const p=[],normal=[],tint=[],damp=[],tiers=[[],[],[],[]],colours=new Map(),rings=[];
+ const p=[],normal=[],tint=[],damp=[],level=[],tiers=[[],[],[]],colours=new Map(),rings=[];
  function limb(x,y,z,r,tip,h,ink,sides,dx=0,dz=0,wet=0,broken=0,frost=false){
   const radius=max(r,tip),main=sides>=5&&radius>.096&&(broken||h>radius*2.16);
   const count=sides>=9?9:main&&radius>.17?6:radius>.106?4:3;
-  const ix=tiers[main?0:radius>.11&&sides!==3?1:2];
+  const tier=main?0:radius>.11&&sides!==3?1:2,ix=tiers[tier];
   const rim=rings[count]??=Array.from({length:count},(_,i)=>[cos(TAU*i/count),sin(TAU*i/count)]);
   if(!colours.has(ink))colours.set(ink,new T.Color(ink));
   const c=colours.get(ink),red=round(c.r*255),green=round(c.g*255),blue=round(c.b*255);
@@ -366,12 +388,6 @@ function branchWood(T,material){
   const ax=dx/length,ay=h/length,az=dz/length;
   const tilt=ay<.81,inv=1/max(.001,1+ay);
   const grain=broken===3?-1-8*(round(30*atan2(dz,dx)/TAU)+15)%120-round(7*wet):0;
-  // At treeline retain just a triangular section through the actual
-  // trunk rings. Reusing the vertices costs only six indices per side.
-  if(main)for(let k=0;k<3;k++){
-   const a=base+2*floor(k*count/3),b=base+2*floor((k+1)%3*count/3);
-   tiers[3].push(a,a+1,b,b,a+1,b+1);
-  }
   for(let k=0;k<count;k++){
    const [u,v]=rim[k],lean=u*ax+v*az;
    const U=tilt?u-ax*lean*inv:u,V=tilt?v-az*lean*inv:v,W=tilt?-lean:0;
@@ -395,6 +411,7 @@ function branchWood(T,material){
    if(frost&&W>.14)tint.push(182,210,237,203,221,255);
    else tint.push(red,green,blue,red,green,blue);
    damp.push(grain||round(wet*127),grain||round(wet*(broken?106:39)));
+   level.push(tier,tier);
   }
   // Seal snapped ends with a dark rim, pale sapwood and recessed heart.
   // These faces share the bark buffer and leave with the fine branches.
@@ -414,6 +431,7 @@ function branchWood(T,material){
      else if(j===1)tint.push(242,192,121);
      else tint.push(183,112,68);
      damp.push(0);
+     level.push(1);
      const a=first+j*count+k,b=first+j*count+(k+1)%count;
      if(j)cut.push(a-count,b-count,a,b-count,b,a);
      if(j===2&&k>0&&k<count-1)cut.push(first+2*count,a,b);
@@ -428,11 +446,12 @@ function branchWood(T,material){
   geo.setAttribute('normal',new T.Int8BufferAttribute(normal,3,true));
   geo.setAttribute('color',new T.Uint8BufferAttribute(tint,3,true));
   geo.setAttribute('rootWet',new T.Int8BufferAttribute(damp,1,true));
-  geo.setIndex(tiers[0].concat(tiers[1],tiers[2],tiers[3]));
-  geo.setDrawRange(0,geo.index.count-tiers[3].length);
+  geo.setAttribute('branchTier',new T.Uint8BufferAttribute(level,1));
+  geo.setIndex(tiers[0].concat(tiers[1],tiers[2]));
   const tree=new T.Mesh(geo,material);
   tree.name='Garden bark';
-  tree.userData.full=geo.drawRange.count;tree.userData.far=tiers[3].length;
+  tree.renderOrder=.9;
+  tree.userData.full=geo.index.count;
   tree.userData.trunk=tiers[0].length;tree.userData.limbs=tiers[0].length+tiers[1].length;
   return tree;
  }

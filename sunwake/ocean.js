@@ -785,7 +785,7 @@ function seaLight(T,camera){
       masonryCoord.xy=masonry==19.?vec2(-position.y,u/.53):vec2(u/.224,-position.y);
      }
     }
-    if(masonry==9.)masonryCoord.xy=vec2(position.x+.81*position.z,position.y);
+    if(masonry==9.)masonryCoord=position;
     vec3 toSun=sunDir;
     float sunlit=max(0.,dot(norm,toSun));
     if(${!unlit?'true':'false'})sunlit=.91*pow(sunlit,.78)+.09*smoothstep(0.,.8,sunlit);
@@ -802,7 +802,7 @@ function seaLight(T,camera){
     if(${unlit?'true':'false'})a=color*(.79+.203*up)+.066*sunlit*solar()+.066*backlight*solar();
     float dist=length(cameraPosition-wp.xyz);
 
-    colour=masonry==86.?color:a;
+    colour=masonry==86.||masonry==9.?color:a;
     ${alpine?'vec4 view=viewMatrix*wp;':'vec4 view=modelViewMatrix*vec4(local,1.);'}
     ${!alpine&&!unlit?`if(masonry==92.){
      // Preserve the centre of a hanger when its width falls below a
@@ -814,7 +814,7 @@ function seaLight(T,camera){
      paintKind=19.;
     }`:''}
     gl_Position=projectionMatrix*view;
-   }`,fragmentShader:common+paintGLSL+finishGLSL+`
+   }`,fragmentShader:common+paintGLSL+finishGLSL+barkGLSL+`
     uniform vec4 cars[3];
     varying vec3 colour,positionW,normalW,masonryCoord;varying float paintKind;
     varying vec4 roundover;
@@ -960,6 +960,14 @@ function seaLight(T,camera){
         col=mix(col,vec3(1.,.783,.269)+.137*gleam,1.-smoothstep(-aa,aa,sdf));
        }
       }
+     }else if(abs(paintKind-9.)<.5){
+      vec3 N=normalize(normalW);
+      float light=.49+.51*dot(sunDir,N);
+      float shade=d<80.?occlusion(positionW+.042*N)*(1.-smoothstep(61.,80.,d)):0.;
+      float sun=(1.-shade)*smoothstep(.17,.91,light);
+      col=barkPaint(col,masonryCoord,N,light,.43,d);
+      col=col*mix(vec3(.56,.6,.62),vec3(1.19,.95,.76),sun)+vec3(.043,.052,.094);
+      col*=mix(vec3(1.),vec3(.39,.52,.77),night);
      }else{
       float shade=occlusion(positionW+normalize(normalW)*${alpine?'.158':'.034'});
       // Rotating brass and oak use the wheel's own coordinates. Otherwise
@@ -977,23 +985,6 @@ function seaLight(T,camera){
       float scratch=1.-smoothstep(.002,.032,abs(strata-.345));
       col+=stone*.56*((ore-.52)*vec3(.044,.027,.038)+flecks*vec3(.065,.043,.032)+scratch*vec3(.044,.026,.012));
       col+=max(0.,normalW.y)*stone*vec3(.038,.042,.023)*smoothstep(.341,.579,strata);
-      // Long split grain, broken ribbons of sun and scattered lichen.
-      // Anchor the strokes to the wood when the chart origin moves.
-      if(paintKind>8.5&&paintKind<9.5){
-       vec2 bark=masonryCoord.xy;
-       float detail=1.-smoothstep(12.,66.,d);
-       float sky=clamp(.48+.45*dot(normalW,sunDir),0.,1.);
-       col+=vec3(.083,.047,.036)*(.4+.6*sky);
-       if(detail>0.){
-        vec2 knot=bark*vec2(22.,2.73)+grains*.884;
-        float grain=n(knot),scar=n(knot*vec2(3.1,2.3)+.42*grain);
-        float cut=smoothstep(.68,.86,.68*grain+.32*scar);
-        vec3 timber=col*(.68+.56*grain+.18*scar-.39*cut);
-        timber+=smoothstep(.59,.76,scar*.63+grain*.37)*vec3(.13,.074,.019)*sky;
-        float moss=smoothstep(.58,.71,.56*strata+grains*.36+scar*.08);
-        col=mix(col,mix(timber,vec3(.196,.263,.148)*(.52+sky),moss*.83),detail);
-       }
-      }
       // Individual courses of sandstone in the viaduct, chipped at the joints.
       vec2 wall=masonryCoord.xy*vec2(1.23,2.64)+.074*(grains-.5);
       wall.x+=.5*mod(floor(wall.y),2.);
@@ -1096,9 +1087,8 @@ function seaLight(T,camera){
         vec3 shale=pigmentAt(18.,b*1.34-bleed);
         float weight=smoothstep(.06,.98,abs(normalW.x)+.68*(relief-.5));
         vec3 crag=mix(clay,shale,weight);
-        float cuts=scumble(a*36.,inkValue(crag)*.65+.35*strata);
         vec3 tint=mix(vec3(.72,.75,.91),vec3(1.16,1.02,.93),relief);
-        col=mix(col,(patina(col,crag,.5,1.18)*.63+crag*.36)*tint+.062*cuts,gate);
+        col=mix(col,(patina(col,crag,.5,1.18)*.63+crag*.36)*tint,gate);
        }else if(finishId==83.){
         // Weathered ivory picks up fine pores and patches of old ochre.
         vec2 p=vec2(positionW.x+.38*positionW.z,positionW.y-.61*positionW.z);
@@ -1127,11 +1117,8 @@ function seaLight(T,camera){
           vec3 swath=pigmentAt(20.,positionW.xz*.176);
           col=mix(col,col*.37+vec3(.25,.369,.17)*.63,green);
           crag=mix(crag,swath,green);
-          run=mix(run,positionW.xz*.176,green);
          }
-         float ink=scumble(run*47.,.64*inkValue(crag)+.36*strata);
-         vec3 ochre=mix(vec3(-.105,-.092,-.078),vec3(.17,.132,.092),smoothstep(.4,.66,inkValue(crag)));
-         col=mix(col,patina(col,crag,.492,1.21)*.558+crag*.48+ink*ochre,gate);
+         col=mix(col,patina(col,crag,.492,1.21)*.558+crag*.48,gate);
         }
        }
       }

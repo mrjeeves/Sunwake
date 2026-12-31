@@ -1,16 +1,16 @@
 {
   "id": "games.sunwake",
   "name": "Sunwake",
-  "version": "2.49.41",
+  "version": "2.49.42",
   "description": "Fly a paper glider through ten magical regions, deliver letters and explore with friends.",
-  "url": "https://raw.githubusercontent.com/mrjeeves/Sunwake/v2.49.41/Sunwake.amsapp",
-  "bytes": 3089779,
-  "sha256": "8a046e5654419630cbe8aea27a8cc6565ad31fae482eedb71e409ac8458a3ba8",
-  "icon": "https://raw.githubusercontent.com/mrjeeves/Sunwake/v2.49.41/icon.png",
+  "url": "https://raw.githubusercontent.com/mrjeeves/Sunwake/v2.49.42/Sunwake.amsapp",
+  "bytes": 3091188,
+  "sha256": "4612e1d1cc28386f1371a7d4efc4f81f9e8bfd02af5bb91f32b5a97c2bbad9b5",
+  "icon": "https://raw.githubusercontent.com/mrjeeves/Sunwake/v2.49.42/icon.png",
   "multiplayer": true,
   "players": 6,
   "dropIn": true,
-  "release": "https://github.com/mrjeeves/Sunwake/releases/tag/v2.49.41",
-  "download": "https://github.com/mrjeeves/Sunwake/releases/download/v2.49.41/Sunwake.amsapp",
+  "release": "https://github.com/mrjeeves/Sunwake/releases/tag/v2.49.42",
+  "download": "https://github.com/mrjeeves/Sunwake/releases/download/v2.49.42/Sunwake.amsapp",
   "play": "https://sunwake-flight.sappysouffle33.chatgpt.site/"
 }

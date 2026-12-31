@@ -108,7 +108,6 @@ function hangingGarden(b,grove,x,y,z,angle,span,drop,tint,seed){
 const logBank=16;
 function highlands(T,sky,group,id){
  const bark=sky.bark??=heartwood(T,sky);
- const coarse=matchMedia('(pointer:coarse)').matches;
  const tiles=new Map(),distant=new Map(),stride=landStep,n=60/stride,size=n*stride,side=n+1;
  let lights=rimLights(T,sky,group,id);
  const fleet=mailFleet(T,sky,group);
@@ -306,9 +305,23 @@ function highlands(T,sky,group,id){
   const falls=windfalls(sites,candidates,heights,mask,wooded,n);
   for(const cell of standing){
    if(!sites[cell])continue;
-   const {id,H,form,shape,twin,dx,ds,base,age}=sites[cell];
+   const site=sites[cell];
+   const {id,form,shape,dx,ds,base,age}=site;
    const r=cell%n,t=floor(cell/n),k=t*side+r;
    const x=i*size+r*stride,s=j*size+t*stride+1,xx=x+dx*stride,z=-s-ds*stride;
+   // Vary exposed trees after competition, before either silhouette is made.
+   // Missing neighbours beyond the plot don't count as open ground.
+   if(shape!=='cap'){
+    let occupied=0,known=0;
+    for(let v=max(0,t-2);v<=min(n-1,t+2);v++)for(let u=max(0,r-2);u<=min(n-1,r+2);u++){
+     if(u===r&&v===t)continue;
+     known++;if(sites[v*n+u])occupied++;
+    }
+    const edge=ramp(.39,.1,occupied/known);
+    const scale=1+edge*(.235*landHash(x+origin.x+151,s+origin.s-273)-.13);
+    site.H*=scale;site.twin*=scale;
+   }
+   const {H,twin}=site;
    sky.ridges.plant(roots,id,xx+origin.x,base,z-origin.s,H,form,dx,ds,shape,age);
    if(twin)sky.ridges.plant(roots,id,x+.28+origin.x,landHeight(heights[k],heights[k+1],heights[k+side],heights[k+side+1],.14,.36),
     -s-.72-origin.s,twin,form,dx,ds,shape,age*.37);
@@ -580,7 +593,6 @@ function highlands(T,sky,group,id){
    }
    if(!site)continue;
    const {H,form:kind}=site,R=.21*H+.11;
-   const leaf=paint[m>.83?7:6];
    planted=true;leafy=true;
    if(site.shape==='fir'){grove.firTree(xx,base,z,H,false);continue}
    const lean=sin(u*.85+v*.38)*.154*H,twist=cos(jitter*13)*.142*H;
@@ -622,6 +634,7 @@ function highlands(T,sky,group,id){
     // Saplings inherit the fork height and crown proportions of the
     // surrounding stand, with the same four limbs as the old seedling.
     const [arm,cap,tall,start,taper,wind]=treeHabits[kind];
+    const leaf=crownInks(id,kind);
     const spread=(id===1?1.06:1)*(.86+.41*ds);
     for(let k=0;k<4;k++){
      const q=m*13+k*2.41,reach=arm*H*(.93-.29*k*taper)*(.93+.29*sin(q+v));
@@ -636,8 +649,7 @@ function highlands(T,sky,group,id){
      }
      const width=H*cap*(1.16+.21*sin(u+q))*spread*1.065;
      const height=H*(cap*tall)*(.96+.34*dx+.11*cos(q));
-     const tone=k===0?paint[6]:kind==='cherry'?(id===7?'#cfb3ef':'#ef9ea4'):
-       id===6&&k<3?'#67a046':leaf;
+     const tone=leaf[k===0?0:k===3?2:1];
      grove.spray(rootX+ox,Y,rootZ+oz,width,height,tone,kind==='cherry'?7:k%2,false,null,leavesByName[kind]);
     }
     if(id===3)grove.ivy(xx,base+raise+H*.54,z,H*.69,H*.45);
@@ -763,12 +775,10 @@ function highlands(T,sky,group,id){
   const {limbs,crowns}=tile;
   if(limbs){
    const {geometry:geo,userData:runs}=limbs;
-   const scale=(coarse?.83:1)*(1-.15*sky.quality);
-   const far=d>(92*scale)**2;
-   const count=far?runs.far:d>(61*scale)**2?runs.trunk:d>(29*scale)**2?runs.limbs:runs.full;
-   // Keep the last trunk triangles until the 174-unit fade, buffer
-   // the next streaming step and allow for branches over the tile edge.
-   geo.setDrawRange(far?runs.full:0,count);limbs.visible=count>0&&d<196**2;
+   // The shader finishes each fade first. Allow for the 13 m streaming
+   // step, camera setback and limbs extending outside their plot.
+   const count=d>(branchEnd+24)**2?runs.trunk:d>(twigEnd+24)**2?runs.limbs:runs.full;
+   geo.setDrawRange(0,count);limbs.visible=count>0&&d<198**2;
   }
   if(crowns)crowns.visible=d<195**2;
   return tile;

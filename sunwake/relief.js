@@ -220,12 +220,23 @@ function reliefPaint(T,U,common){
     float aa=max(.032,max(footprint.x,footprint.y));
     float lane=court(p-vec2(0.,23.),vec2(8.35,94.),aa);
     float square=court(p-vec2(0.,-23.),vec2(27.,16.),aa);
-    float market=court(p-vec2(-47.,46.),vec2(9.,38.),aa);
-    float crossStreet=court(p-vec2(0.,84.),vec2(86.,4.1),aa);
+    float market=court(p-vec2(${crownPlan.market}.0,46.),vec2(10.,38.),aa);
+    float crossStreet=court(p-vec2(0.,${crownPlan.parade}.0),vec2(86.,4.1),aa);
+    float lantern=court(p-vec2(0.,${crownPlan.cross}),vec2(79.,3.3),aa);
+    float bells=court(p-vec2(${crownPlan.bells}.0,45.),vec2(3.5,39.),aa);
+    crossStreet=max(crossStreet,max(lantern,bells));
     float yard=court(p-vec2(0.,-53.),vec2(14.5,18.5),aa);
-    float porch=court(vec2(x-26.5,z-45.),vec2(13.65,40.),aa);
-    porch=max(porch,court(vec2(x-77.,z-45.),vec2(7.4,40.),aa));
-    porch=max(porch,court(vec2(x-37.,z+38.),vec2(6.3,27.),aa));
+    float porch=court(vec2(x-29.6,z-45.),vec2(16.5,39.),aa);
+    // Short stone walks through the Royal Road flower beds to the shop arches.
+    if(x<13.2){
+     float door=${crownPlan.rows.map(v=>'abs(z-'+v+')').reduce((a,b)=>'min('+a+','+b+')')};
+     porch=max(porch,1.-smoothstep(1.85-aa,1.85+aa,door));
+    }
+    porch=max(porch,court(vec2(x,z-(${crownPlan.palace})),vec2(74.,5.45),aa));
+    porch=max(porch,court(p-vec2(-61.,-42.),vec2(3.,32.),aa));
+    porch=max(porch,court(vec2(x-82.,z-45.),vec2(8.3,38.),aa));
+    porch=max(porch,court(vec2(x-39.5,z+40.),vec2(9.9,29.),aa));
+    porch=max(porch,court(vec2(x-46.,z-93.),vec2(33.,5.2),aa));
     float paths=max(max(lane,square),max(max(market,crossStreet),max(porch,yard)));
     paving=paths*(1.-smoothstep(110.,117.,z));
     if(paths<=0.)return background;
@@ -245,6 +256,10 @@ function reliefPaint(T,U,common){
     float trim=1.-smoothstep(.35-aa,.35+aa,verge);
     vec3 braid=mix(vec3(.54,.17,.098),vec3(.96,.72,.3),smoothstep(.16,.24,verge));
     stone=mix(stone,braid,lane*trim*(1.-square));
+    // Matching inset kerbs run out into open flagstone at each crossing.
+    float line=abs(abs(x-${crownPlan.lane})-3.41);
+    float border=(1.-smoothstep(.12-aa,.12+aa,line))*court(vec2(0.,z-44.),vec2(2.,36.),aa);
+    stone=mix(stone,stone*vec3(.63,.73,.81),border*(1.-lantern));
     // A star mosaic set in the courtyard, and the scarlet runner inside.
     vec2 rose=p-vec2(0.,-22.);
     float r=length(rose),a=atan(rose.y,rose.x);
@@ -311,13 +326,11 @@ function reliefPaint(T,U,common){
     // Tilted beds break into shelves, rather than striping the whole
     // mountain. Use the same erosion field as the snow and the turf.
     float cliff=(1.-smoothstep(.56,.84,base.y))*smoothstep(.26,1.89,h);
-    float strata=h*.276+.039*q.x-.061*q.z+.286*dust+.054*filigree+.48*face.r+.132*chips.b
-                   +.46*sin(.075*q.x+.059*q.z+.041*h);
-    float seam=fract(strata);
-    float softBed=1.-smoothstep(.071,.47,fwidth(strata));
+    float seam=.74*face.r+.26*chips.g+.095*dust+.08*filigree;
+    float softBed=1.-smoothstep(.071,.37,fwidth(seam));
     float silt=cliff*softBed*smoothstep(.41,.64,face.g+.116*chips.r);
-    float band=(smoothstep(.12,.22,seam)-smoothstep(.22,.29,seam))*silt;
-    float shelf=(smoothstep(.24,.31,seam)-smoothstep(.32,.42,seam))*silt;
+    float band=(1.-smoothstep(.26,.44,seam))*silt;
+    float shelf=smoothstep(.51,.77,seam)*silt;
     float runoff=n(q.xz*vec2(.51,.47)+.036*q.y+.061*chips.r);
     float flutes=smoothstep(.54,.8,.8*runoff+.2*face.r)*cliff;
     relief+=shelf*.024-band*.032-.109*flutes;
@@ -375,8 +388,6 @@ function reliefPaint(T,U,common){
                  *(1.-desert)*(1.-polar);
     float swale=smoothstep(.3,.73,colony+.16*(streak-.5)+.12*dust);
     vec3 pastureDye=mix(vec3(.113,.394,.302),vec3(.578,.762,.226),swale);
-    float contour=.5+.5*cos(q.x*.582-q.z*.235+q.y*1.241+1.6*colony);
-    field+=vec3(.046,.035,.024)*(contour-.5);
     // Keep the broad strokes fixed to the survey grid. Blend projections
     // on oblique cliffs, using a second scale in the lee of each crag.
     if(paintLoaded>.5&&dist<226.){
@@ -389,16 +400,16 @@ function reliefPaint(T,U,common){
       vec2 front=cut.xy+vec2(.37*cut.z,-.17*cut.z)+wobble*.39;
       vec2 flank=cut.zy+vec2(-.47*cut.x,.12*cut.x)-wobble*.28;
       vec3 ridges=mix(pigmentAt(18.,front),pigmentAt(18.,flank+.28),w.x+.37*w.y);
-      vec3 fleck=pigmentAt(18.,mix(cut.xy,cut.zy,w.x)*2.49+wobble);
+      // Blending coordinates stretches the texture by the distance to
+      // the map origin on a bend. Blend independently sampled colours.
+      vec3 fleck=mix(pigmentAt(18.,front*2.49+wobble*.26),
+                     pigmentAt(18.,flank*2.49-wobble*.31),w.x+.37*w.y);
       vec3 ledges=mix(ridges,fleck,(.26+.33*foldHue)*(1.-smoothstep(25.,111.,dist)));
       float honey=smoothstep(.526,.794,inkValue(ledges));
       float overhang=1.-smoothstep(.27,.53,inkValue(ledges));
       vec3 highland=patina(rock,ledges,.51,1.31)*.613+ledges*.424;
       highland+=honey*vec3(.15,.079,.024)*(.39+.61*direct);
       highland=mix(highland,highland*vec3(.81,.83,.98)+vec3(.042,.031,.094),overhang);
-      vec2 score=vec2(q.x*.73+q.z*.67,q.y+.13*q.z)*4.7;
-      float pencil=scumble(score,.64*face.g+.36*chips.r);
-      highland+=pencil*mix(vec3(-.117,-.103,-.071),vec3(.193,.15,.114),smoothstep(.34,.54,honey+.48*sun));
       float scar=cliff*(.46*chips.a+.53*face.a+.48*face.r+.48*inkValue(ledges));
       highland*=1.-.29*smoothstep(.66,.85,scar);
       highland+=vec3(.183,.137,.073)*cliff*smoothstep(.52,.72,inkValue(fleck)+.19*filigree);

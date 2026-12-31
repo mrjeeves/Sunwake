@@ -443,7 +443,7 @@ function fieldStudy(T,sky,scene,camera){
    const shadows=d2<(radius+shadeRange)**2;
    const reach=scale===1?group.reach:148+canopyOverlap;
    if(!shadows&&d2>(radius+reach)**2)continue;
-   sphere.copy(bounds).applyMatrix4(transform);sphere.radius+=group.margin*scale;
+   sphere.copy(bounds).applyMatrix4(transform);sphere.radius+=group.margin*scale*1.22+.8;
    const seen=d2<=(radius+reach)**2&&frustum.intersectsSphere(sphere);
    if(!seen&&!shadows)continue;
    for(let l=group.start;l<group.end;l++){
@@ -466,7 +466,8 @@ function fieldStudy(T,sky,scene,camera){
      }
     }
     if(!seen||distance2>reach*reach)continue;
-    sphere.center.copy(tmp);sphere.radius=span*.83;
+    // Keep tilted sprays, drapes and their wind travel inside the cull bounds.
+    sphere.center.copy(tmp);sphere.radius=herb?span*.83:span*1.22+.8;
     if(!frustum.intersectsSphere(sphere))continue;
     const shrub=D[j+3]<0&&batch===0,a=D[j+3]<0?-D[j+3]-1:D[j+3];
     const seed=geo.leafStyles[i]+.001+.998*((a*3.721)%1);

@@ -91,6 +91,17 @@ The platform test checks the clocks, countdowns and roof geometry. It compares b
 
 For Apricot Arcade, run the canopy test with `ZONES=0`, `SHOTS=1`, `ARCADE=1` and `VIEWS=0-market,0-evening,0-aisle,0-lamps,0-canvas,0-counter,0-pennants`. The aisle view checks clearance, cloth and fruit materials, variation between panels and the three channels of the weather texture. Add `BENCH=1` to time a flight along the stalls after warmup.
 
+For Suncrown, run `qa/canopy.cjs` with `ZONES=0 LANES=1 SHOTS=1` and
+`VIEWS=0-sparrow,0-post,0-east,0-west,0-junction,0-parade,0-plan`. The Sparrow
+view checks the signed shop approaches in both directions, clearance through
+the shopping streets and the names reported in flight. Add `BENCH=1` for a
+timed pass down Sparrow Lane.
+
+Use `SURFACES=1 SHOTS=1 ZONES=0 VIEWS=0-wall,0-shadow,0-bark,0-shade` for the
+Whalesong cliff and ornamental trunks under two lighting conditions. For a
+forest pass use `ZONES=6,1,2 PLOTS=1 TREELINE=1 SWOOP=1`. This checks both
+screen edges, the intermediate and outer fades, and branch and palette data.
+
 ## Prepare the AMS release
 
 Increase `version` in `sunwake-ams.json`. Replace X.Y.Z with that version and use a new output filename. The only game file inside the package is the self-contained page.

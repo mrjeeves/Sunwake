@@ -157,10 +157,14 @@ function streetDirectory(r){
    }));
   }
   capital('Royal Road',0,115,0,-34,8.35);
-  capital('Station Parade',-86,84,86,84,4.1);
-  capital('Apricot Lane',-47,82,-47,8,4);
-  capital('Bell Lane',61,84,61,7,3.5);
-  capital('Crown Ward',-61,-10,-61,-66,3);
+  const {cross,lane,market,bells,parade,street}=crownPlan;
+  capital('Station Parade',-86,parade,86,parade,4.1);
+  for(const d of [-1,1])capital(street(d),d*lane,parade,d*lane,8,3.35);
+  capital('Lantern Walk',-77,cross,77,cross,3.3);
+  capital('Apricot Lane',market,parade,market,8,3.6);
+  capital('Bell Lane',bells,parade,bells,7,3.5);
+  capital('Crown Ward',-61,-10,-61,crownPlan.palace,3);
+  capital('Palace Walk',-74,crownPlan.palace,74,crownPlan.palace,3.4);
  }
  for(const t of r.towns){
   const water=!t.ground,y=water?2.02:t.ground+.082;
@@ -323,6 +327,11 @@ function streetPosts(dir,r){
   if(nearRail(r,x,s,5)||postRoads[id].lots.some(([X,S])=>hypot(x-X,s-S)<12))return false;
   if(!id){
    const [X,S]=wonderSurvey[0][0];
+   // Leave room for the market eaves, entrance arch and the dock towers,
+   // including the ends of the sign boards on either side of a post.
+   const u=x-X,z=S-s;
+   if(abs(u-crownPlan.market)<11&&z>6&&z<81)return false;
+   if(abs(u-61.5)<16&&abs(z-46)<7)return false;
    if(capital.some(l=>abs(x-X-l.x)<l.w/2+3&&abs(s-S+l.z)<l.depth/2+3))return false;
   }
   for(const t of r.towns){

@@ -163,7 +163,7 @@ function foliagePaint(T,U,common){
      // Fade the individual sprays over the ridge at slightly different
      // ranges. Their sockets and full dimensions stay fixed throughout.
      float range=groundRange+8.*(fract(sizeType.w*2.07)-.5);
-     painted*=smoothstep(0.,.54,share)*(1.-smoothstep(133.,174.,range));
+     painted*=smoothstep(0.,.77,share)*(1.-smoothstep(122.,174.,range));
      painted*=1.-smoothstep(180.,205.,depth);
      // Looking down, low sprays used to become parallel streaks.
      // Transfer that detail into the ground pigment as they recede.
@@ -212,7 +212,7 @@ function foliagePaint(T,U,common){
     vec4 art=texture2D(sprigs,texCoord);
     float aa=clamp(fwidth(art.a)*.62,.06,.34);
     float coverage=smoothstep(.39-aa,.39+aa,art.a);
-    if(coverage<.48||(bay<.5&&dist>205.))discard;
+    if(coverage<.035||(bay<.5&&dist>205.))discard;
 
     // Recover leaf colours at filtered edges of the transparent atlas.
     art.rgb/=max(.57,art.a);
@@ -298,7 +298,9 @@ function woodland(T,light,book,b,seed,alpine=false){
  const grass=cold?'#b5e3ec':autumn?'#b3a54b':'#75a844';
  const bark=cold?'#535877':'#583449',p=[],dims=[],colors=[],paints=new Map();
  const styles=[];
+ let crownPadding=8;
  function spray(x,y,z,width,height,color,cell,volume=false,angle,style){
+  crownPadding=max(crownPadding,1.22*max(width,height)+.8);
   if(!paints.has(color))paints.set(color,new T.Color(color));
   const tone=paints.get(color);
   let f=r()*87+(alpine===2?256:alpine?128:0);
@@ -396,7 +398,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   if(stems.length)geo.stems=new Float32Array(stems);
   geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));
   geo.setIndex([0,1,2,2,1,3]);geo.instanceCount=p.length/3;
-  geo.computeBoundingSphere();geo.boundingSphere.radius+=8;
+  geo.computeBoundingSphere();geo.boundingSphere.radius+=crownPadding;
   const crowns=new T.Mesh(geo,light.foliage);
   crowns.renderOrder=1;
   return crowns;

@@ -73,7 +73,7 @@ function rig(){
    const weight=(d,base,vertical)=>{
     const dist=sqrt(max(meadowRange2(d*d*(1-back.y**2),d*back.y),(d*vertical)**2));
     const range=base*mix(plantRankMin,1,rank);
-    const body=ramp(shrub?1.69:2.16,1.38,dist/range);
+    const body=ramp(shrub?1.69:phonePlants?2.42:2.55,1.38,dist/range);
     return base===bands.body?crownSupport(body,d*d,span,rank,shrub):body;
    };
    if(name==='bough'&&span>=3&&weight(phonePlants?38:51,bands.body,plantBodyFloor)<.98)
@@ -81,7 +81,7 @@ function rig(){
    // Measure the new partial weights on both sides of the former cutoff.
    // The full-detail point and the shrub response stay fixed.
    const fine=bands.fine*mix(plantRankMin,1,rank);
-   for(const factor of [1.38,1.56,1.69,1.85,2.02,2.16])distances.push(fine*factor);
+   for(const factor of [1.38,1.56,1.69,1.85,2.02,2.16,2.32,2.42,2.55])distances.push(fine*factor);
    // Include the two half-open poses, even if the camera is pitched.
    for(const [,base,vertical] of layers){
     let lo=0,hi=end;
@@ -116,6 +116,18 @@ function rig(){
       if(abs(value-expected)>.001)throw Error(layer+' at '+d+': '+value+' vs '+expected);
      }
      checked++;
+    }
+    // The anchor can leave either side before the outside leaves do.
+    // Slide it one crown span beyond each clipping plane, then turn back.
+    const d=.72*end,half=Math.atan(1/camera.projectionMatrix.elements[0]);
+    const eye=point.clone().addScaledVector(back,d);
+    for(const side of [-1,1])for(const f of [0,.5,1,.5,0]){
+     camera.matrixWorld.copy(saved).multiply(new T.Matrix4().makeRotationY(side*(half+Math.asin(span*f/d)))).setPosition(eye);
+     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
+     const a=geo.attributes.root;
+     let found=false;
+     for(let j=0;j<geo.instanceCount;j++)if(a.getW(j)===angle&&tmp.fromBufferAttribute(a,j).distanceTo(point)<.001){found=true;break}
+     if(!found)throw Error('Early cull on '+name+' at edge '+side+' extent '+f);
     }
    }finally{
     camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
@@ -164,6 +176,8 @@ function rig(){
    const x=stand.getX(i),z=stand.getZ(i),h=stand.getW(i),kind=hue.getW(i);
    const span=.44+kind-floor(kind);
    if(!window.baseline){
+    for(const ink of [hue.getX(i),hue.getY(i),hue.getZ(i)])
+     if(!Number.isInteger(ink)||ink<1||ink>0xffffff)throw Error('Invalid distant leaf colour');
     const age=floor(kind/8);
     if(age<0||age>7||![0,1,3,7].includes(floor(kind)%8))throw Error('Corrupt species or age '+kind);
     ages.add(age);
@@ -200,7 +214,7 @@ function rig(){
   const root=new T.InstancedBufferAttribute(new Float32Array([offset.x,0,offset.y,8,offset.x,0,offset.y-58,8]),4);
   geo.setAttribute('stand',root);
   geo.setAttribute('plantedAt',new T.InstancedBufferAttribute(new Float32Array([-2,-2]),1));
-  geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([.2,.5,.1,1.62,.3,.4,.2,1.62]),4));
+  geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([0x072619,0x145529,0x559235,1.62,0x183526,0x21724c,0x9ab852,1.62]),4));
   geo.instanceCount=1;
   const sample=new T.Mesh(geo,tree.material),target=new T.WebGLRenderTarget(80,80);
   sample.frustumCulled=false;patch.add(sample);patch.background=new T.Color();
@@ -284,6 +298,14 @@ function rig(){
    settle(tier);
    const full=measure(180);
    if(full.peak<254||!full.area||measure(146).area!==full.area)throw Error('Resized inner silhouette');
+   let last=0,partialSteps=0;
+   for(let d=84;d<=172;d+=2){
+    const {peak}=measure(d);
+    if(peak<last||peak-last>13)throw Error('Abrupt midrange crown fade at '+d);
+    if(peak>5&&peak<250)partialSteps++;
+    last=peak;
+   }
+   if(partialSteps<24||last<254)throw Error('Missing intermediate crown blend');
    // A plot that finishes after the camera has turned must still arrive gently.
    const arrivals=geo.attributes.plantedAt,now=tree.material.uniforms.forestTime.value;
    let previous=0;
@@ -440,6 +462,53 @@ function rig(){
   }
   throw Error('No shallow bank found');
  };
+ window.checkCapital=()=>{
+  const [X,S]=wonderSurvey[0][0],{lane,cross,market,street}=crownPlan;
+  const lots=crownLots(),dir=streetDirectory(waters[0]),chart=flightChart(0);
+  if(lots.length!==64||!chart.done.has('monument0'))throw Error('Missing capital');
+  const blocked=[];
+  function sweep(x,s,y,dx,ds,label){
+   const hit={t:2};
+   airContact(chart.cells,x,s,y,dx,ds,0,hit);
+   if(hit.t<=1)blocked.push(label+' '+hit.kind);
+  }
+  for(const l of lots){
+   const a=g.bay.byId['crownDoor'+l.index],{x,s,y,heading}=a.entry;
+   const {p,A}=a.shop,dx=p.x-x,ds=p.s-s;
+   if(a.name!==l.name||abs(p.x-X-l.x)+abs(p.s-S+l.z)>.001||
+      abs(dx*cos(heading)-ds*sin(heading))>.001||dx*sin(heading)+ds*cos(heading)<A+2)
+    throw Error('Misaligned shop '+l.name);
+   sweep(x,s,y,dx,ds,l.name);
+   sweep(p.x,p.s,y,-dx,-ds,l.name+' exit');
+  }
+  if(blocked.length)throw Error('Obstructions '+blocked.join(', '));
+  const court=scene.children.find(o=>o.isGroup&&o.position.x===X&&o.position.z===-S&&o.position.y===crownBase);
+  // Measure actual geometry including awnings and signs omitted from collision.
+  let inside=0,outside=Infinity;
+  for(const m of court.children){
+   if(!m.userData.noMirror&&!m.userData.letters&&m.material!==sky.shop)continue;
+   const p=m.geometry.attributes.position;
+   for(let i=0;i<p.count;i++){
+    const x=abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
+    if(y<1.6||y>6.25||z<9||z>79)continue;
+    if(x<lane)inside=max(inside,x);else outside=min(outside,x);
+   }
+  }
+  if(!(inside>23&&inside<lane-2.65&&outside>lane+2.65&&outside<36))
+   throw Error('Pinched shopping street '+[inside,outside]);
+  for(const d of [-1,1]){
+   for(const z of [14,29,49,70])if(streetBelow(dir,X+d*lane,S-z,20)?.name!==street(d))throw Error('Missing '+street(d));
+  }
+  for(const offset of [-2.5,0,2.5]){
+   for(const d of [-1,1])sweep(X+d*lane+offset,S-8,crownBase+4,0,-78,street(d));
+   sweep(X+market+offset,S-8,crownBase+4,0,-78,'Apricot Lane');
+   sweep(X-76,S-cross+offset,crownBase+5.5,152,0,'Lantern Walk');
+   sweep(X-84,S-84+offset,crownBase+4,168,0,'Station Parade');
+   sweep(X-73,S-crownPlan.palace+offset,crownBase+12,146,0,'Palace Walk');
+  }
+  if(blocked.length)throw Error('Blocked lanes '+blocked.join(', '));
+  return {shops:lots.length,inside,outside,clear:outside-inside};
+ };
  window.checkArcade=()=>{
   const [x,s]=wonderSurvey[0][0];
   const court=scene.children.find(o=>o.isGroup&&o.position.x===x&&o.position.z===-s&&o.position.y===crownBase);
@@ -450,12 +519,12 @@ function rig(){
   for(let i=0;i<p.count;i++){
    const kind=m.getX(i);
    if(kind<96)continue;
-   const x=p.getX(i),z=p.getZ(i);
-   if(z<13||z>81||x< -56||x> -41.2)continue;
+   const x=p.getX(i)-crownPlan.market,z=p.getZ(i);
+   if(z<8||z>80||x< -10||x>8)continue;
    if(kind===97)flags++;
    if(kind===99)fruit++;
    if((kind===96||kind===98)&&p.getY(i)<7){
-    if(x> -41.5||(x> -49.78&&x< -45.29))throw Error('Stall across the lane or shop front');
+    if(x>7.5||abs(x)<3.65)throw Error('Stall across the lane or shop front');
     if(kind===96)roofs++;else hems++;
     ages.add(b.array[i*4+2]);
    }
@@ -714,6 +783,10 @@ function rig(){
   let young=0;
   for(const tile of tiles.values()){
    young+=tile.young;
+   if(tile.limbs){
+    const {position,branchTier}=tile.limbs.geometry.attributes;
+    if(position.count!==branchTier.count)throw Error('Missing branch blend weights');
+   }
    for(const f of tile.falls){
     const X=tile.i*60+f.x,S=tile.j*60+1+f.s;
     if(!(f.wet>=0&&f.wet<=1))throw Error('Bad moisture');
@@ -931,11 +1004,25 @@ function rig(){
       ['eaves',-39,16,.28,1.29,10,'court'],['bazaar',-37,8,.07,.31,-49,'court'],
       ['soffit',-39,13,.66,1.29,11,'bell'],['cornice',71,32,.93,2.51,13,'bell'],
       ['belfry',73,47,.62,2.8,14,'bell']);
+     if(process.env.SURFACES&&!id&&!high){
+      const face=[72,17.04,-.04,1.94,390]; // Whalesong, facing ESE across the cliff.
+      shots.push(['wall',...face,'shore'],['shadow',...face,'dusk'],
+       ['bark',-65,5.3,.14,1.56,46,'day'],['shade',-65,5.3,.14,1.56,46,'bell'],
+       ['orchard',-107,5.6,.24,-1.61,60,'day']);
+     }
+     if(process.env.LANES&&!id&&!high)shots.push(
+      ['sparrow',-49,4.1,-.05,Math.PI,26.2,'bell'],['pinch',-54,4.6,.04,Math.PI,26.2,'day'],
+      ['east',-17,4.7,.05,Math.PI,29.1,'day'],['west',-65,4.8,0,0,-29.1,'day'],
+      ['post',-44,4.3,.04,Math.PI,29.1,'bell'],['bakery',-45,4.1,.07,Math.PI,29.1,'day'],
+      ['junction',-37.7,6.2,-.1,Math.PI/2,-59,'day'],
+      ['plan',-42,69,-1.5,Math.PI,2,'day'],['pier',-39,27,-.93,Math.PI,64,'day'],
+      ['parade',-85,5.1,.04,-Math.PI/2,-42,'bell'],
+      ['royal',-62,14,-.63,Math.PI/2,1,'day'],['ward',73.7,12.5,0,Math.PI/2,21,'day']);
      if(process.env.ARCADE&&!id&&!high)shots.push(
-      ['market',-47,11.4,-.31,3.14,-47.6,'day'],['evening',-47,11.4,-.31,3.14,-47.6,'bell'],
-      ['aisle',-48,8.9,-.29,3.14,-47,'day'],['lamps',-48,8.9,-.29,3.14,-47,'bell'],
-      ['canvas',-47,7.8,-.46,2.08,-47,'day'],['counter',-52,4.4,-.18,1.65,-46.5,'day'],
-      ['pennants',-47,9.1,.03,3.06,-48,'day']);
+      ['market',-49,11.4,-.31,3.14,-56,'day'],['evening',-49,11.4,-.31,3.14,-56,'bell'],
+      ['aisle',-50,8.9,-.29,3.14,-56,'day'],['lamps',-50,8.9,-.29,3.14,-56,'bell'],
+      ['canvas',-50,7.8,-.46,2.08,-55,'day'],['counter',-54,4.4,-.18,1.65,-54,'day'],
+      ['pennants',-50,9.1,.03,3.06,-56,'day']);
      if(process.env.SHORE&&!id&&!high){
       const [x,s]=await p.evaluate(()=>shallowBank());
       shots.push(['shore',s,23,-1.42,0,x,'shore'],['inlet',s-9,9,-.6,.4,x-4,'shore'],['tide',s,23,-1.42,0,x,'dusk']);
@@ -965,19 +1052,21 @@ function rig(){
       if(!process.env.BASE&&id===6&&key==='below')assert(sample.meadow4&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
       if(key==='below'||key==='banking')console.log(key,id,sample);
       if(key==='gate')console.log('Lion Gate',await p.evaluate(()=>checkCourt()));
+      if(key==='sparrow'&&!process.env.BASE)console.log('Suncrown streets',await p.evaluate(()=>checkCapital()));
       if(key==='aisle')console.log('Apricot Arcade',await p.evaluate(()=>checkArcade()));
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
-      if(key==='aisle'&&process.env.BENCH)console.log('Market flight',await p.evaluate(async()=>{
+      if((key==='aisle'||key==='sparrow')&&process.env.BENCH)console.log(key+' flight',await p.evaluate(async aisle=>{
        let prev;
        const rows=[];
        for(let i=0;i<170;i++){
         const ms=await new Promise(requestAnimationFrame);
         if(i>=20)rows.push(ms-prev);
         prev=ms;
-        if(pose(-35-i*.17,8.3,-.24,3.14,-47,'day').gl)throw Error('Market render failed');
+        const shot=aisle?pose(-35-i*.17,8.3,-.24,3.14,-56,'day'):pose(-12-i*.4,4.3,.02,Math.PI,29.1,'day');
+        if(shot.gl)throw Error('Street render failed');
        }
        return {fps:rows.length*1000/rows.reduce((a,b)=>a+b,0),worst:Math.max(...rows),late:rows.filter(n=>n>1000/30+.3).length};
-      }));
+      },key==='aisle'));
      }
     }
     if(process.env.PLOTS&&high&&id===6&&!process.env.BASE)console.log('Sun tracking',await p.evaluate(()=>checkSunflowers()));

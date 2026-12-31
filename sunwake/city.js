@@ -49,15 +49,20 @@ function cityWorks(T,sky,id,j){
  function sakura(x,y,z,h,pink=true,trained=false){
   const c=pink?['#ac376b','#e96181','#ff9b9a','#ffd0ad']:['#235a63','#247a63','#78a247','#bfcb55'];
   b.masonry(9);
-  b.drum(x,y-.5,z,h*.089,h*.046,h*.75,ink,8,-h*.066,h*.035);
+  const bark=pink?'#71474a':'#724b42';
+  b.drum(x,y-.5,z,h*.08,h*.046,h*.75,bark,10,-h*.066,h*.035);
+  if(!trained)for(let j=0;j<5;j++){
+   const a=j*2.4+x+z,u=cos(a)*h*.108,v=sin(a)*h*.108;
+   b.drum(x+u,y-.06,z+v,h*.042,h*.018,h*.188,bark,5,-u-.027*h,-v+.015*h);
+  }
   if(trained)for(let j=0;j<6;j++){
    const a=j*2.4,u=cos(a),v=sin(a);
-   b.drum(x+1.53*u,y-.11,z+1.53*v,.08,.34,1.21,ink,5,-1.6*u,-1.53*v);
+   b.drum(x+1.53*u,y-.11,z+1.53*v,.08,.34,1.21,bark,5,-1.6*u,-1.53*v);
   }
   for(let i=0;i<12;i++){
    const a=i*2.4,d=h*(.35-.024*i),X=x+cos(a)*d-.055*h,Z=z+sin(a)*d;
    const k=h*(.48+i*.041),w=h*(.4+r()*.21);
-   b.drum(x-.036*h,y+.31*h,z,h*.04,.07,k-h*.31,ink,5,X-x+.036*h,Z-z);
+   b.drum(x-.036*h,y+.31*h,z,h*.04,.07,k-h*.31,bark,5,X-x+.036*h,Z-z);
    trees.spray(X,y+k,Z,w*1.21,w*.94,c[floor(i/3)],pink?7:i%2,!trained);
    trees.spray(X,y+k+w*.26,Z,w*.9,w*.56,c[min(3,1+floor(i/3))],pink?7:1);
    if(i<5&&!trained)trees.spray(X,y+k-h*.18,Z,w*.38,h*.45,c[1],6);
@@ -119,7 +124,7 @@ function cityWorks(T,sky,id,j){
    function joined(y){
     if(id||j)return false;
     if(abs(Z)<V+(X<20?5.38:2.8)&&y<(X<20?31:25))return true;
-    if(y<23&&(abs(Z+83)<V+2.7||abs(X-82)<U+2.7&&Z<0))return true;
+    if(y<23&&(abs(Z+crownPlan.curtain)<V+2.7||abs(X-82)<U+2.7&&Z<0))return true;
     if(Z>0)return y<26.1&&y+4>25&&abs(Z-46)<V+3.3&&abs(X-61.5)<U+11;
     if(X<U+16.6&&Z>-68.4-V&&Z<V-34&&y<56.4)return true;
     return abs(X-24.13)<U+7.15&&abs(Z+53)<V+17&&y<47.9-1.4*max(0,abs(X-24.13)-U);
@@ -342,9 +347,10 @@ function sunCourt(K){
  for(const d of [-1,1]){
   wall(29*d,0,27,24);
   wall(74*d,0,16,22.1);
-  wall(82*d,-41,79,21.6,true);
-  if(d>0)wall(0,-83,163.25,21.4);
-  tower(81.9*d,-82.8,6.48,33.55,lapis,6,true);
+  const {curtain}=crownPlan;
+  wall(82*d,(1-curtain)/2,curtain-4,21.6,true);
+  if(d>0)wall(0,-curtain,163.25,21.4);
+  tower(81.9*d,.2-curtain,6.48,33.55,lapis,6,true);
   tower(82*d,-43,4.12,26.61,pine,6);
   tower(81.9*d,0,6.49,31.55,lapis,0,true);
   tower(43.3*d,0,5.25,29.45,pine,0);
@@ -422,7 +428,7 @@ function sunCourt(K){
   }
   beam([x,47.52,-63.8],[x,47.52,-42.2],.46,brass);
   tower(d*27.6,-36.3,4.31,44.5,pine,8,true);
-  // The rear shop doors are at -70.5. Keep the flared foot (1.16R)
+  // Keep the flared foot (1.16R)
   // on the palace wing, clear of both entrances and their counters.
   tower(d*27.6,-62.31,5.16,50.75,lapis,8);
  }
@@ -593,7 +599,7 @@ function sunCourt(K){
     panel(u,v,h,w,y,t,col,cap);
     surround?.(point(u-w*.5,v,h),point(u+w*.5,v,h),base+v+y,t);
    };
-   const entry=Z===-75?!front&&s>0:front&&(s===-d||abs(X)<26&&Z>0&&Z<30);
+   const entry=address.end?!front&&s===address.end:front&&(s===-d||abs(X)<26&&Z>0&&Z<30);
    if(!entry){
     const n=shop===2||span>5.11?2:1;
     const light=(span-.33)*2/n;
@@ -634,7 +640,12 @@ function sunCourt(K){
   // Mount the enamel above the cloth, clear of the balcony sill.
   const enamel=['#914341','#296553','#9e5031','#364975'][shop];
   const front=shopFront(base+6.86,min(D-.68,5.82),.69);
-  if(Z===-75)boards.sign(address.name,X,base+5.73,Z+D/2+.41,W-.65,0,enamel);
+  b.masonry(19);
+  if(address.end){
+   const z=Z+address.end*D/2,w=min(W-.65,6.76);
+   b.box(X,base+5.32,z+address.end*.19,w+.13,.96,.48,ink);
+   boards.sign(address.name,X,base+5.81,z+address.end*.448,w,0,enamel);
+  }
   else{
    b.box(face-d*.22,front.centre-front.height/2-.068,Z,.56,front.height+.14,front.width+.16,ink);
    boards.sign(address.name,face-d*.532,front.centre,Z,front.width,-d*PI/2,enamel);
@@ -650,13 +661,13 @@ function sunCourt(K){
    beam([x,base+5.26,z],[x+2*d,base+6.66,z],.38,ink);
   }
   if(rich){
-   const z=Z-D*.33,sign=face-d*1.26,cap=front.hem-.33;
-   b.box(sign,cap-1.93,z,1.94,1.93,.26,ink);
+   const z=Z-D*.33,sign=face-d*1.06,cap=front.hem-.23;
+   b.box(sign,cap-1.58,z,1.58,1.58,.26,ink);
    b.masonry(89);
    for(const s of [-1,1]){
-    const p=(side,h)=>[sign+side*s*.865,cap-h,z+s*.16];
-    paint.panel(p(-1,.11),p(1,.11),p(1,1.82),p(-1,1.82),4+shop);
-    const reach=1.26+s*.55;
+    const p=(side,h)=>[sign+side*s*.7,cap-h,z+s*.16];
+    paint.panel(p(-1,.09),p(1,.09),p(1,1.49),p(-1,1.49),4+shop);
+    const reach=1.06+s*.46;
     b.box(face-d*reach,cap,z,.11,mix(front.seam,front.edge,reach/2.32)-cap-.04,.11,brass);
    }
    b.masonry(19);beam([face,front.seam-.084,z],[face-2.32*d,front.edge-.084,z],.134,ink);
@@ -667,11 +678,12 @@ function sunCourt(K){
   for(const k of [-1,0,1])b.box(X,base+6.36,Z+k*D*.289,W+.36,.38,.31,ink);
   b.box(X,base+6.71,Z,W+.66,.29,D+.56,ink,'open');
   b.masonry(0);
-  tenement(b,b,K.lit,trees,{x:X,y:base+7,z:Z,w:W,l:D,h:3.41,rows:H,front:d>0?3:1,id:K.id,lot:address,reserve,
+  const facing=address.end?(address.end>0?0:2):d>0?3:1;
+  tenement(b,b,K.lit,trees,{x:X,y:base+7,z:Z,w:W,l:D,h:3.41,rows:H,front:facing,id:K.id,lot:address,reserve,
    seed:addressSeed(K.id,512,address.index),gallery:address.gallery,shell,oak:ink,wall:stucco,trimColor:rich?ochre:pine,roof,shop});
   const summit=top+W*[.48,.298,.332,.507][shop]+.6;
   const style=(address.index+floor(address.index/4))%5;
-  const halfRoof=W*.5+(Z===-75?.36:.69);
+  const halfRoof=W*.5+(address.end>0?.36:.69);
   const ridge=t=>mix(top,summit,roofLine(shop,t,style))+.24*t*t;
   shell?.roof(X,Z,halfRoof,D/2+.54,top,q=>ridge(q)-top+.1);
   // Cover the stepped, rounded upper storey with a continuous timber
@@ -720,7 +732,7 @@ function sunCourt(K){
   }
   b.masonry(0);
   crownTop(b,X,summit,Z+(style%3-1)*D*.24,min(W,D)*(.139+.016*(style%3)),shop,swatch,K.lit);
-  if(shop===1||shop===3){
+  if(!address.end&&(shop===1||shop===3)){
    for(const side of [-1,1]){
     const h=base+7.11,z=Z+side*D*.31;
     b.box(face-d*.71,h,z,1.5,.22,D*.305,ink);
@@ -741,9 +753,10 @@ function sunCourt(K){
  }
  // A pair of guild galleries link neighbouring upper rooms. Work from
  // the two actual party lines. Both terraces inherit a matching doorway.
- const parcels=crownLots(),reserve=turretSurvey(parcels);
- for(const [bank,inner,outer] of [[-1,1,8],[1,2,10]]){
-  const row=parcels.filter(l=>l.d===bank),a=row[inner],c=row[outer];
+ const parcels=crownLots(),reserve=turretSurvey(parcels),{rows,cross,market}=crownPlan;
+ for(const bank of [-1,1]){
+  const landing=rows[bank<0?1:3];
+  const [a,c]=parcels.filter(l=>l.d===bank&&l.z===landing);
   const x=a.x+bank*a.w*.5,X=c.x-bank*c.w*.5,z=.5*(a.z+c.z);
   a.gallery={face:bank>0?1:3,z};
   c.gallery={face:bank>0?3:1,z};
@@ -776,7 +789,7 @@ function sunCourt(K){
    beam(t(1,8.6),t(1,11),.137,ink);
    for(const end of [0,1]){
     const dir=end?-1:1;
-    beam(t(end,6.36),t(end+dir*.237,8.23),.211,ink);
+    beam(t(end,7.14),t(end+dir*.237,8.23),.211,ink);
     gem(...t(end+dir*.23,8.16),.222);
    }
    beam(t(.5,8.29),t(.5,7.83),.056,brass);
@@ -786,38 +799,39 @@ function sunCourt(K){
   }
  }
  for(const lot of parcels)home(lot.x,lot.z,lot.d,lot.h+floor(r()*lot.n),lot.w,lot.depth,lot.rich,lot);
- for(const [x,y,z,w,title] of [[0,29.11,5.85,7.13,'Lion Gate'],[-57,21.13,3.16,7.24,'Rose Gate'],[57,21.13,3.16,7.24,'Falcon Gate'],[0,33.1,-34,9.15,'Throne Room'],[-47,10,82,10.19,'Apricot Arcade'],[0,21.36,66,10.07,'Royal Road'],[61.5,25.45,49.43,8.15,'Royal Aerodrome']]){
+ for(const [x,y,z,w,title] of [[0,29.11,5.85,7.13,'Lion Gate'],[-57,21.13,3.16,7.24,'Rose Gate'],[57,21.13,3.16,7.24,'Falcon Gate'],[0,33.1,-34,9.15,'Throne Room'],[market,10,78.95,10.19,'Apricot Arcade'],[0,21.36,66,10.07,'Royal Road'],[61.5,25.45,49.43,8.15,'Royal Aerodrome']]){
   boards.sign(title,x,y,z,w,0,'#403352');
  }
- for(const x of [-52.44,-41.56])b.post(x,1.31,82,.28,.16,9.94,ink,8);
- b.masonry(89);beam([-52.61,11.17,82],[ -41.37,11.17,82],.28,brass);b.masonry(0);
+ for(const x of [market-5.44,market+5.44])b.post(x,1.31,78.95,.28,.16,9.94,ink,8);
+ b.masonry(89);beam([market-5.61,11.17,78.95],[market+5.61,11.17,78.95],.28,brass);b.masonry(0);
  boards.finish();
  // The royal road. Lamps follow the grade of the hill. Multicoloured
  // flower borders and clipped hedges lead the eye towards the gate.
  const ground=(x,z)=>castleHill(x,z)-crownBase;
+ const treesAt=[(rows[0]+rows[1])/2,(rows[2]+rows[3])/2,(rows[3]+rows[4])/2,95.5,110];
  for(const d of [-1,1]){
-  for(let i=0;i<22;i++){
-   const z=8+i*4.86,x=9.06*d,base=ground(x,z);
-   if(abs(z-84)<5.5)continue;
+  // Pair lamps and beds on either side of the doors, leaving the approach open.
+  for(const [i,z] of [8,11,17.4,21,24.6,31.6,43.5,51.2,56.7,64.2,69.7,77.6,91,96,101,106,111].entries()){
+   const x=9.06*d,base=ground(x,z);
    if(i%2===0){
     b.ceramic(x,base-.6,z,.43,.39,1.18,ash,8);
     b.post(x,base+.56,z,.18,.114,3.73,ink,8);
     lamp(x,base+4.28,z,1.23);
    }else{
-    bush(x,base-.23,z,1.91,i%2===0);
+    bush(x,base-.23,z,1.91,false);
     trees.flowers(x-d,base+.23,z-.81,1);
    }
-   if(i>0&&!(i%3)&&abs(z-84)>10){
-    const X=(11.61+max(0,z-53)*.078)*d,Z=z<85?6.685+12.63*Math.round((z-6.685)/12.63):z;
-    sakura(X,ground(X,Z),Z,7.15+3.79*r(),i%2===1);
-   }
+  }
+  for(const [i,z] of treesAt.entries()){
+   const x=11.63*d;
+   sakura(x,ground(x,z),z,7.15+3.79*r(),i%2===0);
   }
   // Clover around the lamp posts, little loose drifts of phlox, and a
   // grass fringe along the slope. Keep the cross streets out of the beds.
   const verge=random(12037+d);
   for(let i=0;i<151;i++){
    const z=7+i*.68+.22*verge();
-   if(z>80&&z<88)continue;
+   if(abs(z-crownPlan.parade)<4.7||abs(z-cross)<4.7||rows.some(row=>abs(z-row)<2.37))continue;
    const x=d*(8.27+1.61*verge()+.46*sin(z*.18)),y=ground(x,z);
    const h=.44+.48*verge()+.31*sin(z*.62),f=cos(z*.45+d)>.07;
    trees.spray(x,y+.33*h,z,1.66*h,h,f?'#709663':'#96ba54',f?5:4);
@@ -825,18 +839,31 @@ function sunCourt(K){
   }
   // The king's orchard and a scattering of trees beyond the curtain wall.
   for(let i=0;i<13;i++){
-   const x=d*(23+5*i),z=90+8*r();
+   const x=d*(18+4.73*i),z=105+6*r();
    if(i%2===0)sakura(x,1.23,z,9+5*r(),i%3===0);
    for(let n=0;n<3;n++)bush(x+2*r(),1.2,z+5*r(),2.42,i%2===1);
   }
   for(let i=0;i<17;i++){
-   const x=d*(91+r()*11),z=-76+9.3*i;
+   const x=d*(96+r()*9),z=-76+9.3*i;
    sakura(x,ground(x,z)-.39,z,9+10*r(),i%5===0);
   }
   for(let i=0;i<10;i++)sakura(d*(72+5*r()),9.21,-12-5.57*i,8+6*r(),i%3===2);
-  for(let i=0;i<9;i++){
-   const z=15+8.13*i;
-   if(i<6)bush(d*26.7,1.29,6.72+i*12.63,1.94,i%2===1);
+  // Plant the edge under the windows. Leave both the doorways and the
+  // centre of the street open, including below the two galleries.
+  for(const lot of parcels){
+   if(lot.d!==d||lot.street!=='Royal Road')continue;
+   const x=lot.x+d*(lot.w*.5+1.04);
+   for(const side of [-1,1]){
+    const z=lot.z+side*3.63;
+    b.masonry(38);b.box(x,1.28,z,1.12,.56,2.34,ash);
+    b.masonry(89);b.box(x,1.84,z,1.17,.085,2.39,ochre);
+    b.masonry(19);b.box(x,1.91,z,1.02,.04,2.24,ink);b.masonry(0);
+    bush(x,1.85,z,1.26,side===d);
+    if(side===1){
+     b.post(x,1.88,z,.085,.067,2.13,ink,7);
+     lamp(x,4.01,z,.74);
+    }
+   }
   }
  }
  function tie(x,z,foot,y){
@@ -868,7 +895,7 @@ function sunCourt(K){
  for(let i=0;i<6;i++)for(const d of [-1,1]){
   // Shallow stalls on the shop side leave a gap behind the canvas for
   // Foxglove Post and its neighbours. Keep the delivery lane open.
-  const X=d>0?-43.32:-52.6,Z=18+i*11.61,col=[scarlet,jade,ochre,blue][(i+(d+1)/2)%4];
+  const X=market+(d>0?5.65:-6.5),Z=[12.65,24.9,44.9,54.8,64.7,74.6][i],col=[scarlet,jade,ochre,blue][(i+(d+1)/2)%4];
   const half=d>0?1.34:2.2,rows=d>0?2:3;
   const bolt=landHash(i+34,d),cedar='#a45132',oak='#d0884c',front=X-d*(half+.41),back=X+d*(half+.21);
   b.masonry(19);
@@ -906,9 +933,9 @@ function sunCourt(K){
    }
   }
   b.masonry(0);
-  if(d>0)cord(tie(-55.46,Z,1.22,11),tie(-41.5,Z,1.22,11),9,1.54);
+  if(d>0)cord(tie(market-9.45,Z,1.22,11),tie(market+7.56,Z,1.22,11),9,1.54);
  }
- for(let i=0;i<7;i++)sakura(-64,1.3,13+i*11,9+r()*6,i%2===1);
+ for(const z of [12,23,31,45,54,65,73])sakura(-69.1,1.3,z,7+r()*3,z%2===1);
  for(let i=0;i<4;i++){
   const z=-21-12*i;
   arch(-61,z,9.24,5.05,15.3,21.2,.93,jade);
@@ -919,16 +946,17 @@ function sunCourt(K){
  }
  for(let i=0;i<48;i++)bush(-61+(i%2?-1:1)*(4.36+1.06*r()),9.28,-14-i*1.05,1.89,i%3===0);
  // Airship dock and the eastern bell gardens.
- for(const x of [49,74]){
+ for(const x of [52,71]){
   tower(x,46,3.76,30,slate);
   cord([x,26,49.66],tie(x,74,ground(x,74)-.31,12),16,2);
  }
  b.box(61.5,25,46,22,.8,6.6,ink);
  for(let i=0;i<13;i++)b.box(61.5,25.8,43+i*.5,22,.21,.48,i%2?'#c67c51':'#995751');
- for(let i=0;i<14;i++)sakura(49+r()*19,1.26,13+70*r(),5+6*r(),i%4===0);
+ for(const z of [12,21,30,54,62,69,78])for(const x of [52,70])
+  sakura(x+1.4*r(),1.26,z,5+3*r(),z%2===0);
  skyGalleon(K,62,40,46,1.18);
  for(let i=0;i<3;i++){
-  const x=60+10*sin(i*2.5),z=-20-18*i;
+  const x=62+5*sin(i*2.5),z=-20-18*i;
   tower(x,z,5.15,26+6*i,scarlet,8);
   for(let k=0;k<11;k++)bush(x+7*sin(k),9.31,z+7*cos(k),2.39,k%3===0);
  }

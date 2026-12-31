@@ -45,7 +45,7 @@ function openShops(v,r){
   site.hint=keeper+' · '+site.name+'. Fly through the doorway and talk inside.';
  }
  if(!r.id)for(const l of crownLots()){
-  const id='crownDoor'+l.index,a=v.byId[id],p=a.points[0],rear=l.z===-75;
+  const id='crownDoor'+l.index,a=v.byId[id],p=a.points[0],rear=l.end;
   add(id,l.index%4,p,a.entry.heading,(rear?l.depth:l.w)/2,(rear?l.w:l.depth)/2,p.y-2.69,-1,null,null,l,l.index);
  }
  for(const [i,t] of r.towns.entries())for(const [j,l] of t.lots.entries()){

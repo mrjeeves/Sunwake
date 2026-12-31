@@ -52,7 +52,7 @@ function rig(){
   const water=new T.Mesh(new T.PlaneGeometry(24,36),new T.MeshBasicMaterial({color:0x36bacb}));
   water.position.z=-16;water.renderOrder=sky.sea.renderOrder;
   stage.add(forest,water);U.chartOffset.value.set(0,0);
-  const front=[0,0,0,8,.06,.95,.18,1.62],back=[0,0,-3,8,.95,.03,.12,1.62];
+  const front=[0,0,0,8,0x056b22,0x0ff22e,0x69ff57,1.62],back=[0,0,-3,8,0x7a0610,0xf2081f,0xff8457,1.62];
   function plant(records){
    const tile=new T.Mesh(new T.PlaneGeometry(24,24));
    tile.geometry.computeBoundingSphere();

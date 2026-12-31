@@ -108,7 +108,7 @@ function planConnection(t,stop){
 function lanePoints(call){
  if(call.capital){
   const [x,s]=wonderSurvey[0][0];
-  return [{x:x+105,s:s-84},{x:x+85.85,s:s-84}];
+  return [{x:x+105,s:s-crownPlan.parade},{x:x+85.85,s:s-crownPlan.parade}];
  }
  const t=waters[call.id].towns[call.town];
  return t.walk.map(p=>townWorld(t,p.x,p.z));
@@ -254,20 +254,31 @@ const trades=['Post','Teahouse','Bakery','Books'];
 const signs=['Swallow','Marigold','Kingfisher','Foxglove','Thimble','Golden Pear','Starling','Honeybee','Cloudberry','Bluebird','Apricot','Sparrow','Wild Rose','Poppy','Firefly','Lark'];
 const tradeName=i=>signs[floor(i/4)%signs.length]+' '+trades[i%4];
 function crownLots(){
- const lots=[];
+ const lots=[],{rows,lane}=crownPlan;
  for(const d of [-1,1]){
-  const lot=(x,z,w,depth,rich,h,n)=>lots.push({x:d*x,z,d,w,depth,rich,h,n,index:lots.length,name:tradeName(lots.length)});
-  for(let i=0;i<6;i++){
-   const z=13+i*12.63;
-   lot(18.27+max(0,z-42)*.067+.38*sin(i*1.87),z,9.8,10.3,true,1,3);
-  }
+  // Keep the old enumeration. Addresses, keepers and errands use this index.
+  const lot=(x,z,w,depth,rich,h,n,street='Crown Ward',end=0)=>lots.push({
+   x:d*x,z,d,w,depth,rich,h,n,street,end,index:lots.length,name:tradeName(lots.length)
+  });
+  const parade=i=>lot(19.6+13.2*i,crownPlan.parade+11.15,10.1,10.3,false,1,3,'Station Parade',-1);
+  // Step the frontages back at the crossing and reserve the entire space
+  // between them, including room for awnings on the shop side.
+  for(const [i,z] of rows.entries())
+   lot(lane-9.8+.38*cos(1.87*i),z,9.8,10.3,true,1,3,'Royal Road');
+  parade(0);
   for(let i=0;i<7;i++){
-   const z=13+i*11.82;
-   lot(34+1.47*sin(i),z,10.78,9.6,i%2===0,2,3);
-   lot(77+2*sin(i),z,11.4,9.9,false,1,2);
+   if(i===2||i===6){
+    const slot=i===2?1:3;
+    parade(slot);parade(slot+1);continue;
+   }
+   const z=rows[i<2?i:i-1];
+   lot(lane+11.1+.56*sin(i),z,10.78,9.6,i%2===0,2,3,crownPlan.street(d));
+   const pier=d>0&&i===3;
+   lot(pier?86.3:83.7+.55*sin(i),z,11.4,9.9,false,1,2,d<0?'Apricot Lane':'Bell Lane');
   }
-  for(let i=0;i<8;i++)lot(22.5+i*7.15,-75,6.08,9,false,1,3);
-  for(let i=0;i<4;i++)lot(37.5,-17-i*13,10.5,10.7,true,2,2);
+  // Leave a passage between the shop doors and the flared palace towers.
+  for(let i=0;i<8;i++)lot(20.6+i*7.15,crownPlan.palace-9.5,6.08,9,false,1,3,'Palace Walk',1);
+  for(let i=0;i<4;i++)lot(44,-17-i*13,10.5,10.7,true,2,2);
  }
  return lots;
 }
@@ -280,16 +291,19 @@ function gazetteer(r,stops,add){
   const [x,s]=wonderSurvey[0][0];
   for(const l of crownLots()){
    const H=castleHill(l.x,l.z);
-   const alley=abs(l.x)<26&&l.z>0&&l.z<30;
-   const p={x:x+l.x,s:s-l.z,y:H+2.69,angle:l.z===-75?0:l.d*(alley?-1:1)*PI/2};
-   const street=l.z<0?'Crown Ward':abs(l.x)<26?'Royal Road':l.x<0?'Apricot Lane':'Bell Lane';
+   const alley=l.street==='Royal Road'&&l.z<30;
+   const p={x:x+l.x,s:s-l.z,y:H+2.69,angle:l.end?(l.end>0?0:PI):l.d*(alley?-1:1)*PI/2};
+   const street=alley?crownPlan.street(l.d):l.street;
+   const approach=street===crownPlan.street(l.d)?l.d*crownPlan.lane:
+    l.end?l.x:l.x-l.d*(l.w/2+(l.z<0?2.5:3.2));
+   const arrival=l.end<0?crownPlan.parade:l.end>0?crownPlan.palace:l.z;
    site('crownDoor'+l.index,l.name,street,p,'A shop on '+street+', Suncrown. Fly through the signed arch beneath the upstairs windows.',
-    {x:p.x-sin(p.angle)*(l.w/2+(alley?3.1:5.61)),y:p.y,s:p.s-cos(p.angle)*(l.depth/2+4.83),heading:p.angle},'shop');
+    {x:x+approach,y:p.y,s:s-arrival,heading:p.angle},'shop');
    if(alley)stops.at(-1).bothFaces=true;
   }
   site('crownFork','Royal Road Fork','Suncrown',{x:374,s:354,y:17},'Follow the river to Plover Point, or take the inn road west to Saltglass Quay.',
    {x:374,s:379,y:18.7,heading:PI},'district');
-  for(const [i,[title,X,Z,Y]] of [['Royal Road',0,60,5],['Lion Gate',0,6,16],['Sun Court',0,-22,15],['Throne Room',0,-58,15],['Bell Lane',61,78,5],['Rose Gate',-57,0,12]].entries()){
+  for(const [i,[title,X,Z,Y]] of [['Royal Road',0,60,5],['Lion Gate',0,6,16],['Sun Court',0,-22,15],['Throne Room',0,-58,15],['Bell Lane',crownPlan.bells,crownPlan.parade-11,5],['Rose Gate',-57,0,12]].entries()){
    const p={x:x+X,s:s-Z,y:crownBase+Y};
    site('crownWalk'+i,title,'Suncrown',p,'Follow the street signs in the royal capital.',{...p,s:p.s-11,heading:0},'district');
   }
@@ -449,11 +463,12 @@ function streetPlan(X,Y,k,e,radar=false){
  }
  if(!z){
   const [x,s]=wonderSurvey[0][0];
-  rect(X(x-82),Y(s+83),k*164,k*83,'#dbc696');
+  const back=Y(s+crownPlan.curtain);
+  rect(X(x-82),back,k*164,k*crownPlan.curtain,'#dbc696');
   rect(X(x-30),Y(s+68),60*k,34*k,'#af6958');
   for(const d of [-1,1]){
-   line(X(x+d*82),Y(s),X(x+d*82),Y(s+83),ink,5*k);
-   line(X(x),Y(s+83),X(x+d*82),Y(s+83),ink,5*k);
+   line(X(x+d*82),Y(s),X(x+d*82),back,ink,5*k);
+   line(X(x),back,X(x+d*82),back,ink,5*k);
    line(X(x+9*d),Y(s),X(x+82*d),Y(s),ink,6*k);
    for(const n of [15,43,82])circle(X(x+n*d),Y(s),k*6.7,'#904942');
   }

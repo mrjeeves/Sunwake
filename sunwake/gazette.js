@@ -117,9 +117,16 @@ const bellPosts=gazette.map((places,id)=>{
  }[id];
  return {j,x,s,name,seed,trade,sign,request,reply};
 });
+// Suncrown street and building centres in castle coordinates. One survey
+// for the shop lots, flight approaches, paving, signs and map.
+const crownPlan={
+ rows:[14.1,27.8,47.6,60.6,73.6],cross:37.7,lane:29.1,
+ market:-56,bells:61,parade:84,palace:-73.7,curtain:91,
+ street:d=>d>0?'Sparrow Lane':'Foxglove Lane'
+};
 const pageSpots={
  castle:[0,16,0,'Follow the climbing road through the lion gate.'],
- market:[-47,5,61,'West of the royal road, fly between the striped stalls.'],
+ market:[crownPlan.market,5,61,'West of the royal road, fly between the striped stalls.'],
  dock:[62,36,46,'Rise to the gilded mailship at the east pier.'],
  library:[0,16,-56,'Cross the inner court and enter the great hall below the clock.'],
  garden:[-61,16,-45,'Look west of the keep under the pink trellises.'],
@@ -191,7 +198,8 @@ function wonderLand(r,x,s,h,warp){
    // A shoulder of the mountains, with rolling pasture beyond the walls.
    const edge=dist+(warp*.61+5*sin(.051*X+.03*Z))*ramp(122,176,dist);
    if(edge>=R)continue;
-   const rural=ramp(92,132,max(abs(X),abs(Z)));
+   // The station shops sit on the same level terrace as the parade.
+   const rural=ramp(92,132,max(abs(X),abs(Z)-11*ramp(80,91,Z)));
    const meadow=rural*(1.7*sin(.122*X+.037*Z)+1.58*cos(Z*.107-X*.019)+.26*warp);
    return mix(h,castleHill(X,Z)+meadow,ramp(R,126,edge));
   }
