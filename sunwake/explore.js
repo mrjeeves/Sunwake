@@ -1,16 +1,11 @@
-// Keep the world and old saves in chart coordinates. Flight speeds,
-// wing span, camera standoff and instrument readings use metres.
-// Survey coordinates and saved routes stay fixed. On the new scale a
-// sheet spans 16 cm. Use its real half-width for narrow passages.
-// One chart unit spans a little over six metres. Route coordinates,
- // railway timetables and model dimensions all stay in chart space.
+// Distances and speeds use the travel scale. The paper shares the
+// artists' scale with the residents (about 2.1 tall) and their furniture.
 const chartMetres=6.4,boardingSpeed=19.6,slowFlight=24,glideSpeed=81,sprintSpeed=130;
 // Only the pilot's toggle writes this preference. A saved zero means cruise.
 const prefersSlowFlight=()=>read('slowFlight',1)!==0;
 const swoopDuration=3.5,swoopCooldown=10;
 const rollDuration=.56,rollRest=.24,rollExtra=.6;
-const paperScale=.16/(2*1.081*chartMetres);
-const wingRadius=paperScale*1.081;
+const wingRadius=.10,paperScale=wingRadius/1.081;
 const metres=d=>round(d*chartMetres);
 function roamAim(x,y){
  const dead=(v,k)=>Math.sign(v)*pow(clamp((abs(v)-k)/(1-k)),1.23);
@@ -492,7 +487,7 @@ function roamStage(){
  // Leave the horizon level through a roll and preserve the pilot's zoom.
  const ride=paper&&!quiet?smooth(e.swoopView||0):0;
  const yaw=(paper?mix(paper.view,e.heading,ride):e.heading)+(g.bay?controls.look.orbit:0);
- const chase=g.bay?max(18.95-1.1*(e.detail||0),10.91*h/w)*controls.look.zoom:0;
+ const chase=g.bay?max(16.3-1.05*(e.detail||0),9.7*h/w)*controls.look.zoom:0;
  const seat=mix(1.34,1.94,ramp(1.2,.53,w/h));
  const reach=ride?chase*pow(seat/chase,ride):chase;
  const close=ride?(chase/reach-1)/(chase/seat-1):0;

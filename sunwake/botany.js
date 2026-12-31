@@ -85,6 +85,11 @@ function fieldStudy(T,sky,scene,camera){
     // One visibility weight per tier. Keep attachment points, flower
     // heads and the painted leaf contours fixed throughout the blend.
     opacity=k==6.&&brush.z!=7.?1.:tone.w;
+    if(herb){
+     float shelter=smoothstep(.25,.93,woodlandLight(root.xz+chartOffset).r);
+     if(k==5.)opacity*=1.-.91*shelter;
+     else w*=1.+.27*shelter;
+    }
     if(!herb)opacity*=1.-paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
     float flex=(k==6.?.5-position.y:position.y+.5);
     // Interpolate the radius before normalising. Normalising at the

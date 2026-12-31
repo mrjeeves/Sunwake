@@ -511,12 +511,14 @@ function highlands(T,sky,group,id){
    if(site.shape==='fir'){grove.firTree(xx,base,z,H,false);continue}
    const lean=sin(u*.85+v*.38)*.154*H,twist=cos(jitter*13)*.142*H;
    const rootX=xx+lean*.64,rootZ=z+twist*.44;
+   const raise=H*(.83+.44*treeHabits[kind][1]*treeHabits[kind][2]);
    if(id!==5){
     const trunk=jitter>.66?'#85594b':jitter>.24?'#684651':'#704c40';
-    grove.stem(xx,base-.28,z,rootX,base+H*.38,rootZ,H*.055,H*.03);
-    grove.stem(rootX,base+H*.374,rootZ,xx+lean,base+H*.857,z+twist,.031*H,.008*H);
-    trees.limb(xx,base-.28,z,H*.055,H*.03,H*.38+.28,trunk,6,rootX-xx,rootZ-z);
-    trees.limb(rootX,base+H*.374,rootZ,.031*H,.008*H,.483*H,trunk,5,lean*.36,twist*.56);
+    const fork=H*.38+raise;
+    grove.stem(xx,base-.28,z,rootX,base+fork,rootZ,H*.061,H*.03);
+    grove.stem(rootX,base+fork,rootZ,xx+lean,base+raise+H*.857,z+twist,.03*H,.008*H);
+    trees.limb(xx,base-.28,z,H*.061,H*.03,fork+.28,trunk,6,rootX-xx,rootZ-z);
+    trees.limb(rootX,base+fork,rootZ,.03*H,.008*H,.477*H,trunk,5,lean*.36,twist*.56);
     if(H>3.3)for(let j=0;j<3;j++){
      const theta=m*16+j*2.09,X=H*.084*sin(theta),Z=H*.084*cos(theta);
      trees.limb(xx+X,base-.106,z+Z,.037*H,.013*H,H*.216+.106,trunk,3,.33*lean-X,.24*twist-Z);
@@ -550,19 +552,21 @@ function highlands(T,sky,group,id){
     for(let k=0;k<4;k++){
      const q=m*13+k*2.41,reach=arm*H*(.93-.29*k*taper)*(.93+.29*sin(q+v));
      const ox=cos(q)*reach+lean*.36+wind*H*k*.19,oz=sin(q)*reach+twist*.56;
-     const Y=base+H*(mix(start,.87,k/3)+.049*sin(q+v));
+     const Y=base+raise+H*(mix(start,.87,k/3)+.049*sin(q+v));
      if(k<3){
-      const joint=H*(.272+.098*k+.046*cos(q)),f=clamp((joint/H-.38)*1.84,-.27,.45);
-      const X=rootX+f*lean,Z=rootZ+f*twist;
+      const joint=raise+H*(.272+.098*k+.046*cos(q)),fork=raise+.38*H;
+      const f=clamp((joint-fork)/(.477*H));
+      const X=joint<fork?mix(xx,rootX,joint/fork):rootX+.36*f*lean;
+      const Z=joint<fork?mix(z,rootZ,joint/fork):rootZ+.56*f*twist;
       trees.limb(X,base+joint,Z,H*(.021+.004*dx),.011,Y-base-joint,'#704952',4,rootX+ox-X,rootZ+oz-Z);
      }
-     const width=H*cap*(1.16+.21*sin(u+q))*spread;
+     const width=H*cap*(1.16+.21*sin(u+q))*spread*1.065;
      const height=H*(cap*tall)*(.96+.34*dx+.11*cos(q));
      const tone=k===0?paint[6]:kind==='cherry'?(id===7?'#cfb3ef':'#ef9ea4'):
        id===6&&k<3?'#67a046':leaf;
      grove.spray(rootX+ox,Y,rootZ+oz,width,height,tone,kind==='cherry'?7:k%2,false,null,leavesByName[kind]);
     }
-    if(id===3)grove.ivy(xx,base+H*.54,z,H*.69,H*.45);
+    if(id===3)grove.ivy(xx,base+raise+H*.54,z,H*.69,H*.45);
    }
    if(m>.84){
     const a=dx*.65,b=ds*.79,flora=underwood[id];

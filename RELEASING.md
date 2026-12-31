@@ -17,6 +17,7 @@ node qa/crossings.cjs
 node qa/mills.cjs
 node qa/platform.cjs
 node qa/edges.cjs
+node qa/horizon.cjs
 node qa/wren-bank.cjs bridges
 node qa/wren-bank.cjs
 node qa/wren-bank.cjs joinery
@@ -37,6 +38,8 @@ node qa/fleet-resume.cjs
 Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across the whole world. The phone profile emulates touch, viewport and pixel ratio on the local GPU. The resume test simulates AMS transport and save transfer. Check real devices separately.
 
 For woodland changes, add `PLOTS=1` to compare the actual detailed roots with the distant instance buffer in each zone. Set `SWOOP=1` and `N=255` to measure a complete dive and recovery at low and high altitude. Use `HD=1` for the desktop run and repeat with `TIER=2` and the phone profile. Include `TREELINE=1` with zone 6 to test late plot arrivals as well as the normal horizon fade.
+
+The horizon test freezes a Marigold view while sweeping the full adaptive draw range. Set `ZONES=0,1,2,3,4,5,6,7,8,9` to exercise every zone. It checks the rendered image, including a shoreline and overlapping crowns loaded in both orders. It also reverses the light on a distant tree to verify that the cast shadow moves while ground cover stays fixed.
 
 Set `HD=1` for a 1920 by 1080 desktop viewport. The canopy test reports median, 95th and 99th percentile times in milliseconds. The late count allows 0.3 ms of timer jitter above the 30 FPS budget. The test checks that distant tree roots match the planting grid, clear the tracks and include both narrow and wide crowns beyond 210 units in Marigold and Copper Woods. For repeatable views after streaming, set `ZONES=6`, `HD=1`, `SHOTS=1` and `VIEWS=6-meadow,6-margin,6-ridge`.
 

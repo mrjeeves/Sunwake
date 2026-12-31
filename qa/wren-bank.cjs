@@ -337,9 +337,9 @@ function rig(){
   for(const p of group){
    const h=(p.hi-p.lo)*.5,y=p.lo+h,x=p.x+h*p.dx,s=p.s+h*p.ds;
    const r=p.r+p.dr*h,hit={t:2};
-   sweepStem(p,x-r-2,s,y,2*r+4,0,0,hit,.052);
-   if(Math.abs(hit.t*(2*r+4)-1.948)>.00001||hit.x>=0)throw Error('Missed trunk '+id);
-   hit.t=2;sweepStem(p,x-r-2,s,p.hi+1,2*r+4,0,0,hit,.052);
+   sweepStem(p,x-r-2,s,y,2*r+4,0,0,hit,wingRadius);
+   if(Math.abs(hit.t*(2*r+4)-(2-wingRadius))>.00001||hit.x>=0)throw Error('Missed trunk '+id);
+   hit.t=2;sweepStem(p,x-r-2,s,p.hi+1,2*r+4,0,0,hit,wingRadius);
    if(hit.t<2)throw Error('Invisible wall over tree');
    swept++;
    if(r<.02||near>=12)continue;

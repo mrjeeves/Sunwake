@@ -78,6 +78,19 @@ function rig(){
     buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0}});
   g.gale=0;g.slip=1;syncWilds(e);
   for(let j=0;j<140;j++){time+=.05;e.chart.update(e);draw()}
+  const {glider}=world;
+  function span(){
+   const [a,b]=glider.tips.map((p,i)=>glider.sails[i].localToWorld(p.clone()));
+   const physical=a.distanceTo(b);
+   if(abs(physical-2*wingRadius)>.003||physical<.19||physical>.21)
+    throw Error('Paper no longer matches wing clearance or resident scale '+physical);
+   return abs(a.project(camera).x-b.project(camera).x)*camera.aspect/2;
+  }
+  const seated=span();
+  e.swoopView=0;draw();
+  const chase=span();
+  if(chase<.09||chase>.16||seated<4*chase)throw Error('Check chase framing '+[chase,seated]);
+  e.swoopView=1;draw();
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,n=floor(h*.63);
   const pixels=new Uint8Array(w*n*4),previous=pixels.slice();
   function sweep(legacy){
@@ -93,12 +106,12 @@ function rig(){
    if((camera.near<.1)!==legacy||gl.getError())throw Error('Invalid Swoop depth fixture');
    return changes/12;
   }
-  return {legacy:sweep(true),stable:sweep(false),area:w*n};
+  return {legacy:sweep(true),stable:sweep(false),area:w*n,chase,seated};
  };
 }
 (async()=>{
  const html=require('../sunwake/build.cjs')
-  .replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,sky,lightPass,camera};')
+  .replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,sky,lightPass,camera,glider};')
   .replace('const wingClip=', 'const wingClip=(window.clearance||1)*(')
   .replace('1.035*paperScale)):2.25;','1.035*paperScale)):2.25);')
   .replace('const clip=g.bay&&a.path.close','const clip=!window.legacy&&g.bay&&a.path.close')

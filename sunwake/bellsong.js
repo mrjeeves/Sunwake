@@ -452,7 +452,7 @@ function* growBellsong(T,sky,scene,camera){
   const yew=style===1,amber=style===2,rose=style===3;
   const bark=yew?'#936254':old?'#694443':'#694947';
   const W=H*(old?.064:.039),lean=(r()-.5)*H*.25;
-  const trunk=base.clone().add(V(lean*.66,H*(.235+.19*r()),sin(a)*H*.069));
+  const trunk=base.clone().add(V(lean*.66,H*(1.01+.19*r()),sin(a)*H*.069));
   const shoulder=base.clone().lerp(trunk,.55).add(V(-W*.5,.02,W*.43));
   root.stems.push(...base.toArray(),...shoulder.toArray(),1.36*W,.9*W,
    ...shoulder.toArray(),...trunk.toArray(),.9*W,.71*W);
@@ -474,13 +474,13 @@ function* growBellsong(T,sky,scene,camera){
   for(let j=0;j<heads;j++){
    const angle=a+j*2.4+.31*r(),reach=(.13+.34*r())*H*(yew?.57:1);
    const x=cos(angle)*reach,z=sin(angle)*reach;
-   const end=base.clone().add(V(lean+x,H*(j?.52+.42*r():1),z));
+   const end=base.clone().add(V(lean+x,H*(j?1.56+.42*r():2.04),z));
    if(abs(end.x+44-bellBend(-end.z-392))<3.6)end.y=max(end.y,bellLevel(t)+6.2);
    const knee=trunk.clone().lerp(end,.34).add(V(x*.34,(r()-.51)*.2*H,-.18*z));
    const wrist=trunk.clone().lerp(end,.78).add(V(-.13*x,.014*H,.13*z));
    const R=W*(j?.39+.19*r():.68);
    tube([trunk.clone().lerp(shoulder,.095),knee,wrist,end],[R,R*.81,R*.44,.06*R],bark,old?9:5,old?7:5,.32);
-   const width=H*(yew?.126:.184)*(.92+.45*r());
+   const width=H*(yew?.126:.184)*(.92+.45*r())*1.065;
    instance(crowns,end,width,width*(yew?1.79:1.09),1+floor(3*r()),colours[2],1);
    for(let k=0;k<(old?5:3);k++){
     const join=k===0?knee:wrist,theta=angle+k*2.4+r()*.86,d=width*(.57+.93*r());

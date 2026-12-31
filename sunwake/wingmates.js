@@ -210,8 +210,8 @@ function crewMenu(){
  }
 }
 $('#wingmates').onclick=crewMenu;
-// Use one projection for the crew label and its paper model. A real 16 cm
-// sheet is already subpixel at 122 m. Enlarge only the rendered copy as
+// Use one projection for the crew label and its paper model. At long
+// range the paper becomes subpixel. Enlarge only the rendered copy as
 // the wings shrink, leaving room coordinates and formation distances alone.
 const crewRange=200;
 function flightPartners(T,scene,sky,camera){

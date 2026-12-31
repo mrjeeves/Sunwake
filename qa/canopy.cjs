@@ -180,7 +180,7 @@ function rig(){
  // recovers coverage after the actual atlas, fog, depth and blend operations.
  window.checkTreeline=()=>{
   const T=window.THREE,tree=scene.getObjectByName('Garden ridge'),tier=sky.quality;
-  const view=new T.OrthographicCamera(-6,6,9,-3,.1,500),patch=new T.Scene();
+  const view=new T.OrthographicCamera(-10,10,17,-3,.1,500),patch=new T.Scene();
   const geo=new T.InstancedBufferGeometry(),offset=U.chartOffset.value;
   geo.setAttribute('position',tree.geometry.attributes.position.clone());
   geo.setIndex(tree.geometry.index.clone());
@@ -189,19 +189,16 @@ function rig(){
   geo.setAttribute('plantedAt',new T.InstancedBufferAttribute(new Float32Array([-2,-2]),1));
   geo.setAttribute('hue',new T.InstancedBufferAttribute(new Float32Array([.2,.5,.1,1.62,.3,.4,.2,1.62]),4));
   geo.instanceCount=1;
-  const sample=new T.Mesh(geo,tree.material),target=new T.WebGLRenderTarget(48,48);
+  const sample=new T.Mesh(geo,tree.material),target=new T.WebGLRenderTarget(80,80);
   sample.frustumCulled=false;patch.add(sample);patch.background=new T.Color();
-  const rim=scene.getObjectByName('Garden ridge fade');
-  if(rim.geometry!==tree.geometry)throw Error('Duplicate treeline buffer');
-  const fade=new T.Mesh(geo,rim.material);
-  fade.frustumCulled=false;fade.renderOrder=1;patch.add(fade);
-  const dark=new Uint8Array(48*48*4),light=dark.slice();
+  if(tree.material.depthWrite||tree.renderOrder<=sky.sea.renderOrder)throw Error('Unstable canopy compositing');
+  const dark=new Uint8Array(80*80*4),light=dark.slice();
   function measure(d,x=0){
    root.setX(0,offset.x+x);root.needsUpdate=true;view.position.set(x,0,d);
    for(const bytes of [dark,light]){
     patch.background.setHex(bytes===dark?0:0xffffff);
     info.reset();r.setRenderTarget(target);r.render(patch,view);
-    r.readRenderTargetPixels(target,0,0,48,48,bytes);
+    r.readRenderTargetPixels(target,0,0,80,80,bytes);
    }
    r.setRenderTarget(null);
    let peak=0,area=0,mass=0;
@@ -233,7 +230,7 @@ function rig(){
      for(let k=0;k<geo.instanceCount;k++)seen.add(key(roots.getX(k),roots.getZ(k)));
      for(const data of loaded)for(let i=0;i<data.length;i+=8){
       const x=data[i],z=data[i+2];
-      point.set(x-offset.x,data[i+1]+data[i+3]*.72-1.4,z-offset.y);
+      point.set(x-offset.x,data[i+1]+data[i+3]*1.49-1.4,z-offset.y);
       const d=point.distanceToSquared(eye);
       if(d<156**2||d>(edge.value-24)**2)continue;
       point.applyMatrix4(clip);
@@ -290,10 +287,12 @@ function rig(){
    // Peak alpha alone misses a tree growing from a speck to full size.
    const widths=samples.map(m=>round(100*m.area/full.area));
    const cover=samples.map(m=>round(100*m.mass/full.mass));
-   // Submit the fading tree first. It mustn't punch a transparent hole
-   // through the mature silhouette behind it when depth testing is on.
+   // Reproduce the back-to-front order of the live forest batch. The
+   // horizon test separately verifies ordering for either arrival order.
+   root.setZ(0,offset.y-58);root.setZ(1,offset.y);
    geo.instanceCount=2;
    const overlap=Array.from({length:51},(_,i)=>round(100*measure(111+i).mass/full.mass));
+   root.setZ(0,offset.y);root.setZ(1,offset.y-58);
    geo.instanceCount=1;
    if(min(...overlap)<98)throw Error('Tree hidden behind a fading crown '+overlap);
    const partial=samples.findIndex(m=>m.peak>=74);

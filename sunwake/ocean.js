@@ -37,6 +37,8 @@ function seaLight(T,camera){
  U.previousSun={value:new T.Matrix4()};
  U.shadowMix={value:1};
  U.paperDistance={value:1};
+ U.forestPage={value:null};
+ U.forestGrid={value:new T.Vector3()};
  const common=`
  uniform vec4 wish;
  uniform vec3 wishInk;
@@ -591,7 +593,9 @@ function seaLight(T,camera){
  surface.setAttribute('position',new T.Float32BufferAttribute([-540,0,530,540,0,530,540,0,-530,-540,0,-530],3));
  surface.setIndex([0,1,2,0,2,3]);
  const sea=new T.Mesh(surface,water),skyDome=new T.Mesh(new T.PlaneGeometry(2,2),sky);
- skyDome.frustumCulled=false;skyDome.renderOrder=-10;sea.renderOrder=1;
+ // Water must already be in the depth buffer when the far canopy blends
+ // over it. Otherwise a shoreline stays bare until a tree writes depth.
+ skyDome.frustumCulled=false;skyDome.renderOrder=-10;sea.renderOrder=.7;
  // Give rolling stock its own moving paint coordinates. Lighting keeps
  // the world sun and the shadows of the valley, never the cliff strata.
  function enamel(){

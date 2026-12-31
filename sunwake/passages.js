@@ -145,15 +145,15 @@ function sweepSpace(p,X,S,Y,dx,ds,dy,hit){
  if(max(Y,Y+dy)<p.min||min(Y,Y+dy)>p.max)return;
  const {c,n}=p,x=c*(X-p.cx)-n*(S-p.cs),z=-n*(X-p.cx)-c*(S-p.cs);
  const u=c*dx-n*ds,v=-n*dx-c*ds;
- const a=p.a+.052,b=p.b+.052;
+ const a=p.a+wingRadius,b=p.b+wingRadius;
  if(abs(x)>a+abs(u)||abs(z)>b+abs(v))return;
  if(!p.arch)return sweepSlab(p,x,z,Y,u,v,dy,a,b,p.lo,p.bottom,hit);
  const heights=p.arch,count=heights.length-1,w=2*p.a/count;
- const first=max(0,floor((min(x,x+u)+p.a-.052)/w));
- const last=min(count-1,floor((max(x,x+u)+p.a+.052)/w));
+ const first=max(0,floor((min(x,x+u)+p.a-wingRadius)/w));
+ const last=min(count-1,floor((max(x,x+u)+p.a+wingRadius)/w));
  for(let i=first;i<=last;i++){
   const l=heights[i],r=heights[i+1];
-  sweepSlab(p,x+p.a-(i+.5)*w,z,Y,u,v,dy,w*.5+.052,b,(l+r)*.5,(r-l)/w,hit);
+  sweepSlab(p,x+p.a-(i+.5)*w,z,Y,u,v,dy,w*.5+wingRadius,b,(l+r)*.5,(r-l)/w,hit);
  }
 }
 function sweepSlab(p,x,z,Y,u,v,dy,a,b,lo,bottom,hit){
@@ -249,7 +249,7 @@ function airContact(cells,x,s,y,dx,ds,dy,hit){
   const group=cells?.get(k);
   if(group)for(const p of group)sweepSpace(p,x,s,y,dx,ds,dy,hit);
   const trunks=cells?.trees?.get(k);
-  if(trunks)for(const p of trunks)sweepStem(p,x,s,y,dx,ds,dy,hit,.052);
+  if(trunks)for(const p of trunks)sweepStem(p,x,s,y,dx,ds,dy,hit,wingRadius);
  }
 }
 function clearPassage(e,prev,y,checkGround=false){

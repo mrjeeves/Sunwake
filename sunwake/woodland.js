@@ -1,15 +1,14 @@
 // At the far side of a valley a whole stand occupies a few dozen pixels.
-// Draw the crowns on the coarse terrain grid with the same ink as the last
-// individual tree layer. Only update the batch when a tile enters or leaves.
+// Draw crowns from back to front over the land and sea. Every tree stays
+// in this pass throughout its life, including at exactly 100% opacity.
 function ridgeForest(T,sky,scene){
  const ridgeEnd={value:0},apron={value:0},forestTime={value:0};
- const material=new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron,ridgeEnd,forestTime,edgePass:{value:false}},
+ const material=new T.ShaderMaterial({side:T.DoubleSide,depthWrite:false,
+  uniforms:{...sky.U,sprigs:sky.foliage.uniforms.sprigs,apron,ridgeEnd,forestTime},
   vertexShader:sky.common+`
    attribute vec4 stand,hue;
    attribute float plantedAt;
    uniform float apron,ridgeEnd,forestTime;
-   uniform bool edgePass;
    uniform vec2 chartOffset;
    varying vec3 tint,ridgeMist;
    varying vec2 st,uvTree;
@@ -28,24 +27,29 @@ function ridgeForest(T,sky,scene){
     float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
     float veil=smoothstep(0.,1.,entry)*ready;
     opacity=smoothstep(108.,155.,range+apron+14.*(rank-.5))*veil;
-    if(opacity<.005||(opacity<1.)!=edgePass){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(opacity<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=floor(hue.w),fir=1.-step(.5,abs(3.-kind));
-    // Only the outer horizon changes size. Start with a quiet silhouette
-    // and finish the last third of its growth over 66 world units.
-    float h=stand.w*mix(.64,1.,smoothstep(0.,.75,entry));
+    // Only the outer horizon changes size. Finish the last fifth of the
+    // growth before the tree reaches full opacity.
+    // Grow the silhouette inside a fixed footprint. Moving the edges of
+    // the quad itself used to switch whole rows of texels on at once.
+    // stand.w is the original crown envelope. The new height lives in
+    // the bole, not the width or the atlas painting of the leaves.
+    float h=stand.w*1.94,growth=mix(.8,1.,smoothstep(.08,.78,entry));
     vec2 right=normalize(vec2(-look.z,look.x)+.0001);
     float wide=.44+fract(hue.w);
     // Extend only the stem below the root into the lowered coarse terrain.
     // The crown keeps the same world height across the ground handoff.
     float stem=1.35*(1.-position.y);
     hub.y-=stem;
-    hub.xz+=right*position.x*h*wide;
+    hub.xz+=right*position.x*stand.w*wide*1.065;
     hub.y+=position.y*h;
     hub.xz+=look.xz*look.y*position.y*h*.84;
-    // The lower quarter carries a tapered stem. Conifers keep the
-    // downward branches already painted into their atlas cell.
-    uvTree=vec2(position.x,(position.y-stem/h-.22*(1.-fir))/(.78+.22*fir));
-    st=vec2((mod(kind,4.)+.5+position.x*.968)*.25,.51+uvTree.y*.48-.5*step(4.,kind));
+    // Grow from the crown centre. Raising a whole crown with the trunk
+    // would slide tall silhouettes through several pixels during the fade.
+    float crown=mix(.96,1.32,fir);
+    uvTree=vec2(position.x,(position.y-stem/h-1.)*1.94/crown+.5)/growth+vec2(0.,.5);
+    st=vec2((mod(kind,4.)+.5+uvTree.x*.968)*.25,.51+uvTree.y*.48-.5*step(4.,kind));
     sun=pow(max(0.,dot(look,sunDir)),8.);
     vec4 sky=valleyAir(d,hub.y,sun);
     float side=position.x*dot(right,sunDir.xz);
@@ -63,28 +67,24 @@ function ridgeForest(T,sky,scene){
    varying float sun,bloom,opacity;
    void main(){
     vec4 ink=texture2D(sprigs,st);
-    float cover=uvTree.y<0.?0.:smoothstep(.17,.41,ink.a);
-    if(cover<.995){
-     float below=max(-.3,uvTree.y);
-     float trunk=abs(uvTree.x-.048*(below+.28));
-     if(uvTree.y<=.49&&trunk<=.029-.036*below){
-      gl_FragColor=vec4(ridgeMist+tint*vec3(.68,.37,.46),opacity);
-      return;
-     }
-     if(cover<.025)discard;
-    }
+    vec2 aa=clamp(fwidth(uvTree),vec2(.015),vec2(.21));
+    vec2 border=.5-abs(uvTree-vec2(0.,.5));
+    vec2 bounds=smoothstep(vec2(0.),aa*.68,border);
+    float cover=bounds.x*bounds.y*smoothstep(.16,.42,ink.a);
+    // Integrate the narrow stem over a pixel rather than switching
+    // between a fully opaque trunk and a leaf at its centre.
+    float below=clamp(uvTree.y,-.3,.49);
+    float trunk=abs(uvTree.x-.048*(below+.28)),width=.029-.036*below;
+    float bark=clamp((width-trunk)/aa.x+.5,0.,min(1.,2.*width/aa.x));
+    bark*=(1.-smoothstep(.38,.49,uvTree.y))*(1.-cover);
+    float alpha=cover+bark;
+    if(alpha<.002)discard;
     ink.rgb/=max(.48,ink.a);
     vec3 flower=vec3(.49,.341,.33)*ink.b*bloom;
-    gl_FragColor=vec4(ridgeMist+tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower,opacity*cover);
+    vec3 leaf=tint*(.52+.83*ink.r+.22*sun+.23*ink.g)+flower;
+    gl_FragColor=vec4(ridgeMist+mix(leaf,tint*vec3(.68,.37,.46),bark/alpha),opacity*alpha);
    }`});
  softenGrass(T,material);
- // A translucent crown drawn first used to erase the woodland behind it
- // from the depth buffer. Draw solid trees first, then composite both fade
- // bands against that depth. Reuse one program, instance table and upload.
- const veil=new T.ShaderMaterial({side:T.DoubleSide,depthWrite:false,
-  uniforms:{...material.uniforms,edgePass:{value:true}},
-  vertexShader:material.vertexShader,fragmentShader:material.fragmentShader});
- softenGrass(T,veil);
  const colours=woodlots.map((forms,id)=>{
   const inks={};
   for(const form of new Set([...forms,'willow','cedar'])){
@@ -123,20 +123,26 @@ function ridgeForest(T,sky,scene){
   return geo;
  }
  const forest=new T.Mesh(ridgeGeometry(),material),sphere=new T.Sphere();
- const fringe=new T.Mesh(forest.geometry,veil);
- fringe.name='Garden ridge fade';fringe.renderOrder=.81;
- fringe.frustumCulled=false;forest.add(fringe);
  forest.name='Garden ridge';forest.renderOrder=.8;
  forest.frustumCulled=false;forest.visible=false;scene.add(forest);
- let table,arrival,count=0,dirty=false;
+ let table,arrival,bins,count=0,dirty=false;
+ // Counting sort avoids comparisons and per-tree allocations. Ordering by
+ // radius also makes a pan in place stable. Refresh after a short flight
+ // or a change of visible plots, and reuse the GPU buffer between updates.
+ const ends=new Uint32Array(8192),centre=new T.Vector3(),sortedAt=new T.Vector3();
  let lastTime;
  const selected=[];
  function gather(mesh,eye,frustum){
   const {ridge,boundingSphere}=mesh.geometry;
-  sphere.copy(boundingSphere).applyMatrix4(mesh.matrixWorld);sphere.radius+=18;
+  sphere.copy(boundingSphere).applyMatrix4(mesh.matrixWorld);sphere.radius+=36;
   if(!frustum.intersectsSphere(sphere))return;
   const d=(sphere.center.x-eye.x)**2+(sphere.center.z-eye.z)**2;
   if(d>(ridgeEnd.value+sphere.radius)**2)return;
+  if(!count){
+   const offset=sky.U.chartOffset.value;
+   centre.set(eye.x+offset.x,eye.y,eye.z+offset.y);
+   if(centre.distanceToSquared(sortedAt)>16)dirty=true;
+  }
   if(selected[count]!==ridge){selected[count]=ridge;dirty=true}
   count++;
  }
@@ -161,26 +167,101 @@ function ridgeForest(T,sky,scene){
    // needs a new binding even if a second view draws in the same frame.
    if(table){
     geo.dispose();
-    geo=fringe.geometry=forest.geometry=ridgeGeometry();
+    geo=forest.geometry=ridgeGeometry();
    }
    const floats=2**Math.ceil(Math.log2(max(8192,size)));
+   bins=new Uint16Array(floats/8);
    table=new T.InstancedInterleavedBuffer(new Float32Array(floats),8,1).setUsage(T.DynamicDrawUsage);
    arrival=new T.InstancedBufferAttribute(new Float32Array(floats/8),1).setUsage(T.DynamicDrawUsage);
    geo.setAttribute('plantedAt',arrival);
    geo.setAttribute('stand',new T.InterleavedBufferAttribute(table,4,0));
    geo.setAttribute('hue',new T.InterleavedBufferAttribute(table,4,4));
   }
-  let offset=0;
-  for(const data of selected){
-   table.array.set(data,offset);
-   arrival.array.fill(data.plantedAt,offset/8,(offset+data.length)/8);
-   offset+=data.length;
+  sortedAt.copy(centre);
+  const {x,y,z}=centre;
+  ends.fill(0);
+  let n=0;
+  for(const data of selected)for(let j=0;j<data.length;j+=8){
+   const dx=data[j]-x,dy=data[j+1]+1.49*data[j+3]-y,dz=data[j+2]-z;
+   const bin=min(ends.length-1,floor(16*sqrt(dx*dx+dy*dy+dz*dz)));
+   bins[n++]=bin;ends[bin]++;
   }
-  arrival.updateRange.offset=0;arrival.updateRange.count=offset/8;arrival.needsUpdate=true;
-  geo.instanceCount=offset/8;
-  table.updateRange.offset=0;table.updateRange.count=offset;table.needsUpdate=true;
+  let offset=0;
+  for(let j=ends.length-1;j>=0;j--){
+   const total=ends[j];ends[j]=offset;offset+=total;
+  }
+  n=0;
+  const out=table.array;
+  for(const data of selected)for(let j=0;j<data.length;j+=8){
+   const i=ends[bins[n++]]++,k=8*i;
+   arrival.array[i]=data.plantedAt;
+   for(let a=0;a<8;a++)out[k+a]=data[j+a];
+  }
+  arrival.updateRange.offset=0;arrival.updateRange.count=n;arrival.needsUpdate=true;
+  geo.instanceCount=n;
+  table.updateRange.offset=0;table.updateRange.count=size;table.needsUpdate=true;
  }
- return {plant,seed,gather,flush,ridgeEnd};
+ // One snapped two-channel page, independent of the view angle. The
+ // red wash is overhead cover and the green wash follows the sunlight.
+ // Reuse the sorted canopy upload and the short shadow refresh cadence.
+ const resolution=phonePlants?768:1024,span=800;
+ const page=new T.WebGLRenderTarget(resolution,resolution,{
+  format:T.RGBAFormat,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter
+ });
+ const grid=sky.U.forestGrid.value,stage=new T.Scene(),lens=new T.Camera();
+ sky.U.forestPage.value=page.texture;
+ for(const direct of [false,true]){
+  const stamp=new T.ShaderMaterial({
+   uniforms:{...sky.U,forestTime,ridgeEnd},depthTest:false,depthWrite:false,
+   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
+   vertexShader:`
+    attribute vec4 stand,hue;
+    attribute float plantedAt;
+    uniform float forestTime,ridgeEnd;
+    uniform vec3 forestGrid,sunDir;
+    varying vec2 uvShade;
+    varying float weight;
+    void main(){
+     vec2 delta=stand.xz-forestGrid.xy;
+     float rank=fract(dot(stand.xz,vec2(.754878,.56984)));
+     float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
+     weight=ready*smoothstep(0.,88.,ridgeEnd-24.*rank-length(delta));
+     float radius=max(.68,stand.w*(.44+fract(hue.w))*.64);
+     uvShade=vec2(position.x,position.y-.5)*2.;
+     vec2 p=uvShade*radius;
+     ${direct?`
+      vec2 ray=sunDir.xz/max(.51,sunDir.y);
+      float stretch=.43*stand.w;
+      // Use orthogonal axes so the shadow cannot fold over itself at dusk.
+      vec2 dir=normalize(sunDir.xz+vec2(.00001));
+      p=vec2(dir.y,-dir.x)*uvShade.x*radius+dir*uvShade.y*(radius+length(ray)*stretch)-ray*stand.w*1.37;
+     `:''}
+     gl_Position=vec4((delta+p)*forestGrid.z*2.,0.,1.);
+    }`,
+   fragmentShader:`
+    varying vec2 uvShade;
+    varying float weight;
+    void main(){
+     float density=weight*(1.-smoothstep(.025,1.,dot(uvShade,uvShade)));
+     gl_FragColor=vec4(vec2(${direct?'0.,.68':'.62,0.'})*density,0.,1.);
+    }`
+  });
+  const imprint=new T.Mesh(forest.geometry,stamp);
+  imprint.frustumCulled=false;stage.add(imprint);
+ }
+ const clear=new T.Color();
+ function cast(renderer,x,z){
+  if(!forest.visible){grid.z=0;return}
+  const offset=sky.U.chartOffset.value,step=span/resolution;
+  grid.set(round((x+offset.x)/step)*step,round((z+offset.y)/step)*step,1/span);
+  for(const mesh of stage.children)mesh.geometry=forest.geometry;
+  const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
+  renderer.getClearColor(clear);
+  renderer.setRenderTarget(page);renderer.setClearColor(0,0);
+  renderer.render(stage,lens);
+  renderer.setClearColor(clear,alpha);renderer.setRenderTarget(old);
+ }
+ return {plant,seed,gather,flush,ridgeEnd,cast};
 }
 
 // Static wood uses one indexed mesh per terrain tile. Keeping actual
@@ -389,11 +470,14 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
  const spray=(x,y,z,w,h,col,kind=1)=>grove.spray(x,y,z,w,h,col,cherry?7:kind,false,null,style);
  const tones=crownInks(id,form);
  const bark=pale?'#dcccb4':weeping?'#574346':cherry?'#673947':pine?'#704542':r()>.52?'#704244':'#533946';
- const width=girth*H*(.87+.39*r());
+ // Keep the planted footprint and the crown's depth. Spend the extra
+ // height below the fork, leaving the lower roots on the bank.
+ const lift=H*(1+.29*spread*tall);
+ const width=girth*H*(.99+.39*r());
  const bend=(spire?.07:pine?.19:id===4?.32:.14)*H,turn=.55+r()*.84;
  const trunk=(t)=>{
   const swing=bend*(sin(4.8*t+turn)-sin(turn))*.35;
-  return [x+t*bend*(inward+.48*cos(phase))+swing,y+t*H,z+t*bend*.79*sin(phase)-.64*swing];
+  return [x+t*bend*(inward+.48*cos(phase))+swing,y+t*H+lift*min(1,t/.57),z+t*bend*.79*sin(phase)-.64*swing];
  };
  const moisture=id===4?0:id===3||id===8||id===5?1:.79;
  const twig=(u,v,a,c,N=4,col=bark)=>b.limb(...u,a,c,v[1]-u[1],col,N,v[0]-u[0],v[2]-u[2],moisture*clamp(1-(u[1]-y)*.46));
@@ -407,7 +491,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   twig(last,next,radius(p),radius(t),hero?10:5);last=next;
  }
  if(hero||(!spire&&H>6)){
-  const foot=trunk(.157);
+   const foot=trunk(.157/(1+lift/(H*.57)));
   for(let j=0;j<(hero?6:3);j++){
    const a=j*2.4+phase,l=width*(1.89+1.97*r());
    const start=[x+l*cos(a),y-.19,z+l*sin(a)];
@@ -480,10 +564,10 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   const height=mix(start,.985,t);
   const joint=height-(hero?.248:.195)+.064*r();
   const p=trunk(joint),hub=trunk(height);
-  const reachK=reach*(1-taper*t)*(.75+.48*r())*H;
+  const reachK=reach*(1-taper*t)*(.75+.48*r())*H*1.065;
   const X=reachK*cos(a)+sweep*t*H,Z=reachK*sin(a),h=H*(height+.065*(r()-.5));
-  const end=[hub[0]+X,y+h,hub[2]+Z];
-  const d=H*spread*(.88+.31*r())*(1-.43*taper*t)*(hero?.79:1);
+  const end=[hub[0]+X,y+h+lift,hub[2]+Z];
+  const d=H*spread*(.88+.31*r())*(1-.43*taper*t)*(hero?.84:1.065);
   if(aisle)arch(end,d*.41,d*tall*.39);
   const elbow=[mix(p[0],end[0],.53)+Z*.2,mix(p[1],end[1],pine?.83:.44),mix(p[2],end[2],.53)-X*.18];
   if(hero){

@@ -129,6 +129,7 @@ function makeWorld(){
   blendTime=valid&&centre.distanceToSquared(shadowTarget)<18*18&&lightAxis.dot(sunDir)>.999?
    (.095+.038*sky.quality)*.83:0;
   centre.copy(shadowTarget);lightAxis.copy(sunDir);
+  sky.ridges?.cast(renderer,at.x,-at.s);
   const last=shadow;shadow=history;history=last;
   U.previousSun.value.copy(U.shadowVP.value);
   U.shadowMap1.value=blendTime?history.depthTexture:shadow.depthTexture;

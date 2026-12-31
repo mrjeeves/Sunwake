@@ -296,6 +296,13 @@ function reliefPaint(T,U,common){
 
 
     float shade=mix(.92,occlusion(wp+base*.129+light*.079),smoothstep(-.15,.31,dot(base,light)));
+    vec2 canopy=woodlandLight(q.xz);
+    float shelter=smoothstep(.26,.94,canopy.r+.14*filigree);
+    // A soft projection takes over where the fine, perforated depth
+    // page runs out. Avoid darkening the same shadow twice.
+    vec3 clip=abs((shadowVP*vec4(wp,1.)).xyz);
+    float beyond=smoothstep(.66,.99,max(clip.x,max(clip.y,clip.z)));
+    shade=max(shade,shadowFade*beyond*canopy.g*(.61+.16*dust));
     float shadowCloud=texture2D(plate,(q.xz+q.y*vec2(.1,1.)+clock*vec2(.6,.14))*.0034).g;
     float shaft=smoothstep(.276,.595,shadowCloud);
     float direct=(1.-shade)*(.66+.34*shaft);
@@ -482,7 +489,7 @@ function reliefPaint(T,U,common){
     float ledge=(1.-turf)*(1.-snow)*smoothstep(.45,.58,face.b+.17*(chips.b-.5));
     col+=vec3(.094,.066,.057)*ledge*sun;
     float meadow=max(turf,smoothstep(.64,.9,base.y)*.93)*summerBank
-     *(1.-smoothstep(26.,42.,treeline))*(1.-beach)*(1.-paving);
+     *(1.-smoothstep(26.,42.,treeline))*(1.-beach)*(1.-paving)*(1.-.94*shelter);
     float flowers=0.;
     vec3 blossom=vec3(0.);
     if(meadow>.005){
@@ -525,6 +532,20 @@ function reliefPaint(T,U,common){
      flowers=meadow*coverage*(.54+.46*bank)*smoothstep(10.,31.,dist)*(1.-smoothstep(199.,304.,dist));
      float dye=smoothstep(.38,.65,.44*streak+.32*foldHue+.24*hill.r);
      blossom=mix(petalA,petalB,dye)*(.83+.59*sun)+vec3(.115,.097,.069);
+    }
+    // Let the meadow give way to moss, humus and fallen leaves in the
+    // lee of a stand. Keep snow, salt, rock and paved roads exposed.
+    float woodBed=shelter*turf*(1.-snow)*(1.-beach)*(1.-paving)*(1.-desert);
+    if(woodBed>.005){
+     vec3 humus=vec3(.298,.187,.125)*(.78+.41*face.g+.39*filigree);
+     vec3 velvet=darkSward*vec3(.61,.79,.58)+vec3(.032,.061,.049);
+     vec3 bed=mix(humus,velvet,smoothstep(.26,.69,colony+.23*runoff+.21*dust));
+     if(dist<55.){
+      vec4 litter=texture2D(ivyPage,q.xz*.48+vec2(dust,filigree)*.04);
+      vec3 fallen=mix(litter.rgb,petalA*vec3(.87,.62,.37),.42);
+      bed=mix(bed,fallen,litter.a*.56*(1.-smoothstep(16.,55.,dist)));
+     }
+     col=mix(col,bed*(sky*(.69-.17*shade)+.8*key)+bounce,.85*woodBed);
     }
     // Damp pockets below the canopy track the seams in the rock.
     // Reuse the erosion field and grain so this costs no new textures.

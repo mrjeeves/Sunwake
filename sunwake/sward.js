@@ -165,6 +165,13 @@ function grassTrail(T,U,ground=localGround){
  };
 }
 const grassAir=`
+ uniform sampler2D forestPage;
+ uniform vec3 forestGrid;
+ vec2 woodlandLight(vec2 survey){
+  if(forestGrid.z==0.)return vec2(0.);
+  vec2 p=(survey-forestGrid.xy)*forestGrid.z;
+  return texture2D(forestPage,p+.5).rg*(1.-smoothstep(.435,.495,max(abs(p.x),abs(p.y))));
+ }
  uniform sampler2D grassWake;
  uniform vec3 wakeCentre;
  vec3 grassPrint(vec3 root){
@@ -337,6 +344,14 @@ function meadowBlades(T,sky,scene,batches){
     float field=n(local*.29)+.47*n(local*.84);
     float stand=fract(root.z+age);
     float growth=root.w<0.?roadsideGrowth(foot,field,stand,fine):1.;
+    // Sun flecks move. Colonies do not. Use the overhead cover, never
+    // the travelling cast shadow, to keep the meadow out of deep woods.
+    float shadeBed=smoothstep(.27,.96,woodlandLight(local).r+.17*(field-.68));
+    float shadeLoss=clover?.78-.56*smoothstep(.68,.99,field):.60+.25*smoothstep(.42,.93,field);
+    if(fract(stand*17.31+root.z)<shadeLoss*shadeBed){
+     gl_Position=vec4(0.,0.,2.,1.);return;
+    }
+    growth*=1.-shadeBed*(clover?.36:.42);
     // Scatter the last tufts across the sand by root, never by tile.
     growth*=smoothstep(.17,.84,ground+.27*(field-.69)+.13*(stand-.5));
     if(fade<.006||growth<.096+.24*fract(stand*7.43)+(clover?.13:0.)){
@@ -406,6 +421,7 @@ function meadowBlades(T,sky,scene,batches){
     if(tone.w==3.||tone.w==8.)leaf=mix(leaf,vec3(.086,.564,.321),.36);
     if(tone.w==1.)leaf=mix(leaf,vec3(.87,.443,.108),.34);
     if(tone.w==5.||tone.w==7.)leaf=mix(leaf,vec3(.291,.242,.62),.42);
+    leaf=mix(leaf,leaf*vec3(.54,.78,.84)+vec3(.018,.034,.053),shadeBed);
     float farBlade=smoothstep(7.,32.,dist);
     // The waxier blue-green blades grow in cooler pockets. A warm
     // fringe on scattered older stems picks out the sunlit drifts.

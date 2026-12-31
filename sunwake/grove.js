@@ -328,17 +328,18 @@ function woodland(T,light,book,b,seed,alpine=false){
   bush(x,y-.12,z,s*(alpine?.287:.414),cold?grass:flourish>.1?'#7fa147':'#408967',flourish>.8?7:1);
  }
  function firTree(x,y,z,h,snow,near=false){
-  stem(x,y-.29,z,x,y+.97*h,z,h*.039,h*.009);
+  const lift=.66*h;
+  stem(x,y-.29,z,x,y+1.94*h,z,h*.046,h*.009);
   const tint=snow?(r()>.37?'#497e91':'#38587e'):r()>.46?'#195650':'#305f59';
-  const radius=h*(.212+.107*r());
-  b.limb(x,y-.29,z,h*.039,h*.009,.97*h+.29,'#483440',6,0,0,.44);
+  const radius=h*(.212+.107*r())*1.065;
+  b.limb(x,y-.29,z,h*.046,h*.009,1.94*h+.29,'#483440',6,0,0,.44);
   // Keep a deep evergreen core under the snowy upper tiers. Sweep
   // the larger branches away from the trunk in staggered whorls.
   const mature=near&&alpine&&h>5;
-  spray(x,y+.52*h,z,radius*(mature?1.71:2.18),h*1.082,tint,3,true);
+  spray(x,y+lift+.52*h*1.32,z,radius*(mature?1.71:2.18),h*1.082*1.32,tint,3,true);
   if(mature){
    for(let j=0;j<10;j++){
-    const t=j/10,a=x*.47+z*.83+2.4*j,dy=h*(.33+.55*t);
+    const t=j/10,a=x*.47+z*.83+2.4*j,dy=lift+1.32*h*(.33+.55*t);
     const len=radius*(.85-.64*t)*(.91+.13*sin(a));
     const dx=cos(a)*len,dz=sin(a)*len;
     b.limb(x,y+dy,z,h*.014,.018,-.27*len,'#553942',4,dx,dz);
@@ -354,31 +355,31 @@ function woodland(T,light,book,b,seed,alpine=false){
   const pine=(!pink&&!autumn&&r()<(book.landmark==='beacon'?.571:.31));
   const tint=boughs[floor(r()*3)],lean=(r()-.5)*.165*h;
   if(!near){
-   stem(x,y-.18,z,x+lean,y+.79*h,z,h*.053,h*.013);
-   b.limb(x,y-.18,z,.053*h,.013*h,h*.79+.18,bark,6,lean);
-   if(pine)spray(x+lean,y+h*.52,z,h*(.42+r()*.34),h*1.09,tint,3);
-   else spray(x+lean,y+h*.624,z,h*1.14,h*.916,tint,pink?7:1);
+   stem(x,y-.18,z,x+lean,y+1.79*h,z,h*.057,h*.013);
+   b.limb(x,y-.18,z,.057*h,.013*h,h*1.79+.18,bark,6,lean);
+   if(pine)spray(x+lean,y+h*1.38,z,h*(.45+r()*.36),h*1.39,tint,3);
+   else spray(x+lean,y+h*1.624,z,h*1.21,h*.916,tint,pink?7:1);
    return;
   }
   const angle=r()*TAU;
   const style=pink?3:autumn?(lean>0?4:10):[0,6,11,12][floor(angle*4/TAU)];
-  b.limb(x,y-h*.035,z,h*.051,h*.021,h*.593,bark,6,lean);
-  stem(x,y-h*.035,z,x+lean,y+h*.558,z,h*.051,h*.021);
+  b.limb(x,y-h*.035,z,h*.057,h*.021,h*1.593,bark,6,lean);
+  stem(x,y-h*.035,z,x+lean,y+h*1.558,z,h*.057,h*.021);
   for(let i=0;i<3;i++){
    const a=angle+i*TAU/3;
    b.limb(x+cos(a)*h*.084,y-.032,z+sin(a)*h*.084,h*.044,.012,h*(.186+.009*i),bark,5,-cos(a)*h*.082,-sin(a)*h*.082);
   }
   if(pine){
-   b.limb(x+lean,y+h*.55,z,h*.024,.006,h*.416,bark,5);
-   stem(x+lean,y+h*.55,z,x+lean,y+h*.966,z,h*.024,.006);
-   spray(x+lean,y+h*.565,z,h*.789,h*1.14,tint,3,true);
+   b.limb(x+lean,y+h*1.55,z,h*.024,.006,h*.416,bark,5);
+   stem(x+lean,y+h*1.55,z,x+lean,y+h*1.966,z,h*.024,.006);
+   spray(x+lean,y+h*1.412,z,h*.84,h*1.43,tint,3,true);
    for(let k=0;k<28;k++)r();
   }else{
    for(let k=0;k<8;k++){
     const a=angle+2.4*k,l=h*(.21+.171*r())*(1-.079*k);
     const xx=x+lean+cos(a)*l,zz=z+sin(a)*l;
-    const H=h*(.527+.051*k+.051*r()),w=h*(.379+.159*r());
-    const joint=h*(.264+.024*k),offset=lean*(joint/h+.035)/.593;
+    const H=h*(1.527+.051*k+.051*r()),w=h*(.379+.159*r())*1.065;
+    const joint=h*(1.264+.024*k),offset=lean*(joint/h+.035)/1.593;
     b.limb(x+offset,y+joint,z,h*.031,h*.01,H-joint,bark,5,xx-x-offset,zz-z);
     spray(xx,y+H,zz,w*1.232,w,pink?boughs[k<3?0:k<6?1:2]:k<4?boughs[0]:tint,pink?7:k%2,false,null,style);
     spray(xx+.19*w*cos(a),y+H+.183*w,zz+.151*w*sin(a),w*.848,w*.591,tint,pink?7:1,false,null,style);
