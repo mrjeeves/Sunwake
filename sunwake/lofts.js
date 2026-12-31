@@ -276,8 +276,8 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
    for(const s of [-1,1]){
     const p=at(side*A,0,s*span);
     shell?.block(d*side*A,s*span,.212,.212,base,base+H-1.01);
-    trim.drum(...p,.106,.099,H-1.01,wood,6);
-    p[1]+=H-1.41;trim.drum(...p,.13,.13,.107,oak,6);
+    trim.post(...p,.106,.099,H-1.01,wood,8);
+    p[1]+=H-1.41;trim.brass(...p,.13,.13,.107,oak,6);
    }
    if(side>0||!frontage.width){
     const pearl=(a,k)=>at(side*(A+.128),H-.22+k,a);
@@ -289,14 +289,16 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
   if(side<0){
    const {seam,edge,hem}=frontage;
    const reach=1.74+(plan.trade===1?.31:0); // Shelter the full projecting sign and its arm.
+   const bolt=landHash(seed,variant);
    const sail=(i,t)=>at(side*(A+mix(.16,reach,t)),mix(seam,edge,t),(i-4)*width/8);
    for(let i=0;i<8;i++){
     const color=plan.cloth?i%2?paper:awning:i===0||i===7?accent:awning;
-    trim.quad(sail(i,0),sail(i,1),sail(i+1,1),sail(i+1,0),color);
+    const exposure=.8*bolt+.2*landHash(seed,i);
+    trim.canvas(sail(i,0),sail(i+1,0),sail(i+1,1),sail(i,1),color,exposure);
     const drop=(q,h)=>at(side*(A+reach+.054*h),edge-h,(i+q-4)*width/8);
     for(let j=0;j<4;j++){
      const scallop=q=>drop(q,(edge-hem)*.5*(1+sqrt(max(0,1-(2*q-1)**2))));
-     trim.quad(drop(j/4,0),drop((j+1)/4,0),scallop((j+1)/4),scallop(j/4),color,.89);
+     trim.hem(drop(j/4,0),drop((j+1)/4,0),scallop((j+1)/4),scallop(j/4),color,exposure,j/4,(j+1)/4);
     }
    }
   }

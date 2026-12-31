@@ -89,6 +89,8 @@ The organs check visits all six wind organs and traces through the reeds, hoods 
 
 The platform test checks the clocks, countdowns and roof geometry. It compares both gable ends and the ceiling with the flight collision surfaces at Honeycomb and Marigold Post, including clearance under the eaves. It also checks the timber, brass, cabinet panels and parcel wrapping on the rendered meshes. Inspect the platform, parcels, counter and boarding views for material seams and lamp clearance. Run it with `MOBILE=1` for a phone viewport with reduced motion.
 
+For Apricot Arcade, run the canopy test with `ZONES=0`, `SHOTS=1`, `ARCADE=1` and `VIEWS=0-market,0-evening,0-aisle,0-lamps,0-canvas,0-counter,0-pennants`. The aisle view checks clearance, cloth and fruit materials, variation between panels and the three channels of the weather texture. Add `BENCH=1` to time a flight along the stalls after warmup.
+
 ## Prepare the AMS release
 
 Increase `version` in `sunwake-ams.json`. Replace X.Y.Z with that version and use a new output filename. The only game file inside the package is the self-contained page.

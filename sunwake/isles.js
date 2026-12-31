@@ -83,6 +83,22 @@ function facets(T,soft=false,packed=soft){
   used+=9;
  }
  function quad(a,b,d,e,col,f=1){tri(a,b,d,col,f);tri(d,e,a,col,f)}
+ // The first two detail bytes follow the cut piece through a plot rotation.
+ // A bolt shares one exposure and print offset, even across curved panels.
+ function cloth(kind,a,b,c,d,col,bolt,u=0,U=1,v=0,V=1){
+  const previous=wall;
+  let j=used/3*4;
+  wall=kind;
+  if(d)quad(a,b,c,d,col);else tri(a,b,c,col);
+  wall=previous;
+  bevel??=new Uint8Array(vertices.length/3*4);
+  const age=round(255*bolt),phase=(age*73+41)%256;
+  for(const k of d?[0,1,2,2,3,0]:[0,1,2]){
+   bevel[j++]=round(255*(!d&&k===2?.5:k===1||k===2?U:u));
+   bevel[j++]=round(255*(k>=2?V:v));
+   bevel[j++]=age;bevel[j++]=phase;
+  }
+ }
  // Pack each corner's offset from the centreline into the existing
  // detail bytes. Width is in millimetres. No separate cable draw.
  function cable(a,c,w,col){
@@ -297,6 +313,8 @@ function facets(T,soft=false,packed=soft){
   wall=9;drum(...args);wall=previous;
  }
  return {shell,polish,bank,ember,wash,tri,quad,cable,inlay,box,drum,limb,stone,mesh,masonry,plot,panel,
+  canvas:(...p)=>cloth(96,...p),hem:(...p)=>cloth(98,...p),
+  pennant:(a,b,c,col,bolt)=>cloth(97,a,b,c,null,col,bolt),
   post:(...p)=>fitting(19,...p),brass:(...p)=>fitting(89,...p),satin:(...p)=>fitting(90,...p),
   glass:(...p)=>turned(86,...p),hood:(...p)=>turned(87,...p),ceramic:(...p)=>turned(88,...p)};
 }

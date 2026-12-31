@@ -440,6 +440,37 @@ function rig(){
   }
   throw Error('No shallow bank found');
  };
+ window.checkArcade=()=>{
+  const [x,s]=wonderSurvey[0][0];
+  const court=scene.children.find(o=>o.isGroup&&o.position.x===x&&o.position.z===-s&&o.position.y===crownBase);
+  const stone=court?.children.find(o=>o.material===sky.rock&&o.userData.noMirror);
+  if(!stone)throw Error('Missing Apricot Arcade');
+  const {position:p,masonry:m,bevel:b}=stone.geometry.attributes,ages=new Set();
+  let roofs=0,hems=0,flags=0,fruit=0;
+  for(let i=0;i<p.count;i++){
+   const kind=m.getX(i);
+   if(kind<96)continue;
+   const x=p.getX(i),z=p.getZ(i);
+   if(z<13||z>81||x< -56||x> -41.2)continue;
+   if(kind===97)flags++;
+   if(kind===99)fruit++;
+   if((kind===96||kind===98)&&p.getY(i)<7){
+    if(x> -41.5||(x> -49.78&&x< -45.29))throw Error('Stall across the lane or shop front');
+    if(kind===96)roofs++;else hems++;
+    ages.add(b.array[i*4+2]);
+   }
+  }
+  if(roofs!==12*8*3*6||hems!==12*8*4*6||flags!==6*7*3||!fruit||ages.size<12)
+   throw Error('Missing market finishes '+[roofs,hems,flags,fruit,ages.size]);
+  const {width,height,depth,data}=sky.rock.uniforms.paintBook.value.image;
+  if(width<256||depth<29)throw Error('Missing weather plate');
+  let dark=255,light=0,rain=0,cracks=0;
+  for(let i=width*height*4*28;i<width*height*4*29;i+=4){
+   dark=min(dark,data[i]);light=max(light,data[i]);rain=max(rain,data[i+1]);cracks=max(cracks,data[i+2]);
+  }
+  if(light-dark<35||rain<128||cracks<64)throw Error('Empty wear channel '+[light-dark,rain,cracks]);
+  return {roofs,hems,flags,fruit,ages:ages.size,width};
+ };
  window.checkCourt=()=>{
   const [x,s]=wonderSurvey[0][0];
   const court=scene.children.find(o=>o.isGroup&&o.position.x===x&&o.position.z===-s&&o.position.y===crownBase);
@@ -783,8 +814,8 @@ function rig(){
     if(!o)return {missing:true};
     heading=o.side*1.18;x=o.X-side*sin(heading);s=o.S-side*cos(heading);
     y=max(localGround(id,x,s)+.78,o.height+alt);
-   }else if(orbit==='court'||orbit==='bell'){
-    if(orbit==='bell')g.N=1;
+   }else if(orbit==='court'||orbit==='bell'||orbit==='day'){
+    if(orbit!=='court')g.N=orbit==='bell'?1:0;
     const [X,S]=wonderSurvey[0][0];
     x=X+side;s=S+d;y=crownBase+alt;heading=turn;
    }else if(orbit==='shore'||orbit==='dusk'){
@@ -900,6 +931,11 @@ function rig(){
       ['eaves',-39,16,.28,1.29,10,'court'],['bazaar',-37,8,.07,.31,-49,'court'],
       ['soffit',-39,13,.66,1.29,11,'bell'],['cornice',71,32,.93,2.51,13,'bell'],
       ['belfry',73,47,.62,2.8,14,'bell']);
+     if(process.env.ARCADE&&!id&&!high)shots.push(
+      ['market',-47,11.4,-.31,3.14,-47.6,'day'],['evening',-47,11.4,-.31,3.14,-47.6,'bell'],
+      ['aisle',-48,8.9,-.29,3.14,-47,'day'],['lamps',-48,8.9,-.29,3.14,-47,'bell'],
+      ['canvas',-47,7.8,-.46,2.08,-47,'day'],['counter',-52,4.4,-.18,1.65,-46.5,'day'],
+      ['pennants',-47,9.1,.03,3.06,-48,'day']);
      if(process.env.SHORE&&!id&&!high){
       const [x,s]=await p.evaluate(()=>shallowBank());
       shots.push(['shore',s,23,-1.42,0,x,'shore'],['inlet',s-9,9,-.6,.4,x-4,'shore'],['tide',s,23,-1.42,0,x,'dusk']);
@@ -929,7 +965,19 @@ function rig(){
       if(!process.env.BASE&&id===6&&key==='below')assert(sample.meadow4&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
       if(key==='below'||key==='banking')console.log(key,id,sample);
       if(key==='gate')console.log('Lion Gate',await p.evaluate(()=>checkCourt()));
+      if(key==='aisle')console.log('Apricot Arcade',await p.evaluate(()=>checkArcade()));
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
+      if(key==='aisle'&&process.env.BENCH)console.log('Market flight',await p.evaluate(async()=>{
+       let prev;
+       const rows=[];
+       for(let i=0;i<170;i++){
+        const ms=await new Promise(requestAnimationFrame);
+        if(i>=20)rows.push(ms-prev);
+        prev=ms;
+        if(pose(-35-i*.17,8.3,-.24,3.14,-47,'day').gl)throw Error('Market render failed');
+       }
+       return {fps:rows.length*1000/rows.reduce((a,b)=>a+b,0),worst:Math.max(...rows),late:rows.filter(n=>n>1000/30+.3).length};
+      }));
      }
     }
     if(process.env.PLOTS&&high&&id===6&&!process.env.BASE)console.log('Sun tracking',await p.evaluate(()=>checkSunflowers()));

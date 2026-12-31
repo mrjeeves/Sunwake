@@ -78,11 +78,12 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
  const tile='#d64540',gold='#ffda6e',wood='#603645',cream='#ffebc9',iron='#273251',jade='#22737b',sky='#ffe891';
  const beam=(a,c,w,col,h)=>timber(b,a,c,w,col,h);
  function pennant(x,y,z,s,c=tile){
-  drum(x,y,z,.036,.021,.914*s,iron,6);
-  stone(x,y+.903*s,z,.075,.13,gold);
+  b.brass(x,y,z,.036,.021,.914*s,iron,6);
+  b.brass(x,y+.903*s,z,.075,.047,.13,gold,7);
   const a=[x,y+.842*s,z],q=[x+.49*s,y+.939*s,z+.153*s],k=[x+.47*s,y+.587*s,z+.139*s];
-  quad(a,[x,y+.469*s,z],k,q,c);
-  tri(q,k,[x+1.13*s,y+.72*s,z-.091*s],c,1.13);
+  const bolt=landHash(x,z);
+  b.canvas(a,[x,y+.469*s,z],k,q,c,bolt,0,1,0,.45);
+  b.pennant(q,k,[x+1.13*s,y+.72*s,z-.091*s],c,bolt);
  }
  function house(x,z,y,s,smoke=false,keeper=false){
   const tiles=book.landmark==='ice'?'#cadde9':r()<.19?jade:r()<.54?tile:'#ef7446';

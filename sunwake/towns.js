@@ -81,6 +81,7 @@ function* buildTown(T,sky,r,t,index){
   const frontage=lot===named?fascia:standard;
   // Sink the back of the sign into the lintel. Keep the painted face at
   // its original depth and the mounting surface clear of the plaster.
+  trim.masonry(19);
   if(frontage.width)part(0,frontage.seam+.085-hallHeight,-.18,frontage.width+.14,frontage.height+.145,.464,wood);
   const side=(shop%2?1:-1),z=(w-.42)*side;
   const rail=frontage.hem-hallHeight-.13,cap=rail-.234;
@@ -93,8 +94,11 @@ function* buildTown(T,sky,r,t,index){
   trim.brass(...arm(1.67,rail-.45),.123,.108,.056,wood,8);
   lights.ember(...arm(1.67,rail-.263),3.86,.93,r.id,style==='moon'||shop===2?1:0);
   beam(arm(.03,rail-.58),arm(.53,rail),.082);
+  trim.masonry(89);
   for(const a of [.76,1.36])beam(arm(a,rail),arm(a,cap-.037),.037,glaze);
+  trim.masonry(19);
   part(z,cap-1.092,-1.06,.124,1.092,1.102,wood);
+  trim.masonry(0);
   for(const s of [-1,1]){
    const face=(u,h)=>at(z+s*.081,cap-h,-u);
    paint.panel(face(.538,.023),face(1.582,.023),face(1.582,1.07),face(.538,1.07),4+shop);
@@ -106,6 +110,7 @@ function* buildTown(T,sky,r,t,index){
   // plate. Each board meets its neighbour at an edge, even on the curl.
   const front=-.69,back=depth+.57,span=w+.39,seat=w+.06,plate=seat/span;
   const near=-.09,far=depth+.09,base=H-.19;
+  trim.masonry(19);
   trim.quad(at(sign*seat,base,near),at(-sign*seat,base,near),at(-sign*seat,base,far),at(sign*seat,base,far),wood);
   const courses=winter?6:10,lip=flat?.061:.113;
   const pitch=i=>i===courses?1:plate*i/(courses-1);
@@ -113,6 +118,7 @@ function* buildTown(T,sky,r,t,index){
   shell?.roof(0,0,depth/2+.52,span,y+hallHeight+H,
    q=>crest*roofLine(shop,q,flat?0:profile)+curl*q**6+(winter?.25:0),true);
   for(const d of [-1,1]){
+   walls.masonry(11+shop);trim.masonry(19);
    const edge=(q,z,drop=0)=>at(d*q*span,H+crest*roofLine(shop,q,flat?0:profile)+curl*pow(q,6)-drop,z);
    const face=(mesh,reverse,a,b,c,e,col)=>reverse?mesh.quad(b,a,e,c,col):mesh.quad(a,b,c,e,col);
    const flipped=sign!==d;
@@ -123,7 +129,8 @@ function* buildTown(T,sky,r,t,index){
     // The gilt line is part of the front board, with no stacked strips.
     const board=(z,lo,hi,col)=>face(trim,(z===front)!==flipped,
      edge(a,z,lo),edge(b,z,lo),edge(b,z,hi),edge(a,z,hi),col);
-    board(front,0,lip*.58,wood);board(front,lip*.58,lip*.82,glaze);
+    board(front,0,lip*.58,wood);
+    trim.masonry(89);board(front,lip*.58,lip*.82,glaze);trim.masonry(19);
     board(front,lip*.82,lip,wood);board(back,0,lip,wood);
     if(j<courses-1)for(const z of [near,far]){
      face(walls,(z===far)!==flipped,at(d*a*span,H,z),at(d*b*span,H,z),
@@ -135,6 +142,7 @@ function* buildTown(T,sky,r,t,index){
     at(0,base,z),at(d*seat,base,z),at(d*seat,H,z),at(0,H,z),wood);
    face(trim,flipped,at(d*seat,base,near),at(d*seat,base,far),edge(plate,far,lip),edge(plate,near,lip),wood);
    face(trim,flipped,edge(1,front,lip),edge(1,back,lip),edge(1,back),edge(1,front),winter?wood:tile);
+   walls.masonry(0);trim.masonry(0);
    if(winter){
     // The outer skin is the blanket itself, turned over the timber
     // eaves. Drifts have a variable thickness along each ridge.
@@ -166,14 +174,17 @@ function* buildTown(T,sky,r,t,index){
     }
    }
   }
+  trim.masonry(90);
   if(!winter)part(0,H+crest,depth*.5,.18,.15,depth+1.42,tile);
+  trim.masonry(89);
   trim.stone(...at(0,H+crest-.091,-.73),.157,.274,glaze,8);
   if(!flat&&shop===1){
    const P=(h,v)=>at(v,H+crest+h,.35);
    beam(P(0,0),P(1.57,0),.043);
    trim.stone(...P(1.49,0),.101,.164,glaze,8);
-   trim.tri(P(1.43,0),P(1.02,1.43),P(.81,0),awning);
+   trim.pennant(P(1.43,0),P(.81,0),P(1.02,1.43),awning,landHash(k,along));
   }
+  trim.masonry(19);
   if(crest>1.58){
    const c=H+crest*.34;
    for(let i=0;i<12;i++){
@@ -186,6 +197,7 @@ function* buildTown(T,sky,r,t,index){
    part(0,c-.34,near-.108,.048,.68,.052,wood);
    for(const s of [-1,1])part(s*.174,c-.024,near-.108,.33,.048,.03,wood);
   }
+  trim.masonry(0);
   if(!winter&&profile!==0&&style!=='market'){
    const size=.68+.075*(profile%3);
    crownTop(trim,...at(0,H+crest,depth*(profile%2?.36:.64)),size,shop,shop===1?jade:tile,lights);
@@ -357,14 +369,16 @@ function* buildTown(T,sky,r,t,index){
    }
   }
   for(const z of [south,north]){
-   walls.drum(d*6,y,z,.166,.109,6.76,wood,8);
-   trim.drum(d*6,y+6.71,z,.28,.21,.27,awning,8);
+   walls.post(d*6,y,z,.166,.109,6.76,wood,8);
+   trim.hood(d*6,y+6.71,z,.28,.21,.27,awning,8);
    lantern(d*6,y+5.31,z,.49);
+   trim.masonry(19);
    beam([6*d,y+6.67,z],[9.64*d,y+6.67,z],.058);
    beam([6*d,y+6.58,z],[6*d,y+5.82,z],.044);
+   trim.masonry(0);
    for(let k=0;k<5;k++){
     const x=d*(6+.7*k);
-    trim.tri([x,y+6.668,z],[x+.68*d,y+6.668,z],[x+.42*d,y+6.11,z+.135],k%2?paper:awning);
+    trim.pennant([x,y+6.668,z],[x+.68*d,y+6.668,z],[x+.42*d,y+6.11,z+.135],k%2?paper:awning,landHash(k+d*8,z));
    }
   }
  }
@@ -504,7 +518,7 @@ function* buildTown(T,sky,r,t,index){
    const chain=i=>[-6+i*.6,y+6.64-sag*sin(PI*i/20),z+.25*sin(PI*i/20)];
    for(let i=0;i<20;i++){
     const a=chain(i),b=chain(i+1);
-    timber(ribbons,a,b,.036,wood);
+    ribbons.masonry(19);timber(ribbons,a,b,.036,wood);ribbons.masonry(0);
     if(festive||i%4===1){
      if(!festive||i%3===1){
       const [x,h,v]=a;
@@ -516,7 +530,7 @@ function* buildTown(T,sky,r,t,index){
      }
     }else{
      const shade=[awning,paper,second,roof][i%4];
-     ribbons.tri(a,b,[a[0]+.4,a[1]-.46-.28*sin(i*7)**2,a[2]+.22],shade);
+     ribbons.pennant(a,b,[a[0]+.4,a[1]-.46-.28*sin(i*7)**2,a[2]+.22],shade,landHash(i,z));
     }
    }
   }

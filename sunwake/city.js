@@ -78,11 +78,13 @@ function cityWorks(T,sky,id,j){
    const finish=col===brass?b.brass:b.satin;
    finish(x,y+H*a,z,R*u,R*v,H*(d-a),col,nn);
   }
+  b.masonry(89);
   for(let i=0;i<nn;i+=2){
    const a=i*TAU/nn;
    const at=k=>[x+R*profile[k][1]*cos(a),y+H*profile[k][0],z+R*profile[k][1]*sin(a)];
    for(let k=2;k<5;k++)beam(at(k),at(k+1),.053*R,i%4?pine:brass);
   }
+  b.masonry(0);
   gem(x,y+H,z,R*.152);
   if(flag){
    b.brass(x,y+H,z,.076,.051,3.6,brass,6);
@@ -90,7 +92,8 @@ function cityWorks(T,sky,id,j){
     const f=(k,h)=>[k*.74,.31*sin(k*1.4)+h,k*.157+.46*sin(k*1.2)];
     for(let k=0;k<7;k++){
      const v=n=>n>5?-.94:-1.92;
-     q.quad(f(k,0),f(k,v(k)),f(k+1,v(k+1)),f(k+1,0),k===1?sun:scarlet);
+     q.canvas(f(k,0),f(k+1,0),f(k+1,v(k+1)),f(k,v(k)),k===1?sun:scarlet,landHash(x,z),k/7,(k+1)/7);
+     q.masonry(89);
      q.quad(f(k,0),f(k+1,0),f(k+1,.112),f(k,.112),sun);
     }
    },(m,t)=>{m.rotation.y=.17*sin(t*2+x);m.scale.x=1+.066*sin(t*3+z)});
@@ -240,10 +243,7 @@ function cityWorks(T,sky,id,j){
     const flag=(t,q,v=0)=>p(mix(t,tip,q),q*1.5,drift*q+v);
     b.masonry(89);
     b.quad(flag(.04,0),flag(.96,0),flag(.96,.08),flag(.04,.08),brass);
-    b.masonry(90);
-    b.tri(flag(.04,.08),flag(.96,.08),flag(0,1),dye);
-    b.masonry(89);
-    for(const v of [-.018,.018])b.quad(flag(.5,.19,v),flag(.69,.394,v),flag(.5,.572,v),flag(.31,.394,v),i%4===1?pine:sun);
+    b.pennant(flag(.04,.08),flag(.96,.08),flag(0,1),dye,landHash(i+A[0],C[2]));
     b.masonry(0);
    }
   }
@@ -552,15 +552,20 @@ function sunCourt(K){
   shell?.block(X,Z,W+.66,D+.56,base+6.71,base+7,'floor');
   for(const side of [-1,1])for(const end of [-1,1]){
    const x=X+side*(W*.5-.71),z=Z+end*(D*.5-.68);
+   b.masonry(19);
    b.box(x,base+.61,z,.78,5.81,.78,ink);
    shell?.block(x,z,.78,.78,base,base+6.71);
+   b.masonry(38);
    b.box(x,base-1.71,z,1.23,2.43,1.23,ash);
+   b.masonry(89);
    b.box(x,base+6.31,z,1.22,.69,1.22,ochre,'open');
+   b.masonry(19);
    if(rich||side===-d){
     beam([x,base+5.86,z],[x-side*1.1,base+5.86,z],.13,ink);
     b.brass(x-side*1.1,base+5.57,z,.043,.043,.32,brass,6);
     lamp(x-side*1.1,base+4.23,z,1);
    }
+   b.masonry(0);
   }
   const face=X-d*W*.5,shop=address.index%4;
   const swatch=['#be4136','#24866e','#d47841','#485b8d'][shop];
@@ -638,6 +643,7 @@ function sunCourt(K){
   beam([X,base+6.75,Z],[X,base+5.93,Z],.084,ink);
   lamp(X,base+4.92,Z,.79);
   // Cross bracing, and a painted guild sign hung under each striped awning.
+  b.masonry(19);
   for(const s of [-1,1]){
    const x=face+d*.71,z=Z+s*(D/2-.68);
    beam([x,base+5.26,z],[x,base+6.66,z-s*1.63],.38,ink);
@@ -646,19 +652,21 @@ function sunCourt(K){
   if(rich){
    const z=Z-D*.33,sign=face-d*1.26,cap=front.hem-.33;
    b.box(sign,cap-1.93,z,1.94,1.93,.26,ink);
+   b.masonry(89);
    for(const s of [-1,1]){
     const p=(side,h)=>[sign+side*s*.865,cap-h,z+s*.16];
     paint.panel(p(-1,.11),p(1,.11),p(1,1.82),p(-1,1.82),4+shop);
     const reach=1.26+s*.55;
     b.box(face-d*reach,cap,z,.11,mix(front.seam,front.edge,reach/2.32)-cap-.04,.11,brass);
    }
-   beam([face,front.seam-.084,z],[face-2.32*d,front.edge-.084,z],.134,ink);
+   b.masonry(19);beam([face,front.seam-.084,z],[face-2.32*d,front.edge-.084,z],.134,ink);
   }
   // Boarded soffit seen while flying beneath the shops.
   const soffit=(dx,dz)=>[X+dx*(W*.5+.33),base+6.71,Z+dz*(D*.5+.28)];
   b.quad(soffit(-1,-1),soffit(1,-1),soffit(1,1),soffit(-1,1),'#a16146');
   for(const k of [-1,0,1])b.box(X,base+6.36,Z+k*D*.289,W+.36,.38,.31,ink);
   b.box(X,base+6.71,Z,W+.66,.29,D+.56,ink,'open');
+  b.masonry(0);
   tenement(b,b,K.lit,trees,{x:X,y:base+7,z:Z,w:W,l:D,h:3.41,rows:H,front:d>0?3:1,id:K.id,lot:address,reserve,
    seed:addressSeed(K.id,512,address.index),gallery:address.gallery,shell,oak:ink,wall:stucco,trimColor:rich?ochre:pine,roof,shop});
   const summit=top+W*[.48,.298,.332,.507][shop]+.6;
@@ -723,9 +731,10 @@ function sunCourt(K){
    }
   }
   if(rich){
+   const bolt=landHash(X,Z);
    for(let k=0;k<9;k++){
     const z=Z+(k-4)*D/9;
-    b.quad([face,front.seam,z-D/18],[face,front.seam,z+D/18],[face-2.32*d,front.edge,z+D/18],[face-2.32*d,front.edge,z-D/18],k%2?chalk:roof);
+    b.canvas([face,front.seam,z-D/18],[face,front.seam,z+D/18],[face-2.32*d,front.edge,z+D/18],[face-2.32*d,front.edge,z-D/18],k%2?chalk:roof,.8*bolt+.2*landHash(X,k));
    }
    trees.ivy(face-d*.32,top,Z+.43*D,3.9,5+r()*6);
   }
@@ -780,8 +789,8 @@ function sunCourt(K){
  for(const [x,y,z,w,title] of [[0,29.11,5.85,7.13,'Lion Gate'],[-57,21.13,3.16,7.24,'Rose Gate'],[57,21.13,3.16,7.24,'Falcon Gate'],[0,33.1,-34,9.15,'Throne Room'],[-47,10,82,10.19,'Apricot Arcade'],[0,21.36,66,10.07,'Royal Road'],[61.5,25.45,49.43,8.15,'Royal Aerodrome']]){
   boards.sign(title,x,y,z,w,0,'#403352');
  }
- for(const x of [-52.44,-41.56])b.drum(x,1.31,82,.28,.16,9.94,ink,8);
- beam([-52.61,11.17,82],[ -41.37,11.17,82],.28,brass);
+ for(const x of [-52.44,-41.56])b.post(x,1.31,82,.28,.16,9.94,ink,8);
+ b.masonry(89);beam([-52.61,11.17,82],[ -41.37,11.17,82],.28,brass);b.masonry(0);
  boards.finish();
  // The royal road. Lamps follow the grade of the hill. Multicoloured
  // flower borders and clipped hedges lead the eye towards the gate.
@@ -838,18 +847,66 @@ function sunCourt(K){
  }
  cord(tie(-18,34,12,24.6),tie(18,34,12,24.6),19,3.2);
  cord(tie(-20,66,12,23.2),tie(20,66,12,23.2),26,3.16);
- // West bazaar. Jewel-toned fabric, pyramids of fruit and low string lights.
- for(let i=0;i<6;i++)for(const d of [-1,1]){
-  const X=-47+d*6.73,Z=18+i*11.61,col=[scarlet,jade,ochre,blue][(i+(d+1)/2)%4];
-  b.box(X,1.31,Z,4.77,1.56,8.6,ink);
-  for(const side of [-1,1])b.drum(X+d*1.74,2.84,Z+3.8*side,.143,.126,3.85,ink,6);
-  for(let k=0;k<8;k++){
-   const z=Z-4.4+k*1.1;
-   b.quad([X+2.5*d,6.7,z],[X-3.3*d,5.54,z],[X-3.3*d,5.54,z+1.1],[X+2.5*d,6.7,z+1.1],k%2?chalk:col);
-   b.tri([X-3.3*d,5.54,z],[X-3.3*d,5.54,z+1.1],[X-3.3*d,4.99,z+.55],k%2?chalk:col);
-   for(let n=-1;n<=1;n++)b.stone(X+n,2.86,z+.56,.47,.86,[scarlet,brass,jade][(i+k)%3]);
+ // West bazaar. A dimpled crown, rounded skin and a leaf for each fruit.
+ function orchardFruit(x,y,z,r,colour,turn){
+  const point=(i,j)=>{
+   const a=i*PI/4+turn,w=r*[0,.73,.98,.76,.32,0][j];
+   return [x+w*cos(a),y+r*[0,.23,.93,1.62,1.88,1.78][j],z+w*sin(a)];
+  };
+  b.masonry(99);
+  const smooth=b.polish([x,y+.91*r,z],[1,0,0],[0,1.17,0],[0,0,1]);
+  for(let i=0;i<8;i++){
+   b.tri(point(i,0),point(i,1),point(i+1,1),colour);
+   for(let j=1;j<=3;j++)b.quad(point(i,j),point(i,j+1),point(i+1,j+1),point(i+1,j),colour,.67+.118*j);
+   b.tri(point(i,4),point(i,5),point(i+1,4),colour,.66);
   }
-  if(d>0)cord(tie(-55.46,Z,2.76,11),tie(-38.54,Z,2.76,11),11,1.54);
+  smooth();
+  const leaf=(u,h,v)=>[x+r*(u*cos(turn)-v*sin(turn)),y+r*h,z+r*(u*sin(turn)+v*cos(turn))];
+  b.quad(leaf(0,1.76,0),leaf(.37,2.13,.26),leaf(.91,2.1,0),leaf(.4,1.96,-.21),'#83aa38');
+  b.masonry(19);
+ }
+ for(let i=0;i<6;i++)for(const d of [-1,1]){
+  // Shallow stalls on the shop side leave a gap behind the canvas for
+  // Foxglove Post and its neighbours. Keep the delivery lane open.
+  const X=d>0?-43.32:-52.6,Z=18+i*11.61,col=[scarlet,jade,ochre,blue][(i+(d+1)/2)%4];
+  const half=d>0?1.34:2.2,rows=d>0?2:3;
+  const bolt=landHash(i+34,d),cedar='#a45132',oak='#d0884c',front=X-d*(half+.41),back=X+d*(half+.21);
+  b.masonry(19);
+  b.box(X,1.31,Z,2*half,1.37,8.37,cedar);
+  b.box(X,2.68,Z,2*half+.24,.19,8.6,oak,'both');
+  b.box(X,1.28,Z,2*half+.11,.23,8.42,ink);
+  for(const k of [-1,0,1])b.box(X-d*(half+.03),1.49,Z+k*3.97,.134,1.2,.23,ink);
+  for(const side of [-1,1]){
+   const z=Z+3.8*side,x=X+d*(half-.13),y=6.47-1.16*(back-x)/(back-front);
+   b.post(x,2.84,z,.104,.093,y-2.84,cedar,8);
+   b.brass(x,y-.23,z,.119,.118,.15,brass,8);
+   beam([x,5.04,z],[X,5.87,z],.115,oak);
+   beam([back,6.47,z],[front,5.31,z],.135,cedar);
+  }
+  b.box(front+.083*d,5.24,Z,.127,.295,8.78,ink,'both');
+  b.box(back,6.4,Z,.127,.295,8.78,ink,'both');
+  for(const s of [-1,1])b.box(X+s*rows*.5,2.87,Z,.094,.25,8.33,cedar);
+  for(let k=-2;k<=2;k++)b.box(X,2.87,Z+k*2.07,rows-.09,.21,.085,oak);
+  for(let k=0;k<8;k++){
+   const panel=(t,q)=>[mix(back,front,t),6.7-t*1.16-.118*sin(PI*t),Z-4.4+(k+q)*1.1];
+   const dye=k%2?chalk:col,exposure=.8*bolt+.2*landHash(i*d+19,k);
+   for(let j=0;j<3;j++){
+    const t=j/3,end=(j+1)/3;
+    b.canvas(panel(t,0),panel(t,1),panel(end,1),panel(end,0),dye,exposure,0,1,t,end);
+   }
+   const drop=q=>[front-.14*d,5.24-.25*sin(PI*q),Z-4.4+(k+q)*1.1];
+   for(let j=0;j<4;j++){
+    const a=j/4,c=(j+1)/4;
+    b.hem(panel(1,a),panel(1,c),drop(c),drop(a),dye,exposure,a,c);
+   }
+   const fruit=['#fa7226','#ffaf31','#b4ce43','#db4131'][(i+floor(k/2))%4];
+   for(let n=0;n<rows;n++){
+    const f=landHash(8*i+k,7*d+n);
+    orchardFruit(X+(n-(rows-1)*.5)*.94,2.855,Z+(k-3.5)*1.035,.397+.063*f,fruit,TAU*f);
+   }
+  }
+  b.masonry(0);
+  if(d>0)cord(tie(-55.46,Z,1.22,11),tie(-41.5,Z,1.22,11),9,1.54);
  }
  for(let i=0;i<7;i++)sakura(-64,1.3,13+i*11,9+r()*6,i%2===1);
  for(let i=0;i<4;i++){

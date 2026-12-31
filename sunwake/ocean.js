@@ -771,6 +771,8 @@ function seaLight(T,camera){
     if(masonry>1.5&&masonry<2.5)wp.y-=1.1+38.*(1.-smoothstep(134.,181.,reach));
     else wp.y-=50.*smoothstep(162.,187.,reach);`:''}
     vec3 norm=normalize(mat3(modelMatrix)*normal);
+    // Mirrored stalls share the same sun-facing side of the cloth.
+    if(masonry==96.&&norm.y<0.)norm=-norm;
     roundover=bevel;paintKind=masonry;positionW=wp.xyz;normalW=norm;masonryCoord=vec3(${unlit?"position.xz":"position.xy"},masonry>1.5?0.:masonry);
     if(masonry>85.5&&masonry<88.5)roundover.x*=bevel.z;
     if(masonry>9.5||masonry==1.||masonry==4.||masonry==3.){
@@ -821,6 +823,86 @@ function seaLight(T,camera){
     float strokeCoverage(float offset,float radius,float footprint){
      float t=.5*footprint;
      return clamp((min(t,offset+radius)-max(-t,offset-radius))/footprint,0.,1.);
+    }
+    vec3 wovenCloth(vec3 dye,float kind,vec4 cut,float d){
+     vec2 st=cut.xy;
+     bool flag=kind==97.,roof=kind==96.;
+     vec2 uv=st*vec2(.76,roof?2.7:flag?.91:.34)+cut.w*vec2(5.2,3.7);
+     vec3 print=texture(paintBook,vec3(uv,28.)).rgb;
+     float age=cut.z;
+     float wash=n(uv*4.7)+.21*n(uv*13.1)-.56;
+     vec2 px=clamp(fwidth(st),.001,.45);
+     float fine=1.-smoothstep(.021,.128,max(px.x,px.y));
+     float edge=min(st.x,1.-st.x)-(flag?.5*st.y:0.);
+     float seam=min(edge,roof?.75*(1.-st.y):flag?st.y:.36*(1.-st.y));
+     float fw=clamp(fwidth(seam),.001,.35);
+     float pleat=st.x+.038*sin(8.*st.y+6.*cut.w);
+     float folds=.065*cos(12.566*pleat)+.041*sin(25.13*pleat+.52*st.y);
+     float stain=print.g*(.075+.49*age);
+     float fibre=(print.r-.59)*.58;
+     float gathering=1.-smoothstep(.0,.085+fw,edge);
+     float fade=age*smoothstep(.04,.49,wash+.23*st.y);
+     vec3 linen=dye*(.96+folds-.24*gathering+paintLoaded*(fibre-.42*stain)+.19*wash);
+     // Chalky sun bleaching, darker water spots and occasional broken thread.
+     linen=mix(linen,vec3(.92,.76,.58)*(.3+inkValue(linen)),fade*.37);
+     float piping=strokeCoverage(seam-.045,roof?.007:.012,fw);
+     float stitch=strokeCoverage(seam-.079,.005,fw)*smoothstep(.1,.38,fract(22.*st.y))*fine;
+     float fineGold=piping+stitch;
+     if(!roof){
+      vec2 centre=(st-vec2(.5,flag?.36:.52))*vec2(1.,flag?.77:.41);
+      float ray=max(abs(centre.x),abs(centre.y))+2.48*min(abs(centre.x),abs(centre.y));
+      float rosette=1.-smoothstep(.108-fw,.12+fw,ray);
+      float frame=abs(centre.x)+abs(centre.y);
+      fineGold=max(fineGold,rosette+strokeCoverage(frame-.158,.009,fw));
+     }else{
+      fineGold+=strokeCoverage(st.y-.897,.004,px.y);
+     }
+     vec3 thread=mix(vec3(.998,.732,.312),vec3(.46,.253,.124),smoothstep(.28,.65,inkValue(dye)));
+     float gleam=(.73-.34*night)+.29*inkValue(dye);
+     linen=mix(linen,thread*gleam,clamp(fineGold,0.,1.)*((roof?.62:.9)-.37*stain)*(1.-smoothstep(.055,.21,fw)));
+    // An occasional hand-stitched repair on the most exposed canvas.
+    if(roof&&age>.78&&cut.w>.47){
+     vec2 delta=(st-vec2(.35+.28*cut.w,.29+.35*fract(cut.w*4.7)))*vec2(1.,3.);
+     vec2 a=abs(delta+.12*vec2(delta.y,-delta.x));
+     float rim=max(a.x,a.y),w=clamp(fwidth(rim),.002,.2);
+     float repair=1.-smoothstep(.137-w,.137+w,rim);
+     float tack=strokeCoverage(rim-.112,.008,w)*smoothstep(.12,.38,fract(18.*(a.x+a.y)))*fine;
+     linen=mix(linen,linen*.77+thread*(.084+.52*tack),repair*(1.-smoothstep(.04,.17,w)));
+    }
+    return mix(dye,linen,1.-smoothstep(40.,94.,d));
+    }
+    // Local projections follow the structure when the chart origin changes.
+    // Streaks pool along worn edges. The material determines what shows through.
+    vec3 weathered(vec3 base,float kind,vec2 plane,vec4 bevel,float d){
+     bool metal=kind==89.||kind==87.;
+     bool timber=kind==19.||kind==4.||kind==94.;
+     bool stone=kind==1.||kind==38.||kind==39.;
+     bool plaster=kind>=11.&&kind<=14.;
+     if(!(metal||timber||stone||plaster||kind==88.))return base;
+    vec2 p=(kind==87.||kind==88.)?vec2(bevel.x/max(.001,bevel.z)*2.,bevel.y):plane*(metal?.87:timber?.49:.182);
+     float age=smoothstep(.22,.78,n(p*.46+kind));
+     vec3 print=texture(paintBook,vec3(p,28.)).rgb;
+     float pooled=smoothstep(.3,.76,n(p*vec2(6.,1.5)+age));
+     float water=age*(.38*pooled+.82*print.g);
+     float chip=0.;
+     if(!metal&&kind!=88.&&min(bevel.z,bevel.w)>0.){
+      vec2 edge=min(bevel.xy,1.-bevel.xy)/bevel.zw;
+      chip=(1.-smoothstep(.13,1.62,min(edge.x,edge.y)))*smoothstep(.46,.91,pooled+.84*print.g)*age;
+     }
+     vec3 worn=base*(1.-.19*water);
+     float light=.32+.8*inkValue(base);
+     if(metal){
+      vec3 verdigris=vec3(.21,.566,.471)*light;
+      worn=mix(worn,verdigris,.73*smoothstep(.18,.87,water));
+     }else if(timber){
+      worn=mix(worn,vec3(.864,.539,.269)*light,.61*chip+.31*age*print.b);
+      worn=mix(worn,vec3(.85,.766,.693)*light,.22*water);
+     }else{
+      worn*=1.-(.025+.44*age*age)*print.b;
+      worn=mix(worn,vec3(.641,.411,.29)*light,.5*chip);
+      if(stone)worn=mix(worn,vec3(.38,.485,.287)*light,.54*smoothstep(.26,.86,water));
+     }
+     return mix(base,worn,1.-smoothstep(28.,73.,d));
     }
     void main(){
      if(cameraPosition.y<0.&&positionW.y<-.025)discard;
@@ -1080,7 +1162,7 @@ function seaLight(T,camera){
       // pencil flecks into 2x2 squares. Sculpt rock from the slow wash
       // beneath the paint. Keep its slope in world space at every zoom.
       bool rock=airborne||abs(paintKind-3.)<.5||abs(paintKind-10.)<.5;
-      vec3 bevelN=rollEdge(N,positionW,paintKind>85.5&&paintKind<88.5?vec4(0.):roundover,1.-smoothstep(48.,112.,d));
+      vec3 bevelN=rollEdge(N,positionW,(paintKind>85.5&&paintKind<88.5)||paintKind>95.5?vec4(0.):roundover,1.-smoothstep(48.,112.,d));
       vec3 B;
       if(rock){
        vec3 relief=vec3(grains-.5,1.7*(strata-.5),ore-.5);
@@ -1470,6 +1552,20 @@ function seaLight(T,camera){
        }
        col=mix(col,finish,nearby);
       }
+     }
+     if(paintKind>95.5&&paintKind<98.5&&d<94.){
+      col=wovenCloth(col,floor(paintKind+.5),roundover,d);
+     }else if(abs(paintKind-99.)<.5&&d<42.){
+      vec2 p=positionW.xy+positionW.z*vec2(.49,-.68);
+      float speck=n(p*73.);
+      vec3 eye=normalize(cameraPosition-positionW);
+      vec3 N=normalize(normalW);
+      float dew=pow(max(dot(N,normalize(eye+vec3(.4,1.,.21))),0.),23.);
+      vec3 rind=col*(.91+.23*n(p*6.)+.08*(speck-.5));
+      rind+=vec3(.049,.035,.021)*smoothstep(.75,.87,speck)+.21*dew;
+      col=mix(col,rind,1.-smoothstep(13.,42.,d));
+     }else if(d<73.&&paintLoaded>.5){
+      col=weathered(col,floor(paintKind+.5),masonryCoord.xy,roundover,d);
      }
      col+=wishLight(positionW);
      float fog=1.-exp(-max(0.,d-10.)*(.013-.00685*bay+.005*storm));

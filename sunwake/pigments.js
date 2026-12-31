@@ -8,7 +8,7 @@ const booksOfPaint=pigmentData.map(data=>{
 });
 function pigmentLibrary(T){
  const mobile=matchMedia('(pointer:coarse)').matches;
- const side=mobile?256:384,layers=28;
+ const side=mobile?256:384,layers=29;
  function array(pixels,w){
   const t=new T.DataTexture2DArray(pixels,w,w,layers);
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;
@@ -51,12 +51,52 @@ function pigmentLibrary(T){
   data.set(brush.getImageData(0,0,side,side).data,26*side*side*4);
   parcelPaper(brush,side);
   data.set(brush.getImageData(0,0,side,side).data,27*side*side*4);
+  weatherPrint(brush,side);
+  data.set(brush.getImageData(0,0,side,side).data,28*side*side*4);
   page.width=page.height=1;
   paintBook.value.dispose();paintBook.value=array(data,side);paintLoaded.value=1;
  }
  if(booksOfPaint.every(image=>image.complete&&image.naturalWidth))install();
  else Promise.all(booksOfPaint.map(im=>im.decode())).then(install).catch(()=>{});
  return {paintBook,paintLoaded,cirrus};
+}
+// One filtered plate for outdoor finishes. Red is woven linen, green is
+// broken rain trails and flecks, blue is a branching enamel or plaster crack.
+// Paint once at load time. The normal mip chain filters all three together.
+function weatherPrint(g,side){
+ const r=random(57491);
+ g.save();g.scale(side/384,side/384);
+ g.fillStyle='#740000';g.fillRect(0,0,384,384);
+ g.globalCompositeOperation='lighter';
+ for(let i=0;i<192;i++){
+  g.fillStyle='rgba(74,0,0,'+(.28+.65*r())+')';
+  g.fillRect(i*2,0,.93,384);
+  g.fillStyle='rgba(51,0,0,'+(.29+.6*r())+')';
+  g.fillRect(0,i*2,384,.99);
+ }
+ for(let i=0;i<89;i++){
+  let x=r()*384,y=r()*384;
+  for(let j=0;j<18;j++){
+   x+=r()*6-3;y+=r()*3.6;
+   g.fillStyle='rgba(0,220,0,'+(.09+.57*r())+')';
+   g.beginPath();g.ellipse(x,y,.56+3*r(),.75+6*r(),.23*r()-.11,0,TAU);g.fill();
+  }
+  g.fillStyle='rgba(0,155,0,.24)';
+  g.fillRect(x,y-12,1+2*r(),17+46*r());
+ }
+ function split(x,y,a,count,w){
+  g.beginPath();g.moveTo(x,y);
+  let fork;
+  for(let i=0;i<count;i++){
+   const dir=a+(r()-.5)*1.7,len=2+7*r();
+   x+=cos(dir)*len;y+=sin(dir)*len;g.lineTo(x,y);
+   if(i===4&&count>9)fork=[x,y,dir+1.2,7,w*.64];
+  }
+  g.lineWidth=w;g.strokeStyle='#0000d8';g.stroke();
+  if(fork)split(...fork);
+ }
+ for(let i=0;i<17;i++)split(35+r()*314,29+r()*326,r()*TAU,9+8*r(),.7+.87*r());
+ g.restore();
 }
 // One plate shared by the whole railway. Each column is a matching set
 // of lid, long side and folded end, with the bindings meeting at the edges.

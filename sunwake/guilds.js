@@ -15,11 +15,13 @@ function crownTop(b,x,y,z,R,type,roof,lit){
   ring(-1.07,.78,1.58,.74,plaster);ring(.45,.889,.15,.889,ink);
   ring(.6,1.12,.26,.76,roof);ring(.86,.76,1.09,.078,roof);
   ring(1.95,.052,.724,.052,trim,6);ring(2.554,.129,.219,.034,trim);
-  b.tri([x,y+2.31*R,z],[x,y+2.62*R,z],[x+.94*R,y+2.55*R,z],red);
+  b.pennant([x,y+2.31*R,z],[x,y+2.62*R,z],[x+.94*R,y+2.55*R,z],red,landHash(x,z));
+  b.masonry(19);
   for(const d of [-1,1]){
    b.box(x+d*.708*R,y-.43*R,z,.14*R,.73*R,.491*R,ink);
    lit.box(x+d*.77*R,y-.35*R,z,.095*R,.57*R,.37*R,trim);
   }
+  b.masonry(0);
  }else if(type===1){
   // Double tea pavilion with an upturned second eave.
   ring(-.71,.85,.94,.84,plaster);
@@ -50,7 +52,7 @@ function crownTop(b,x,y,z,R,type,roof,lit){
   ring(-.531,.841,.668,.841,ink,10);ring(.137,.788,.518,.788,'#ec9956',10);
   for(let i=0;i<10;i++){
    const a=i*TAU/10;
-   b.drum(x+.775*R*sin(a),y+.124*R,z+.775*R*cos(a),.05*R,.05*R,.55*R,ink,4);
+   b.post(x+.775*R*sin(a),y+.124*R,z+.775*R*cos(a),.05*R,.05*R,.55*R,ink,4);
   }
   ring(.655,.951,.15,.951,trim,10);
   for(let i=0;i<5;i++)ring(.805+.19*i,.95*sqrt(1-(i/5)**2),.19,.95*sqrt(1-((i+1)/5)**2),roof,10);
