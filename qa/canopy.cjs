@@ -462,6 +462,46 @@ function rig(){
   }
   throw Error('No shallow bank found');
  };
+ // Measure real riverbank geometry without the sky, nearby trees or the
+ // 3D leaf batches masking a missing distant crown. Keep its size in pixels
+ // constant so the silhouette can be compared through both old cutoffs.
+ window.checkElders=()=>{
+  const T=window.THREE,id=region.id,plots=[],patch=new T.Scene();
+  scene.traverse(o=>{if(o.userData.river)plots.push(o)});
+  const size=112,target=new T.WebGLRenderTarget(size,size),pixels=new Uint8Array(size*size*4);
+  patch.background=new T.Color(0);
+  const results=[];
+  try{
+   for(const p of g.bay.byId.horizon.points){
+    const plot=plots.find(o=>hypot(o.position.x-p.x,o.position.z+p.s)<.01);
+    const sign=p.index%2?-1:1,{x,bank,z}=riverBank(p,id,sign),H=elderHeight(id,p.index);
+    const eye=new T.OrthographicCamera(-.82*H,.82*H,.47*H,-.47*H,.1,400);
+    const centre=new T.Vector3(x-sign*.18*H,bank+.89*H,z);
+    function count(material,d,above=false){
+     const source=plot.children.find(m=>m.material===material);
+     const sample=new T.Mesh(source.geometry,material);
+     patch.add(sample);
+     eye.position.copy(centre);
+     if(above)eye.position.y+=d;
+     else eye.position.z+=d;
+     eye.lookAt(centre);
+     info.reset();r.setRenderTarget(target);r.render(patch,eye);
+     r.readRenderTargetPixels(target,0,0,size,size,pixels);
+     patch.remove(sample);
+     let n=0;
+     for(let j=0;j<pixels.length;j+=4)if(pixels[j]+pixels[j+1]+pixels[j+2]>48)n++;
+     return n;
+    }
+    const wood=count(sky.rock,230),over=count(sky.foliage,220,true);
+    const canopy=[151,174,199,208,230].map(d=>count(sky.foliage,d));
+    if(wood<30||min(...canopy)<max(wood,500)||min(...canopy)<.76*max(...canopy)||over<600)
+     throw Error('Exposed elder '+[id,p.index]+' branches '+wood+' crown '+canopy+' overhead '+over);
+    results.push(min(...canopy));
+   }
+   if(results.length!==3||gl.getError())throw Error('Riverbank render failed in '+id);
+   return results;
+  }finally{r.setRenderTarget(null);target.dispose()}
+ };
  window.checkCapital=()=>{
   const [X,S]=wonderSurvey[0][0],{lane,cross,market,street}=crownPlan;
   const lots=crownLots(),dir=streetDirectory(waters[0]),chart=flightChart(0);
@@ -882,7 +922,12 @@ function rig(){
   window.pose=(d,alt,pitch,turn=0,side=0,orbit=null,gap=null)=>{
    info.reset(); // advance Three's upload frame even when counters are paused
    let x=wood.x+d*.08+side,s=wood.s+d,y=above(d,alt<0?localGround(id,x,s)-alt:wood.y+alt),heading=wood.heading+turn;
-   if(orbit==='root'){
+   if(orbit==='elder'){
+    const p=v.byId.horizon.points[side];
+    heading=turn;
+    x=p.x-d*sin(heading);s=p.s-d*cos(heading);
+    y=alt;g.N=0;
+   }else if(orbit==='root'){
     const o=[...treesOnWalk(id,wood)].sort((a,b)=>b.h-a.h)[d];
     if(!o)return {missing:true};
     heading=o.side*1.18;x=o.X-side*sin(heading);s=o.S-side*cos(heading);
@@ -959,6 +1004,7 @@ function rig(){
    for(const high of [false,true]){
     const result=await p.evaluate(a=>run(...a),[id,high,+(process.env.N||96),+(process.env.TIER||0),!!process.env.STRESS,walks[id],!!process.env.DIVE,!!process.env.SWOOP]);
     if(process.env.PLOTS)console.log('Forest',id,await p.evaluate(()=>checkPlots()));
+    if(process.env.ELDERS&&!high&&!process.env.BASE)console.log('River crowns',id,await p.evaluate(()=>checkElders()));
     if(process.env.SPRINGS&&high&&!process.env.BASE)console.log('Island survey',id,await p.evaluate(()=>inspectWater()));
     if(process.env.SURVEY&&high){
      const {terrain,pasture,north}=await p.evaluate(()=>landSurvey());
@@ -984,6 +1030,10 @@ function rig(){
     }
     if(process.env.SHOTS){
      const shots=high?[['vista',-31,38,-.27],['hill',-19,14,-.31,.28]]:[['trail',-16,.2,.02],['brush',-4,-.83,.028,.79]];
+     if(process.env.ELDERS&&!high){
+      for(const d of [226,198,168,142,112,84])shots.push(['elder'+d,d,52,-.1,2.618,2,'elder']);
+      for(const index of [0,1,2])shots.push(['bank'+index,206,43,-.07,2.618,index,'elder']);
+     }
      if(high&&process.env.HD)shots.push(['valley',-27,16,-.21,.44],['distance',-22,20,-.17,-.83],['ridge',-29,17,-.18,1.4],
        ['meadow',-16,5,-.21,.44,-210],['margin',-18,1,-.19,.44,-100]);
      if(high&&process.env.HD&&id===6)shots.push(['downs',-80,18,-.3,-1.25,35],['slope',112,15,-.29,-1.24,8],['orchards',-58,15,-.29,.31,0],['fields',-24,16,-.31,-1.25,-31]);
@@ -1055,18 +1105,19 @@ function rig(){
       if(key==='sparrow'&&!process.env.BASE)console.log('Suncrown streets',await p.evaluate(()=>checkCapital()));
       if(key==='aisle')console.log('Apricot Arcade',await p.evaluate(()=>checkArcade()));
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
-      if((key==='aisle'||key==='sparrow')&&process.env.BENCH)console.log(key+' flight',await p.evaluate(async aisle=>{
+      if(['aisle','sparrow','elder226'].includes(key)&&process.env.BENCH)console.log(key+' flight',await p.evaluate(async key=>{
        let prev;
        const rows=[];
        for(let i=0;i<170;i++){
         const ms=await new Promise(requestAnimationFrame);
         if(i>=20)rows.push(ms-prev);
         prev=ms;
-        const shot=aisle?pose(-35-i*.17,8.3,-.24,3.14,-56,'day'):pose(-12-i*.4,4.3,.02,Math.PI,29.1,'day');
-        if(shot.gl)throw Error('Street render failed');
+        const shot=key==='elder226'?pose(226-i*.83,52-i*.16,-.1,2.618,2,'elder'):
+         key==='aisle'?pose(-35-i*.17,8.3,-.24,3.14,-56,'day'):pose(-12-i*.4,4.3,.02,Math.PI,29.1,'day');
+        if(shot.gl)throw Error('Flight render failed');
        }
        return {fps:rows.length*1000/rows.reduce((a,b)=>a+b,0),worst:Math.max(...rows),late:rows.filter(n=>n>1000/30+.3).length};
-      },key==='aisle'));
+      },key));
      }
     }
     if(process.env.PLOTS&&high&&id===6&&!process.env.BASE)console.log('Sun tracking',await p.evaluate(()=>checkSunflowers()));

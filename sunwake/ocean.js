@@ -133,6 +133,20 @@ function seaLight(T,camera){
   return mix(fog,vec3(.105,.151,.302)+fog*vec3(.17,.21,.19),smoothstep(.55,.96,night));
  }
  vec3 solar(){return mix(vec3(1.,.766,.453),vec3(.59,.911,1.),night);}
+ // Landmark foliage and its supporting wood share the same atmospheric wash.
+ vec3 sceneryAir(vec3 col,vec3 positionW,float d){
+  float fog=1.-exp(-max(0.,d-10.)*(.013-.00685*bay+.005*storm));
+  fog=mix(fog,1.,smoothstep(126.+bay*87.,190.+bay*186.,d));
+  vec3 skyFill=mix(vec3(.354,.487,.756),vec3(.111,.221,.474),night);
+  float sunSide=pow(max(0.,dot(normalize(positionW-cameraPosition),sunDir)),13.);
+  vec3 hazeTint=mix(skyFill,mist()+solar()*.099,clamp(.258+.767*sunSide+.38*smoothstep(68.,168.,d),0.,1.));
+  col+=solar()*sunSide*smoothstep(14.,86.,d)*.17*(1.-night);
+  float valley=exp(-max(0.,positionW.y)*.091)*smoothstep(19.,105.,d);
+  hazeTint=mix(hazeTint,mist()+solar()*.119,min(1.,valley*.65+smoothstep(173.,358.,d)));
+  col=mix(col,hazeTint,min(1.,fog+.096*valley*bay));
+  col+=bay*valley*vec3(.05,.05,.037)*(1.-night);
+  return mix(col,mist(),smoothstep(193.,366.,d)*bay);
+ }
  // Premultiplied air colour and the fraction of local pigment visible
  // through it. The land, bark and all three crown passes share this curve.
  vec4 valleyAir(float d,float altitude,float sunward){
@@ -1555,17 +1569,7 @@ function seaLight(T,camera){
       col=weathered(col,floor(paintKind+.5),masonryCoord.xy,roundover,d);
      }
      col+=wishLight(positionW);
-     float fog=1.-exp(-max(0.,d-10.)*(.013-.00685*bay+.005*storm));
-     fog=mix(fog,1.,smoothstep(126.+bay*87.,190.+bay*186.,d));
-     vec3 skyFill=mix(vec3(.354,.487,.756),vec3(.111,.221,.474),night);
-     float sunSide=pow(max(0.,dot(normalize(positionW-cameraPosition),sunDir)),13.);
-     vec3 hazeTint=mix(skyFill,mist()+solar()*.099,clamp(.258+.767*sunSide+.38*smoothstep(68.,168.,d),0.,1.));
-     col+=solar()*sunSide*smoothstep(14.,86.,d)*.17*(1.-night);
-     float valley=exp(-max(0.,positionW.y)*.091)*smoothstep(19.,105.,d);
-     hazeTint=mix(hazeTint,mist()+solar()*.119,min(1.,valley*.65+smoothstep(173.,358.,d)));
-     col=mix(col,hazeTint,min(1.,fog+.096*valley*bay));
-     col+=bay*valley*vec3(.05,.05,.037)*(1.-night);
-     col=mix(col,mist(),smoothstep(193.,366.,d)*bay);
+     col=sceneryAir(col,positionW,d);
      ${unlit?`// Light transmitted through silk and amber glass remains
      // legible through a little more mist than its stone surround.
      if(paintKind>16.5&&paintKind<17.5){

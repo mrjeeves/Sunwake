@@ -102,6 +102,11 @@ Whalesong cliff and ornamental trunks under two lighting conditions. For a
 forest pass use `ZONES=6,1,2 PLOTS=1 TREELINE=1 SWOOP=1`. This checks both
 screen edges, the intermediate and outer fades, and branch and palette data.
 
+Set `ELDERS=1 ZONES=0,1,2,3,4,5,6,7,8,9` to measure all 30 river elders from
+151 to 230 m and from overhead. Add `SHOTS=1 VIEWS=0-elder226,0-elder198,0-elder142,0-elder84`
+to see the southeast approach to Whalesong's lantern tower. `BENCH=1` times
+the flight from the 226 m view.
+
 ## Prepare the AMS release
 
 Increase `version` in `sunwake-ams.json`. Replace X.Y.Z with that version and use a new output filename. The only game file inside the package is the self-contained page.

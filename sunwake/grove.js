@@ -1,3 +1,6 @@
+// Streamed plots reserve a band in the wind seed. Only those plots have
+// a second, whole-tree silhouette waiting behind the individual sprays.
+const plotSeed=128;
 // Paint little sprays of foliage once, locally. Red carries the value of
 // each brush stroke, green the sunlit edge and blue the flower pigment.
 function foliagePaint(T,U,common){
@@ -144,14 +147,15 @@ function foliagePaint(T,U,common){
    attribute vec4 sizeType;
    varying vec2 texCoord;
    varying vec3 tint,wp;
-   varying float dist,lightness,kind,painted;
+   varying float dist,lightness,kind,painted,plot;
    void main(){
     kind=sizeType.z;
     // The field renderer owns ferns and wildflowers at every distance.
     if(bay>.5&&(kind==4.||kind==5.)){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 centre=(modelMatrix*vec4(position,1.)).xyz;
     float groundRange=distance(cameraPosition.xz,centre.xz);
-    if(bay>.5&&groundRange>=178.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    plot=step(${plotSeed}.,abs(sizeType.w));
+    if(bay>.5&&plot>.5&&groundRange>=178.){gl_Position=vec4(2.,2.,2.,1.);return;}
     float growth=length(modelMatrix[1].xyz);
     painted=abs(sizeType.w)>240.?1.-smoothstep(72.,104.,groundRange):1.;
     vec3 ray=cameraPosition-centre;
@@ -160,16 +164,18 @@ function foliagePaint(T,U,common){
     if(bay>.5){
      // Establish a full-size backdrop before the near branches fade.
      float share=paintedShare(kind,growth*max(sizeType.x,sizeType.y),depth);
-     // Fade the individual sprays over the ridge at slightly different
-     // ranges. Their sockets and full dimensions stay fixed throughout.
-     float range=groundRange+8.*(fract(sizeType.w*2.07)-.5);
-     painted*=smoothstep(0.,.77,share)*(1.-smoothstep(122.,174.,range));
-     painted*=1.-smoothstep(180.,205.,depth);
+     painted*=smoothstep(0.,.77,share);
+     // Scenery trees (river elders, shops, islands) keep these same painted
+     // clusters at the forks until the parent takes the branches out of view.
+     if(plot>.5){
+      float range=groundRange+8.*(fract(sizeType.w*2.07)-.5);
+      painted*=(1.-smoothstep(122.,174.,range))*(1.-smoothstep(180.,205.,depth));
+     }
      // Looking down, low sprays used to become parallel streaks.
      // Transfer that detail into the ground pigment as they recede.
      float low=1.-smoothstep(.82,1.71,growth*sizeType.y);
      float overhead=smoothstep(.34,.82,abs(eye.y));
-     painted*=1.-low*overhead;
+     painted*=1.-low*overhead*plot;
      growth*=mix(1.13,1.,low);
     }
     // Skip orientation and wind for crowns fully represented in 3D,
@@ -193,6 +199,11 @@ function foliagePaint(T,U,common){
      wp=centre;
      wp.xz+=growth*(along*(q.x*sizeType.x+motion*sizeType.y)+outwards*sizeType.x*bow);
      wp.y+=growth*(.5-fall)*sizeType.y;
+    }else if(bay>.5&&plot<.5){
+     // From high above, world-up cards turn edge-on. Keep the brush
+     // strokes in the view plane, each centred on its own branch tip.
+     wp=centre+growth*(vec3(q*sizeType.xy,0.)*mat3(viewMatrix));
+     wp.x+=growth*motion*sizeType.y;
     }else{
      wp.xz-=eye.xz*q.y*sizeType.y*growth*eye.y*.87;
      wp+=vec3(eye.x,0.,eye.z)*sizeType.y*growth*(.068-.163*dot(q,q));
@@ -206,7 +217,7 @@ function foliagePaint(T,U,common){
   fragmentShader:common+paintGLSL+`
    uniform sampler2D sprigs;
    varying vec2 texCoord;varying vec3 tint,wp;
-   varying float dist,lightness,kind,painted;
+   varying float dist,lightness,kind,painted,plot;
    void main(){
     if(pilotView.z>0.&&hidesPilot(wp,gl_FragCoord.xy))discard;
     vec4 art=texture2D(sprigs,texCoord);
@@ -255,7 +266,11 @@ function foliagePaint(T,U,common){
     // Violet undersides and small broken crescents of sun on the crowns.
     float skyEdge=smoothstep(.62,.77,art.g+.22*value)*(1.-shade);
     col+=mix(vec3(.028,.012,.046)*(1.-smoothstep(.32,.68,value)),vec3(.128,.092,.023),skyEdge)*(1.-.85*night);
-    if(bay>.5){
+    if(bay>.5&&plot<.5){
+     // Roll off bright petals as on the detailed leaves.
+     col-=.71*max(vec3(0.),col-.835);
+     col=sceneryAir(col,wp,dist);
+    }else if(bay>.5){
      // Match the haze and wind-shadow of the land under these crowns.
      // Opaque sunset-coloured trees otherwise read as bright cutouts.
      vec4 air=valleyAir(dist,wp.y,towards);
@@ -303,7 +318,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   crownPadding=max(crownPadding,1.22*max(width,height)+.8);
   if(!paints.has(color))paints.set(color,new T.Color(color));
   const tone=paints.get(color);
-  let f=r()*87+(alpine===2?256:alpine?128:0);
+  let f=r()*87+(alpine===2?2*plotSeed:alpine?plotSeed:0);
   if(angle!=null)f=floor(f)+(angle/TAU+2)%1;
   // The sign identifies coppice without consuming a second random seed.
   if(volume&&cell!==3&&cell!==6)f=-f-1;
