@@ -503,7 +503,9 @@ function tunnelSections(T,sky,bed,b,at){
    const raw=edge?min(uncutGround(X,S),p.y+5.43):uncutGround(X,S);
    const h=u===12?groundAt(X,S)-1.4:max(floor,raw);
    coords.push([x,h,s]);
-   gardens.push(bed(colors,grass,climate,X,S,0));verts.push(x,h,s);
+   // The cap has its own elevation above the cut. Soil moisture needs
+   // this height, just as it does on the surrounding terrain.
+   gardens.push(bed(colors,grass,climate,X,S,0,h));verts.push(x,h,s);
   }
   const row={index:verts.length/3-coords.length,coords};rows.set(d,row);return row;
  }

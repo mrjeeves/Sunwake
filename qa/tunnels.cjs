@@ -39,6 +39,16 @@ function fixture(){
   if(i==null)walls.push(...family.crossings[0].children.filter(m=>m.isMesh&&!m.geometry.isInstancedBufferGeometry));
   scene.traverseVisible(m=>{if(m.userData.boreTest)walls.push(m)});
   if(!walls.length)throw Error('No rail meshes');
+  let cover=0;
+  for(const wall of walls)for(const part of wall.children){
+   const a=part.geometry?.attributes;
+   if(!a?.climate)continue;
+   for(const key of ['position','normal','color','meadow','climate']){
+    if(!a[key].array.every(Number.isFinite))throw Error('Invalid tunnel hillside '+key+' at '+[id,i]);
+   }
+   cover+=a.position.count;
+  }
+  if(i!=null&&!cover)throw Error('Missing tunnel hillside');
   const ray=new THREE.Raycaster();
   const vec=p=>new THREE.Vector3(p.x,p.y,-p.s);
   if(i==null&&express.postEnd!=null){
@@ -91,7 +101,7 @@ function fixture(){
   const label=process.argv[2]||'rail';
   fs.mkdirSync('output/Sunwake-review',{recursive:true});
   const views={mouth:[-10,3.35,-3,0,2.45],dusk:[-12,5,3,0,2.3,.72],vault:[3.4,1.54,.04,13,2.05],train:[-12,2.1,1.8,1,2,.1,-1],post:[-10,2.77,-.82,0,2.34],back:[-10,2.77,.82,0,2.34],exit:[4,1.65,.5,-4,1.87],
-   approach:[15,4.6,2.55,7.9,1.4,.26,-110],departure:[16,5.85,2.85,8,1.5,.24,-5]};
+   ridge:[-27,24,5,15,7,.18],approach:[15,4.6,2.55,7.9,1.4,.26,-110],departure:[16,5.85,2.85,8,1.5,.24,-5]};
   for(const id of (process.env.ZONES||'0').split(',').map(Number)){
    const all=await p.evaluate(id=>sites(id),id);
    console.log('region',id,all.length,'portals');

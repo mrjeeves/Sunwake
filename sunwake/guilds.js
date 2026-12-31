@@ -9,7 +9,7 @@ function roofLine(trade,q,style){
 }
 function crownTop(b,x,y,z,R,type,roof,lit){
  const ink='#3e3042',trim='#ffd174',red='#c64234',plaster='#fff0c7';
- const ring=(v,a,h,t,c,n=8)=>b.drum(x,y+v*R,z,a*R,t*R,h*R,c,n);
+ const ring=(v,a,h,t,c,n=8)=>(c===trim?b.brass:c===ink?b.post:b.satin)(x,y+v*R,z,a*R,t*R,h*R,c,n);
  if(type===0){
   // Telegraph belfry and a copper weather vane.
   ring(-1.07,.78,1.58,.74,plaster);ring(.45,.889,.15,.889,ink);
@@ -28,9 +28,22 @@ function crownTop(b,x,y,z,R,type,roof,lit){
  }else if(type===2){
   for(const d of [-1,1]){
    const h=d<0?1.19:1.724;
-   b.drum(x+d*.51*R,y-1.43*R,z,.38*R,.313*R,(h+1.43)*R,'#a84a36',8);
-   b.drum(x+d*.51*R,y+h*R,z,.411*R,.43*R,.219*R,plaster,8);
-   b.drum(x+d*.51*R,y+(h+.219)*R,z,.27*R,.26*R,.043*R,ink,8);
+   const X=x+d*.51*R;
+   b.masonry(38);
+   b.drum(X,y-1.06*R,z,.38*R,.313*R,(h+1.06)*R,'#ae5141',12);
+   b.masonry(0);
+   b.brass(X,y+(h-.28)*R,z,.347*R,.349*R,.097*R,ink,12);
+   b.satin(X,y+(h-.113)*R,z,.314*R,.426*R,.17*R,'#bd7657',12);
+   b.satin(X,y+(h+.057)*R,z,.426*R,.4*R,.119*R,'#e6b781',12);
+   // Recess the soot-dark opening inside an annular terracotta rim.
+   const p=(i,r,v)=>[X+r*R*cos(i*PI/6),y+(h+v)*R,z+r*R*sin(i*PI/6)];
+   b.masonry(90);
+   for(let i=0;i<12;i++){
+    b.quad(p(i,.4,.176),p(i+1,.4,.176),p(i+1,.272,.213),p(i,.272,.213),plaster);
+    b.quad(p(i,.272,.213),p(i+1,.272,.213),p(i+1,.263,.18),p(i,.263,.18),ink);
+    b.tri(p(i,.263,.18),p(i+1,.263,.18),p(0,0,.18),'#271d29');
+   }
+   b.masonry(0);
   }
  }else{
   // Reading lantern set into the mansard.

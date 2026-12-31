@@ -28,7 +28,7 @@ function ridgeForest(T,sky,scene){
     float veil=smoothstep(0.,1.,entry)*ready;
     opacity=smoothstep(108.,155.,range+apron+14.*(rank-.5))*veil;
     if(opacity<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
-    float kind=floor(hue.w),fir=1.-step(.5,abs(3.-kind));
+    float kind=mod(floor(hue.w),8.),fir=1.-step(.5,abs(3.-kind));
     // Only the outer horizon changes size. Finish the last fifth of the
     // growth before the tree reaches full opacity.
     // Grow the silhouette inside a fixed footprint. Moving the edges of
@@ -96,15 +96,17 @@ function ridgeForest(T,sky,scene){
  });
  // Use the detailed plot's exact roots and tree habits. Keep the same
  // compact instancing layout for the ridge and its translucent edge.
- function plant(roots,id,x,y,z,H,form,dx,ds,shape){
+ function plant(roots,id,x,y,z,H,form,dx,ds,shape,age=1){
   const fir=form==='cedar',kind=fir?3:form==='cherry'?7:ds>.41?1:0;
   const [arm,spread,tall]=treeHabits[form];
   const height=H*(shape==='fir'?1.06:shape==='sapling'?.87+.46*spread*tall:1+.32*spread*tall);
   const width=shape==='fir'?.64:clamp((1.74*arm+spread*.96)*H/height,.58,1.29);
   const inks=colours[id][form],dark=inks[dx<.44?0:1],bright=inks[dx<.44?1:2];
-  const tint=.15+.61*ds;
+  // Eight age bands above the three atlas bits. Leave the fractional
+  // width untouched so the two passes always agree on the crown edge.
+  const tint=.15+.61*ds+.11*(.5-age);
   roots.push(x,y,z,height,mix(dark.r,bright.r,tint),mix(dark.g,bright.g,tint),
-   mix(dark.b,bright.b,tint),kind+width*(.94+.12*ds)-.44);
+   mix(dark.b,bright.b,tint),8*round(7*age)+kind+width*(.94+.12*ds)-.44);
  }
  function seed(mesh,parts){
   const count=parts.reduce((n,p)=>n+p.length,0);
@@ -220,9 +222,10 @@ function ridgeForest(T,sky,scene){
     uniform float forestTime,ridgeEnd;
     uniform vec3 forestGrid,sunDir;
     varying vec2 uvShade;
-    varying float weight;
+    varying float weight,shed;
     void main(){
      vec2 delta=stand.xz-forestGrid.xy;
+     shed=.09+.53*floor(hue.w*.125)/7.;
      float rank=fract(dot(stand.xz,vec2(.754878,.56984)));
      float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
      weight=ready*smoothstep(0.,88.,ridgeEnd-24.*rank-length(delta));
@@ -240,10 +243,10 @@ function ridgeForest(T,sky,scene){
     }`,
    fragmentShader:`
     varying vec2 uvShade;
-    varying float weight;
+    varying float weight,shed;
     void main(){
      float density=weight*(1.-smoothstep(.025,1.,dot(uvShade,uvShade)));
-     gl_FragColor=vec4(vec2(${direct?'0.,.68':'.62,0.'})*density,0.,1.);
+     gl_FragColor=vec4(vec3(${direct?'0.,.68,0.':'.62,0.,shed'})*density,1.);
     }`
   });
   const imprint=new T.Mesh(forest.geometry,stamp);
@@ -328,9 +331,12 @@ function heartwood(T,sky){
      float splitLip=smoothstep(.52,.78,.69*furrow+.31*ridge);
      dye+=((.077+.074*light)*smoothstep(.41,.58,furrow)-.193*splitLip)
           *vec3(1.,.79,.61)*(1.-smoothstep(5.,23.,d));
-     float moss=smoothstep(.53,.76,.5*drift+.17*flake+.12*ridge+.21*fleck+.21*normal.y-.12*light+.206*damp);
+     // Break up the vertical wash on the root flare. Follow the bark at
+     // large scale, and pick out the small cushions with a finer grain.
+     float nap=n((p+vec2(.54,-.71)*y)*48.+drift*4.);
+     float moss=smoothstep(.54,.76,.42*drift+.13*flake+.09*ridge+.22*fleck+.14*nap+.17*normal.y-.12*light+.19*damp);
      vec3 lichen=mix(vec3(.067,.235,.179),vec3(.548,.695,.249),smoothstep(.29,.86,.56*flake+.31*ridge+.29*speck.b));
-     dye=mix(dye,lichen*(.53+.36*drift+.35*fleck),moss*(bark.g>.51?.47:.93));
+     dye=mix(dye,lichen*(.29+.34*drift+.28*fleck+.57*nap),moss*(bark.g>.51?.47:.89));
      dye+=moss*vec3(.169,.186,.093)*smoothstep(.59,.83,speck.b+.16*ridge);
      col=mix(col,dye,1.-smoothstep(19.,53.,d));
     }
@@ -475,6 +481,12 @@ function woodlandFlow(X,S,patch){
 function woodlandHeight(id,jitter){
  return (2.87+5.04*jitter)*(id===1||id===3||id===8?1.3:1);
 }
+// Age is a property of a stand, independent of the planting grid and
+// camera. Preserve a scattering of older seed trees among young stems.
+function standAge(X,S,patch,seed){
+ const valley=detailHill(X+517.6,S-173.2,54);
+ return ramp(.23,.77,.75*valley+.16*patch+.09*seed);
+}
 function woodlot(id,y,habitat){
  const stand=woodlots[id];
  if(y<2.7&&habitat<.65&&(id===0||id===3||id===8))return 'willow';
@@ -501,7 +513,7 @@ function treeForm(id,y,seed,habitat,hero){
  return hero&&id===3&&seed<.67?'willow':hero&&id===7&&seed<.61?'cherry':
   hero&&id===8&&seed<.58?'poplar':woodlot(id,y,habitat);
 }
-function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,aisle=null,damp=null){
+function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,aisle=null,damp=null,age=hero?1:.5){
  const r=random(56871+floor(seed*810515)),phase=TAU*r();
  const form=typeof habitat==='string'?habitat:treeForm(id,y,seed,habitat,hero),style=leavesByName[form];
  const [reach,spread,tall,level,taper,sweep,girth]=treeHabits[form];
@@ -513,7 +525,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
  // Keep the planted footprint and the crown's depth. Spend the extra
  // height below the fork, leaving the lower roots on the bank.
  const lift=H*(1+.29*spread*tall);
- const width=girth*H*(.99+.39*r());
+ const width=girth*H*(.99+.39*r())*(hero?1:.81+.39*age);
  const bend=(spire?.07:pine?.19:id===4?.32:.14)*H,turn=.55+r()*.84;
  const trunk=(t)=>{
   const swing=bend*(sin(4.8*t+turn)-sin(turn))*.35;
@@ -531,31 +543,42 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   twig(last,next,radius(p),radius(t),hero?10:5);last=next;
  }
  if(hero||(!spire&&H>6)){
-   const foot=trunk(.157/(1+lift/(H*.57)));
+  const foot=trunk(.157/(1+lift/(H*.57)));
   for(let j=0;j<(hero?6:3);j++){
-   const a=j*2.4+phase,l=width*(1.89+1.97*r());
-   const start=[x+l*cos(a),y-.19,z+l*sin(a)];
-   if(soil){
-    const h=soil(start[0],start[2]);
-    if(Math.abs(h-y)>1.1)continue;
-    start[1]=Math.min(y,h)-.15;
+   const a=j*2.4+phase,reach=r(),c=cos(a),s=sin(a);
+   const exposed=soil&&age>.6&&(hero||j===0||j===1&&age>.88);
+   const l=min(hero?3.9:2.65,width*(exposed?4.65+1.84*reach:1.89+1.97*reach));
+   if(!exposed){
+    const h=soil?soil(x+l*c,z+l*s):y;
+    if(abs(h-y)<1.1)twig([x+l*c,min(y,h)-.15,z+l*s],foot,.033,width*.51,4);
+    continue;
    }
-   const mid=[mix(x,start[0],.41),y+H*.039,mix(z,start[2],.41)];
-   if(hero){
-    // Curl the root along the actual bank, with a pocket of fern or
-    // flowering wood sorrel where the exposed wood meets the earth.
-    const X=mix(start[0],mid[0],.57)+.22*width*sin(a);
-    const Z=mix(start[2],mid[2],.57)-.22*width*cos(a);
-    const bed=soil?soil(X,Z):y;
-    const knee=[X,min(mid[1],bed+.16*width),Z];
-    twig(start,knee,.028,width*.29,5);
-    twig(knee,mid,width*.32,width*.57,5);
-    twig(mid,foot,width*.61,width*.48,6);
-    if(j%2===1){
-     grove.bush(X,bed-.08,Z,.5+.16*sin(phase+j),underwood[id][0],0,underwood[id][2+j%3]);
-     grove.spray(X+.19*cos(a),bed+.24,Z+.19*sin(a),.83,.73,underwood[id][1],j===3||id===4?5:4);
+   // Two buttresses divide around a partly buried cobble, or follow a
+   // sinuous bank. Sample every joint on the same triangles as the grass.
+   const point=(t,side,lift)=>{
+    const X=x+c*l*t-s*side*width,Z=z+s*l*t+c*side*width;
+    if(aisle&&abs(X-aisle.x+.08*(Z-z))<2.01)return null;
+    const h=soil(X,Z);
+    return abs(h-y)<1.27&&h>.25?[X,h+lift*width,Z]:null;
+   };
+   const sense=j%2?1:-1,heel=point(.32,0,.32),knee=point(.61,.9*sense,.12);
+   const end=point(1,-.27*sense,-.18);
+   if(!heel||!knee||!end)continue;
+   twig(heel,foot,width*.66,width*.45,5);
+   twig(knee,heel,width*.33,width*.62,4);
+   twig(end,knee,.022,width*.36,4);
+   if(hero&&j%2||!hero&&age>.86&&j===0&&seed>.39){
+    const fork=point(.64,-.87*sense,.04),tip=point(.89,-1.21*sense,-.19),rock=point(.62,0,-.49);
+    if(fork&&tip&&rock&&abs(rock[1]+width*.49-knee[1])<width*.66){
+     twig(fork,heel,width*.23,width*.41,4);twig(tip,fork,.022,width*.24,3);
+     b.stone(...rock,.61*width,1.06*width,biomePaint[id][4],7);
     }
-   }else twig(start,foot,.033,width*.51,4);
+   }
+   if(hero&&j%2===1){
+    const [X,Y,Z]=knee,bed=Y-.12*width;
+    grove.bush(X,bed-.08,Z,.5+.16*sin(phase+j),underwood[id][0],0,underwood[id][2+j%3]);
+    grove.spray(X+.19*c,bed+.24,Z+.19*s,.83,.73,underwood[id][1],j===3||id===4?5:4);
+   }
   }
  }
  // Arch the inner forks towards the light over a woodland path. Prune
@@ -597,10 +620,10 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
  }
  // Distinct silhouettes. Narrow vertical sails on the birch and poplar,
  // horizontal windswept tiers on cedar, radiating fans on maples.
- const arms=hero?8:spire?4:pine?6:5;
+ const arms=hero?8:spire?4:pine?6:age<.27?4:5;
  for(let j=0;j<arms;j++){
   const t=j/arms,a=j*2.4+phase+(r()-.5)*.53;
-  const start=hero?max(.61,level):level;
+  const start=hero?max(.61,level):level+.13*(age-.5);
   const height=mix(start,.985,t);
   const joint=height-(hero?.248:.195)+.064*r();
   const p=trunk(joint),hub=trunk(height);
@@ -626,7 +649,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
    twig(elbow,end,width*.34,width*.071,4);
    if(!j&&H>4.5)spray(...elbow,d*.6,d*tall*.53,tones[0]);
   }else twig(p,end,width*.51,width*.071,4);
-  const shade=tones[t<.26?0:t<.79?1:2];
+  const shade=tones[t<.15+.2*age?0:t<.63+.17*age?1:2];
   spray(...end,d,tall*d,shade,j%2);
   if(weeping&&j<(hero?8:3)){
    const fall=min(H*(id===3?.67:.48),(end[1]-y)*.86)*(.74+.37*r());
@@ -699,7 +722,7 @@ function windfalls(sites,candidates,heights,mask,wooded,n){
       sites[k]=null;
      }else if(dist<radius*(.99+.47*b.dx)&&b.ds<.34+.31*fall.age+.26*b.wet){
       b.H=.69+1.18*b.dx+.72*fall.age+.31*b.wet;
-      b.young=true;b.twin=0;
+      b.young=true;b.twin=0;b.age=.13*fall.age;
       b.shape=b.form==='cedar'?'fir':'sapling';
      }
     }

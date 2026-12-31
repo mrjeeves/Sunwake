@@ -159,15 +159,21 @@ function rig(){
   const {stand,hue}=ridge.attributes,eye=new T.Vector3().setFromMatrixPosition(saved);
   const offset=U.chartOffset.value;
   let far=0,broad=0,narrow=0;
+  const ages=new Set();
   for(let i=0;i<ridge.instanceCount;i++){
    const x=stand.getX(i),z=stand.getZ(i),h=stand.getW(i),kind=hue.getW(i);
    const span=.44+kind-floor(kind);
+   if(!window.baseline){
+    const age=floor(kind/8);
+    if(age<0||age>7||![0,1,3,7].includes(floor(kind)%8))throw Error('Corrupt species or age '+kind);
+    ages.add(age);
+   }
    const old=walks.has(x+','+z);
    if(!(h>0&&h<(old?28:14)&&span>.54&&span<1.43&&Number.isFinite(stand.getY(i))))throw Error('Bad skyline dimensions');
    const u=floor((x-6)*.5),v=floor((-z-35)*.5);
    // A float32 root on the last millimetre can round up to the next cell.
    const matches=(a,b)=>abs(2*(a+landHash(5*b,a))+6-x)<.002&&abs(2*(b+landHash(-a,b))+35+z)<.002;
-   const twin=abs(2*u+6+.28-x)<.002&&abs(2*v+35+.72+z)<.002&&floor(kind)===3;
+   const twin=abs(2*u+6+.28-x)<.002&&abs(2*v+35+.72+z)<.002&&floor(kind)%8===3;
    if(!old&&!twin&&!matches(u,v)&&!matches(u-1,v)&&!matches(u,v-1)&&!matches(u-1,v-1))
     throw Error('Crown moved across planting grid '+[x,z]);
    if(railway.trackside(x-6,-z-35)?.d<6.198)throw Error('Skyline crosses railway');
@@ -179,6 +185,7 @@ function rig(){
    }
   }
   if(!broad||!narrow)throw Error('Missing stand variety on distant ridge');
+  if(!window.baseline&&(!ages.has(0)||!ages.has(7)))throw Error('Missing young or mature stands');
   return {checked,flowers:samples.length,roots,leaves:leaves.size,shrubs:shrubs.size,far,broad,narrow};
  };
  window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
@@ -393,6 +400,77 @@ function rig(){
   const north=id===8?scan(ground,-166,166,601,739,2):null;
   return {terrain,pasture,north};
  };
+ // Render the actual flower vertices with a diagnostic petal colour.
+ // Wind and time stay fixed while the sun crosses the sky.
+ window.checkSunflowers=()=>{
+  const T=window.THREE,patch=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,.1,8);
+  const sample=scene.getObjectByName('Garden florets').material;
+  const geo=branchForm(T,11),sun=new T.Vector4(),target=new T.WebGLRenderTarget(192,192);
+  const uniforms={...sample.uniforms,skySun:{value:sun},forestGrid:{value:new T.Vector3()}};
+  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms,vertexShader:sample.vertexShader,
+   fragmentShader:'varying vec4 leafUV;void main(){if(leafUV.z!=3.)discard;gl_FragColor=vec4(1.);}'});
+  for(const [name,values] of Object.entries({root:[0,0,0,0],dimensions:[1,1,5,11.6],tone:[1,1,1,1]}))
+   geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(values),4));
+  geo.instanceCount=1;
+  const flower=new T.Mesh(geo,mat);
+  flower.frustumCulled=false;patch.add(flower);patch.background=new T.Color(0);
+  lens.position.z=3;
+  function centre(x,day){
+   sun.set(x,.32,0,day);
+   const bytes=new Uint8Array(192*192*4);
+   info.reset();r.setRenderTarget(target);r.render(patch,lens);
+   r.readRenderTargetPixels(target,0,0,192,192,bytes);
+   let total=0,n=0;
+   for(let i=0;i<bytes.length;i+=4)if(bytes[i]){total+=(i/4)%192;n++}
+   if(n<32)throw Error('Missing petals');
+   return total/n;
+  }
+  try{
+   const east=centre(.94,1),west=centre(-.94,1),rest=centre(.94,0);
+   if(east<rest+4||west>rest-4||rest!==centre(-.94,0))throw Error('Flower orientation '+[east,rest,west]);
+   return {east,rest,west};
+  }finally{r.setRenderTarget(null);target.dispose();mat.dispose();geo.dispose()}
+ };
+ window.shallowBank=()=>{
+  for(let s=240;s<1150;s+=4)for(let x=110;x<830;x+=4){
+   const h=localGround(0,x,s);
+   if(h>=-.07||h<-.63)continue;
+   const a=localGround(0,x-9,s),b=localGround(0,x+9,s);
+   if(min(a,b)>.11&&max(a,b)<1.85&&localGround(0,x,s+7)<2)return [x,s];
+  }
+  throw Error('No shallow bank found');
+ };
+ window.checkCourt=()=>{
+  const [x,s]=wonderSurvey[0][0];
+  const court=scene.children.find(o=>o.isGroup&&o.position.x===x&&o.position.z===-s&&o.position.y===crownBase);
+  const stone=court?.children.find(o=>o.material===sky.rock&&o.userData.noMirror);
+  const glass=court?.children.find(o=>o.material===sky.bright&&o.userData.noMirror);
+  if(!stone||!glass)throw Error('Missing Suncrown geometry');
+  const beds=new Set(),ledges=[35.8,51.91,54.07],closed=new Set();
+  let boards=0,panes=0;
+  for(const obj of [stone,glass]){
+   const {position:p,masonry:m}=obj.geometry.attributes;
+   for(let i=0;i<p.count;i++){
+    const kind=m.getX(i),x=abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
+    if(kind===94)boards++;
+    if(kind===95){
+     panes++;
+     if(x<9&&y<20&&abs(z)<4.4)throw Error('Glass piercing gate');
+     if(x<16.2&&z>-68.08&&z< -33.92&&y>33&&y<55)throw Error('Glass piercing keep');
+    }
+    if(kind===90&&i%3===0&&abs(x-16.2)<.001&&abs(abs(z+51)-17.08)<.001){
+     for(const bottom of ledges)if([i,i+1,i+2].every(k=>abs(p.getY(k)-bottom)<.001))closed.add(bottom);
+    }
+    if(kind===38&&abs(y-10.28)<.001&&x>11&&x<23&&z< -6&&z> -31){
+     if(hypot(x-15.33,z)<6.52*1.16||hypot(x-16.96,z+35.88)<5.52*1.16)throw Error('Planter in tower');
+     if(abs(x-17)<.01&&(abs(z+12.8)<.01||abs(z+24.25)<.01))beds.add(p.getX(i)+','+z);
+    }
+   }
+  }
+  if(boards!==18*30||panes<300||beds.size!==4)throw Error('Court joinery '+[boards,panes,beds.size]);
+  if(closed.size!==ledges.length)throw Error('Missing underside below the noon bell');
+  return {boards,panes,beds:beds.size,ledges:closed.size};
+ };
  window.checkShadowEase=()=>{
   const T=window.THREE,e=g.coast,output=new T.WebGLRenderTarget(96,96);
   const origin=new T.Vector3(e.x,e.y,-e.s),lens=new T.OrthographicCamera(-1,1,1,-1,0,1);
@@ -446,12 +524,14 @@ function rig(){
    return Math.round(100*solid/(size*size));
   });
   const mat=sky.terrain.uniforms.pasture.value.image;
-  const ink=mat.getContext('2d').getImageData(0,0,mat.width,mat.height).data;
-  let painted=0,strokes=0;
+  const ink=mat.data||mat.getContext('2d').getImageData(0,0,mat.width,mat.height).data;
+  let painted=0,strokes=0,leaves=0;
   for(let i=0;i<ink.length;i+=4){
    if(ink[i]||ink[i+1])painted++;
    if(ink[i+1]>ink[i])strokes++;
+   if(ink[i+3]>115)leaves++;
   }
+  if(!(leaves>painted*.07&&leaves<painted*.7))throw Error('Leaf litter coverage '+leaves/painted);
   if(painted!==ink.length/4||strokes<painted*.12||strokes>painted*.88)throw Error('Missing pasture underpaint or blade contrast');
   if(coverage.some(n=>n<12||n>69))throw Error('Check leaf detail '+coverage);
   const seeds=new Map();
@@ -698,7 +778,18 @@ function rig(){
   window.pose=(d,alt,pitch,turn=0,side=0,orbit=null,gap=null)=>{
    info.reset(); // advance Three's upload frame even when counters are paused
    let x=wood.x+d*.08+side,s=wood.s+d,y=above(d,alt<0?localGround(id,x,s)-alt:wood.y+alt),heading=wood.heading+turn;
-   if(gap){
+   if(orbit==='root'){
+    const o=[...treesOnWalk(id,wood)].sort((a,b)=>b.h-a.h)[d];
+    if(!o)return {missing:true};
+    heading=o.side*1.18;x=o.X-side*sin(heading);s=o.S-side*cos(heading);
+    y=max(localGround(id,x,s)+.78,o.height+alt);
+   }else if(orbit==='court'||orbit==='bell'){
+    if(orbit==='bell')g.N=1;
+    const [X,S]=wonderSurvey[0][0];
+    x=X+side;s=S+d;y=crownBase+alt;heading=turn;
+   }else if(orbit==='shore'||orbit==='dusk'){
+    x=side;s=d;y=alt;heading=turn;g.N=orbit==='dusk'?1:0;
+   }else if(gap){
     const f=gap;
     heading=atan2(-f.d,f.c);
     x=f.x+f.c*f.length*.46+f.d*d;s=f.s+f.d*f.length*.46-f.c*d;
@@ -802,6 +893,18 @@ function rig(){
      if(process.env.TOUR&&!high)shots.push(['meadow',-18,-1.1,-.18,.33,15],['slope',-7,-4.6,-.56,-.21,28],['glade',-11,-2.8,-.34,.19,-12]);
      if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);
      if(id===0&&high&&process.env.TOUR)shots.push(['crossing',22,8,-.068,1.945,-.304,1],['headland',42,14,-.084,2.057,-.47,1]);
+     if(process.env.COURT&&!id&&!high)shots.push(['gate',-6.2,10.58,.57,.23,-1.64,'court'],
+      ['parterre',10,14,.05,.89,1,'court'],['hall',39,11.8,.28,0,0,'court'],['court',8,31,-.78,.11,0,'court'],
+      ['sills',76,30,.35,2.6,11,'court'],['wing',58,32,.25,-1.1,37,'court'],
+      ['flags',-41,20,.17,.29,4,'court'],['flues',-39,24,-.42,1.29,9,'court'],
+      ['eaves',-39,16,.28,1.29,10,'court'],['bazaar',-37,8,.07,.31,-49,'court'],
+      ['soffit',-39,13,.66,1.29,11,'bell'],['cornice',71,32,.93,2.51,13,'bell'],
+      ['belfry',73,47,.62,2.8,14,'bell']);
+     if(process.env.SHORE&&!id&&!high){
+      const [x,s]=await p.evaluate(()=>shallowBank());
+      shots.push(['shore',s,23,-1.42,0,x,'shore'],['inlet',s-9,9,-.6,.4,x-4,'shore'],['tide',s,23,-1.42,0,x,'dusk']);
+     }
+     if(process.env.ROOTS&&id&&!high)for(let i=0;i<4;i++)shots.push(['root'+i,i,1.5,-.39,0,2.88,'root']);
      if(process.env.PLOTS&&process.env.GAPS&&!high){
       const gaps=await p.evaluate(()=>inspectGaps());
       for(const [i,f] of gaps.entries())shots.push(['gap'+i,f.length*.64,2.5,-.49,0,0,null,f]);
@@ -821,13 +924,15 @@ function rig(){
         }
         throw Error('Terrain still streaming');
        },opts);
-       if(!process.env.BASE&&opts[5]!=null)assert(sample.meadow0>0,'Missing ground cover across the water');
+       if(!process.env.BASE&&typeof opts[5]==='number')assert(sample.meadow0>0,'Missing ground cover across the water');
       }
       if(!process.env.BASE&&id===6&&key==='below')assert(sample.meadow4&&sample.flowers+sample.florets,'Missing overhead grass or flowers');
       if(key==='below'||key==='banking')console.log(key,id,sample);
+      if(key==='gate')console.log('Lion Gate',await p.evaluate(()=>checkCourt()));
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
      }
     }
+    if(process.env.PLOTS&&high&&id===6&&!process.env.BASE)console.log('Sun tracking',await p.evaluate(()=>checkSunflowers()));
     if(process.env.TREELINE&&high&&id===6&&!process.env.BASE)
      console.log('Treeline',JSON.stringify(await p.evaluate(()=>checkTreeline())));
     assert.deepEqual(errors,[]);

@@ -142,7 +142,41 @@ function pasturePaint(T){
    }
   }
  }
- const t=new T.CanvasTexture(page);
+ // Pack a bed of curled leaves into the spare alpha of the meadow
+ // atlas. Keep straight RGB data so transparent areas still carry grass.
+ const rgba=c.getImageData(0,0,n,n).data;
+ c.globalCompositeOperation='source-over';c.fillStyle='#000';c.fillRect(0,0,n,n);
+ const fall=random(86813);
+ for(let j=0;j<119;j++){
+  const x=n*fall(),y=n*fall(),direction=TAU*fall();
+  for(let i=0;i<8;i++){
+   const a=direction+4*(fall()-.5),b=TAU*fall(),d=41*fall();
+   const length=10+12*fall(),width=length*(.19+.26*fall()),curl=(fall()-.5)*width;
+   const tone=round(126+102*fall()),u=cos(a),v=sin(a);
+   for(const X of wrap((x+d*cos(b)+n)%n))for(const Y of wrap((y+d*sin(b)+n)%n)){
+    c.setTransform(u,v,-v,u,X,Y);
+    for(const side of [-1,1]){
+     c.fillStyle='rgb('+(tone+side*19)+',0,0)';
+     c.beginPath();c.moveTo(0,0);
+     if(i%3){
+      c.bezierCurveTo(.31*length,side*width,.64*length,side*.54*width,length,curl);
+     }else{
+      // A five-lobed leaf with two nicks on either side of the stem.
+      c.lineTo(.19*length,side*.68*width);c.lineTo(.39*length,side*.43*width);
+      c.lineTo(.63*length,side*1.07*width);c.lineTo(.64*length,side*.36*width);
+      c.lineTo(length,curl);
+     }
+     c.quadraticCurveTo(.44*length,curl*.07,0,0);c.fill();
+    }
+    c.strokeStyle='#fff';c.lineWidth=.77;c.beginPath();c.moveTo(-2,0);
+    c.quadraticCurveTo(.44*length,curl*.07,length*.87,curl*.73);c.stroke();
+   }
+  }
+ }
+ const mulch=c.getImageData(0,0,n,n).data;
+ for(let i=0;i<rgba.length;i+=4)rgba[i+3]=mulch[i];
+ const t=new T.DataTexture(new Uint8Array(rgba.buffer),n,n,T.RGBAFormat);
+ t.flipY=true;t.generateMipmaps=true;t.magFilter=T.LinearFilter;t.needsUpdate=true;
  t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;
  return t;
 }
@@ -216,8 +250,10 @@ function reliefPaint(T,U,common){
     float r=length(rose),a=atan(rose.y,rose.x);
     float ray=3.45+6.12*pow(abs(cos(4.*a)),5.);
     vec3 dial=mix(vec3(.11,.245,.315),vec3(.97,.7,.25),1.-smoothstep(ray-aa,ray+aa,r));
-    if(r>9.91||r<1.88)dial=vec3(.92,.59,.199);
-    if(r>10.37)dial=vec3(.33,.156,.139);
+    dial=mix(dial,vec3(.92,.59,.199),1.-smoothstep(1.88-aa,1.88+aa,r)* (1.-smoothstep(9.91-aa,9.91+aa,r)));
+    dial=mix(dial,vec3(.33,.156,.139),smoothstep(10.37-aa,10.37+aa,r));
+    dial*=.75+.42*stone.g+.15*noise;
+    dial*=1.-.24*detail*mortar;
     stone=mix(stone,dial,1.-smoothstep(10.9-aa,10.9+aa,r));
     float runner=court(p-vec2(0.,-53.),vec2(3.7,18.4),aa);
     vec3 velvet=mix(vec3(.58,.041,.079),vec3(1.,.701,.252),smoothstep(3.05,3.25,x));
@@ -241,7 +277,8 @@ function reliefPaint(T,U,common){
     return normalize(n-slope*(gain*inversesqrt(1.+1.56*dot(slope,slope))));
    }
    void main(){
-    if(cameraPosition.y<0.&&wp.y<-.025)discard;
+    // Preserve shallow submerged slopes for the water's depth fade.
+    if(cameraPosition.y<0.&&wp.y<-.43)discard;
     float dist=length(wp-cameraPosition),h=wp.y;
     vec3 q=wp+vec3(chartOffset.x,0.,chartOffset.y);
     vec3 base=normalize(N),w=base*base;
@@ -296,7 +333,7 @@ function reliefPaint(T,U,common){
 
 
     float shade=mix(.92,occlusion(wp+base*.129+light*.079),smoothstep(-.15,.31,dot(base,light)));
-    vec2 canopy=woodlandLight(q.xz);
+    vec3 canopy=woodlandLight(q.xz);
     float shelter=smoothstep(.26,.94,canopy.r+.14*filigree);
     // A soft projection takes over where the fine, perforated depth
     // page runs out. Avoid darkening the same shadow twice.
@@ -529,7 +566,8 @@ function reliefPaint(T,U,common){
      float flecks=max(strokes.b*(1.-.43*farField),hill.b*drifts*.91);
      float bank=smoothstep(.36,.69,.6*colony+.22*streak+.18*foldHue);
      float coverage=smoothstep(.038,.42-.2*farField,flecks);
-     flowers=meadow*coverage*(.54+.46*bank)*smoothstep(10.,31.,dist)*(1.-smoothstep(199.,304.,dist));
+     flowers=meadow*coverage*(.54+.46*bank)*smoothstep(10.,31.,dist)*(1.-smoothstep(199.,304.,dist))
+       *(1.-.42*canopy.b);
      float dye=smoothstep(.38,.65,.44*streak+.32*foldHue+.24*hill.r);
      blossom=mix(petalA,petalB,dye)*(.83+.59*sun)+vec3(.115,.097,.069);
     }
@@ -541,9 +579,18 @@ function reliefPaint(T,U,common){
      vec3 velvet=darkSward*vec3(.61,.79,.58)+vec3(.032,.061,.049);
      vec3 bed=mix(humus,velvet,smoothstep(.26,.69,colony+.23*runoff+.21*dust));
      if(dist<55.){
-      vec4 litter=texture2D(ivyPage,q.xz*.48+vec2(dust,filigree)*.04);
-      vec3 fallen=mix(litter.rgb,petalA*vec3(.87,.62,.37),.42);
-      bed=mix(bed,fallen,litter.a*.56*(1.-smoothstep(16.,55.,dist)));
+      // Unbroken drifts in hollows, small islands on the windward bank.
+      // Keep scale and position independent of camera and time of day.
+      vec2 scatter=q.xz*.166+.051*vec2(colony,foldHue);
+      float layer=texture2D(pasture,scatter).a;
+      float pile=smoothstep(.19,.92,.7*canopy.b+.33*runoff+.38*colony-.13);
+      float leaf=smoothstep(.26,.52,layer);
+      vec3 ochre=mix(vec3(.53,.263,.105),vec3(.92,.62,.26),smoothstep(.42,.96,layer));
+      vec3 fallen=mix(ochre,vec3(.577,.265,.139),.48*foldHue);
+      float close=1.-smoothstep(9.,47.,dist);
+      float loam=texture2D(pasture,scatter*1.76).r;
+      bed*=1.+close*(.67*loam-.22);
+      bed=mix(bed,fallen,leaf*(.19+.76*pile)*close);
      }
      col=mix(col,bed*(sky*(.69-.17*shade)+.8*key)+bounce,.85*woodBed);
     }
@@ -586,6 +633,13 @@ function reliefPaint(T,U,common){
     col+=vec3(.006,.112,.118)*exp(-max(0.,h)*.42)*(1.-base.y*.7);
     col*=.68+.32*smoothstep(-.08,.52,h+filigree*.24);
     col*=mix(vec3(1.),vec3(.45,.549,.819),night);
+    if(h<.44){
+     float reach=h+.08*filigree+.059*dust+.026*sin(clock*1.35+q.x*.66-q.z*.34);
+     float wet=1.-smoothstep(.025,.39,reach);
+     vec3 wash=mix(vec3(.122,.484,.461),vec3(.047,.178,.269),night);
+     col=mix(col,col*vec3(.66,.78,.82)+wash*(.15+.09*sun),wet);
+     col=mix(col,wash*(.81+.17*direct+.17*filigree),.57*(1.-smoothstep(-.04,.13,reach)));
+    }
 
     float toward=pow(max(0.,dot(-eye,sunDir)),10.);
     vec4 air=valleyAir(dist,h,toward);

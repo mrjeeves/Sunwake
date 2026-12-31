@@ -447,7 +447,11 @@ function seaLight(T,camera){
   // in world coordinates so it breaks around the rocks as the tide recedes.
   float raw=texture2D(reflectedDepth,below).x;
   float gap=clipRange.x*clipRange.y/mix(clipRange.y,clipRange.x,raw)-clip.w;
-  float shore=1.-smoothstep(.06,2.26,abs(gap));
+  // Fade out inside the reflected shallows, before the seabed clips.
+  // A steep viewing angle used to turn the last depth sample into a
+  // hard cyan rim. Measure separation vertically for overhead views.
+  float shallows=abs(gap)*clamp(abs(cameraPosition.y)/max(clip.w,.01),.28,1.35);
+  float shore=1.-smoothstep(.018,.32,shallows);
   // Opaque watercolour base. Reflections tint broken patches rather than
   // mirroring every landmark and cloud all the way to the camera.
   float near=1.-smoothstep(5.,95.,depth);
@@ -523,15 +527,15 @@ function seaLight(T,camera){
   float penumbra=1.-smoothstep(.26,1.02,length(shadowPoint*vec2(.86,1.13))/(1.+planeHigh*.09));
   col*=1.-.37*penumbra*(1.-smoothstep(2.,11.,planeHigh))*roaming*shadowFade;
   if(shore>.01&&depth<86.){
-   float tide=.75+.19*sin(clock*2.5+pos.x*1.8+pos.y*.75);
-   float bubbles=fb(pos*6.1+wave*.72-clock*.71);
-   float runup=shore*tide+wave.x*.2+wave.y*.14+bubbles*.39;
-   float froth=smoothstep(.86,.992,runup)+.53*(1.-smoothstep(.01,.083,abs(runup-.669)));
-   vec3 milk=mix(vec3(.76,.987,.981),vec3(.252,.625,1.),night);
-   col+=vec3(.051,.328,.268)*shore*near;
-   float lip=1.-smoothstep(.015,.163,abs(shore-.39+bubbles*.23+wave.x*.11));
-   froth=clamp(froth+lip*.52,0.,1.);
-   col=mix(col,milk,froth*(.88-.23*shade)*(1.-smoothstep(26.,86.,depth)));
+   float tide=.071*sin(clock*1.35+seaPos.x*.66-seaPos.y*.34);
+   float bubbles=fb(seaPos*4.1+wave*.62-clock*.47);
+   float edge=shallows-.109-tide-.11*(bubbles-.5)-.04*wave.x;
+   float lace=(1.-smoothstep(.009,.067+depth*.0006,abs(edge)))*smoothstep(.27,.71,bubbles+.16*wave.y);
+   float fade=shore*(1.-smoothstep(32.,86.,depth));
+   vec3 jade=mix(vec3(.121,.569,.622),vec3(.035,.208,.292),night);
+   col=mix(col,jade*(.79+.32*film-.21*shade),.48*fade);
+   vec3 milk=mix(vec3(.78,.977,.908),vec3(.245,.47,.596),night);
+   col=mix(col,milk,fade*(.105+.58*lace)*(.92-.37*shade));
   }
   if(skim>.001&&depth<34.){
    vec2 d=pos-skimmer.xy;
@@ -990,6 +994,11 @@ function seaLight(T,camera){
         vec3 brick=pigmentAt(finishId==39.?15.:finishId==38.?25.:12.,uv*vec2(.224,.246));
         float mid=finishId==38.?.71:.56;
         col=mix(col,patina(col,brick,mid,1.41)*.82+brick*.169,gate);
+       }else if(finishId==94.){
+        // Turn the oak grain up the doors. Offset the cut per board.
+        float board=floor(uv.x/.96+.5);
+        vec3 oak=pigmentAt(9.,uv.yx*vec2(.138,.31)+vec2(.157,.374)*board);
+        col=mix(col,patina(col,oak,.53,1.22)*.77+.28*oak,gate);
        }else if(finishId==19.||finishId==4.||finishId==85.){
         vec3 board=pigmentAt(finishId==4.?9.:24.,uv*vec2(.32,.53));
         col=mix(col,patina(col,board,.45,1.26),gate*(finishId==4.?.64:.94));
@@ -1394,6 +1403,17 @@ function seaLight(T,camera){
        ao=max(ao,(1.-smoothstep(1.95,2.82,along))*(1.-smoothstep(.66,1.39,across)));
       }
       col*=mix(vec3(1.),vec3(.46,.45,.63),ao*(1.-smoothstep(33.,57.,d)));
+     }
+     // Leaded glass. Filter the fine cames before they get subpixel.
+     if(abs(paintKind-95.)<.5&&d<95.){
+      vec2 pane=masonryCoord.xy*vec2(1.18,.69);
+      vec2 cut=vec2(pane.x+pane.y,pane.x-pane.y);
+      vec2 px=clamp(fwidth(cut),.003,.56);
+      vec2 line=1.-smoothstep(.47-px*.53,.47+px*.53,abs(fract(cut)-.5));
+      float grain=n(floor(cut))-.5;
+      float fine=(1.-smoothstep(.14,.52,max(px.x,px.y)))*(1.-smoothstep(48.,95.,d));
+      vec3 glaze=col*(.97+.3*grain)+vec3(.063,.051,.142)*(.5+grain);
+      col=mix(col,mix(col*.36,glaze,line.x*line.y),fine);
      }
      // Fixtures use the same finishes in the daylight and luminous batches.
      // Only the panes transmit light. Keep the leading visible at night.

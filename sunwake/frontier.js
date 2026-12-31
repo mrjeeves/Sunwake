@@ -270,20 +270,48 @@ function highlands(T,sky,group,id){
     form=shape==='fir'?'cedar':woodlot(id,base,(patch+.11*flow+.24*jitter+1)%1);
    }
    const wet=soilWater(id,base,(east+west+north+south-4*h)*.065,patch);
-   sites[cell]={H,form,shape,twin,id,base,dx,ds,wet};
+   const age=shape==='cap'?.5:standAge(X,S,patch,ds);
+   const young=shape==='bough'&&age<.29&&dx>.57+age&&jitter<.77;
+   if(young){
+    H=1.08+1.68*jitter+.66*wet;
+    shape=form==='cedar'?'fir':'sapling';
+   }else if(shape!=='cap'){
+    const scale=1+.09*age-.19*(1-age)*(jitter<.88?1:0);
+    H*=scale;twin*=scale;
+   }
+   sites[cell]={H,form,shape,twin,id,base,dx,ds,wet,age,young};
    if(shape==='cap')continue;
    standing.push(cell);
    if(H>3.4&&grade<.69&&landHash(u+317,v-91)>.973)candidates.push(cell);
   }
+  // The tall and short planting rules can fill almost every adjacent
+  // cell. Resolve competition once, before publishing either tree list.
+  // Keep the larger crown and let light into the understory at its feet.
+  for(const cell of standing){
+   const a=sites[cell];
+   if(!a)continue;
+   const u=cell%n,v=floor(cell/n);
+   const room=a.id===0?1.83:a.id===2||a.id===9?1.08:1.46;
+   for(let j=max(0,v-1);j<=v&&sites[cell];j++)for(let i=max(0,u-1);i<=min(n-1,u+1);i++){
+    const other=n*j+i;
+    if(other>=cell)break;
+    const b=sites[other];
+    if(!b||b.shape==='cap')continue;
+    const space=room*(.74+.26*min(1,(a.H+b.H)*.12));
+    if(((u-i+a.dx-b.dx)**2+(v-j+a.ds-b.ds)**2)*stride*stride>=space*space)continue;
+    if(a.H<=b.H){sites[cell]=null;break}
+    sites[other]=null;
+   }
+  }
   const falls=windfalls(sites,candidates,heights,mask,wooded,n);
   for(const cell of standing){
    if(!sites[cell])continue;
-   const {id,H,form,shape,twin,dx,ds,base}=sites[cell];
+   const {id,H,form,shape,twin,dx,ds,base,age}=sites[cell];
    const r=cell%n,t=floor(cell/n),k=t*side+r;
    const x=i*size+r*stride,s=j*size+t*stride+1,xx=x+dx*stride,z=-s-ds*stride;
-   sky.ridges.plant(roots,id,xx+origin.x,base,z-origin.s,H,form,dx,ds,shape);
+   sky.ridges.plant(roots,id,xx+origin.x,base,z-origin.s,H,form,dx,ds,shape,age);
    if(twin)sky.ridges.plant(roots,id,x+.28+origin.x,landHeight(heights[k],heights[k+1],heights[k+side],heights[k+side+1],.14,.36),
-    -s-.72-origin.s,twin,form,dx,ds,shape);
+    -s-.72-origin.s,twin,form,dx,ds,shape,age*.37);
   }
   for(let id=1;id<origins.length;id++){
    const walk=woodWalks[id],other=origins[id];
@@ -344,9 +372,15 @@ function highlands(T,sky,group,id){
   trees.limb=branches.limb;
   const grove=woodland(T,sky,books[0],trees,17329+(i+origin.x/size)*293+(j+origin.s/size)*2161,true);
   const seedBank=[],gardens=[];
+  function rootBed(x,z){
+   const u=(x-i*size)/stride,v=(-z-j*size-1)/stride;
+   const a=floor(u),b=floor(v),k=b*side+a;
+   if(a<0||a>=n||b<0||b>=n||(mask[b*n+a]&(wooded|verge|logBank))!==wooded)return NaN;
+   return landHeight(heights[k],heights[k+1],heights[k+side],heights[k+side+1],u-a,v-b);
+  }
   let planted=false,leafy=false;
   for(let t=0;t<=n;t++)for(let r=0;r<=n;r++)pos.push(i*size+r*stride,heights[t*side+r],-j*size-t*stride-1);
-  const centres=[];
+  const centres=[],shore=[];
   for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
    const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
    if(r===0&&t%5===0)yield;
@@ -364,11 +398,15 @@ function highlands(T,sky,group,id){
    if(r===n||t===n)continue;
    const far=heights[k+side+1];
    const lift=centreLift(h,east,north,far),mid=(h+far)*.5+lift;
-   if(max(h,north,east,far,mid)>0){
+   // Carry the lakebed beyond the depth fade so the reflected depth
+   // doesn't run off a square cell edge while the shallows are visible.
+   const peak=max(h,north,east,far,mid);
+   if(peak>-.43){
     const j=pos.length/3;
     pos.push(x+stride*.5,mid,-s-stride*.5);
     centres.push(k);
-    faces.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
+    const target=peak>0&&min(h,north,east,far,mid)<=0?shore:faces;
+    target.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
    }
    const cell=t*n+r,use=mask[cell],site=sites[cell];
    if(!use)continue;
@@ -457,7 +495,7 @@ function highlands(T,sky,group,id){
    }
    if(!sandstone&&site?.shape==='bough'){
     const {H,form}=site;
-    wildTree(trees,grove,id,xx,base,z,H,m,form,false,0,null,null,site.wet);
+    wildTree(trees,grove,id,xx,base,z,H,m,form,false,0,rootBed,null,site.wet,site.age);
     if(jitter>.63&&flow<-.08){
      const flora=underwood[id];
      grove.bush(xx,base-.05,z,.67+dx*.72,flora[0],0,flora[2+floor(2.99*ds)]);
@@ -485,7 +523,7 @@ function highlands(T,sky,group,id){
     }
     // A few deep-rooted trees follow the washes, leaving the dunes open.
     if(site){
-     wildTree(trees,grove,id,xx,base,z,site.H,m,site.form);
+     wildTree(trees,grove,id,xx,base,z,site.H,m,site.form,false,0,rootBed,null,site.wet,site.age);
      planted=leafy=true;
     }else if(sandstone&&grade<1.7&&h<16&&patch>.49&&m>.78){
      const H=1.1+1.55*jitter;
@@ -629,6 +667,35 @@ function highlands(T,sky,group,id){
    normals.push(dx*m,2*stride*m,dz*m);
    for(const arr of [tints,climate,meadow])for(let i=0;i<3;i++)
     arr.push((arr[a+i]+arr[a+3+i]+arr[b+i]+arr[b+3+i])*.25);
+  }
+  // Only split edges that cross the water. The endpoint slopes give
+  // the Hermite midpoint on both sides of a shared edge, even between
+  // streamed tiles. Keep the original survey everywhere on dry land.
+  if(shore.length){
+   const splits=new Map();
+   function halve(a,b){
+    const key=min(a,b)*65536+max(a,b);
+    if(splits.has(key))return splits.get(key);
+    const i=a*3,j=b*3,k=pos.length/3,dx=pos[j]-pos[i],dz=pos[j+2]-pos[i+2];
+    const grade=u=>-(dx*normals[u]+dz*normals[u+2])/normals[u+1];
+    const limit=min(.084,.37*abs(pos[i+1]-pos[j+1]));
+    const curve=clamp((grade(i)-grade(j))*.125,-limit,limit);
+    pos.push(pos[i]+dx*.5,(pos[i+1]+pos[j+1])*.5+curve,pos[i+2]+dz*.5);
+    for(const arr of [normals,tints,meadow,climate])for(let q=0;q<3;q++)
+     arr.push((arr[i+q]+arr[j+q])*.5);
+    gardens.push(gardens[pos[i+1]>0?a:b]);
+    splits.set(key,k);
+    return k;
+   }
+   for(let q=0;q<shore.length;q+=3){
+    let a=shore[q],b=shore[q+1],c=shore[q+2];
+    const A=pos[a*3+1]>0,B=pos[b*3+1]>0,C=pos[c*3+1]>0;
+    if(A===B&&A===C){faces.push(a,b,c);continue}
+    if(A===B)[a,b,c]=[c,a,b];
+    else if(A===C)[a,b,c]=[b,c,a];
+    const u=halve(a,b),v=halve(a,c);
+    faces.push(a,u,v,u,b,c,u,c,v);
+   }
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));

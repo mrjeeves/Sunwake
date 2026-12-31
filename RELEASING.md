@@ -39,6 +39,14 @@ Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across
 
 For woodland changes, add `PLOTS=1` to compare the actual detailed roots with the distant instance buffer in each zone. Set `SWOOP=1` and `N=255` to measure a complete dive and recovery at low and high altitude. Use `HD=1` for the desktop run and repeat with `TIER=2` and the phone profile. Include `TREELINE=1` with zone 6 to test late plot arrivals as well as the normal horizon fade.
 
+With `PLOTS=1`, the Marigold pass also checks rendered flower heads under eastern and western sunlight and at night. For close views of roots and leaf litter, use `SHOTS=1`, `ROOTS=1`, `ZONES=1,3,6` and `VIEWS=1-root2,3-root0,6-root0`.
+
+Use `ZONES=0`, `SHOTS=1`, `COURT=1` and `VIEWS=0-gate,0-court,0-parterre,0-hall` for the Lion Gate approach, planting beds and throne room. The gate view checks the four beds against the towers and the windows against the doors.
+
+With the same court settings, use `VIEWS=0-wing,0-sills,0-flags,0-flues,0-soffit,0-cornice,0-belfry` to inspect tower joins, lantern hangers, chimneys and roof undersides. For the same stretch of shallow water by day and night, use `SHORE=1`, `ZONES=0`, `SHOTS=1` and `VIEWS=0-shore,0-inlet,0-tide`. Check the wet bank and the submerged edge from above.
+
+Run the tunnels test with `ZONES=0,1,2,3,4,5,6,7,8,9` and `VIEWS=mouth,vault,ridge` to check the portal, interior and ground above a tunnel in each region. It also checks the terrain shader inputs for non-finite values.
+
 The horizon test freezes a Marigold view while sweeping the full adaptive draw range. Set `ZONES=0,1,2,3,4,5,6,7,8,9` to exercise every zone. It checks the rendered image, including a shoreline and overlapping crowns loaded in both orders. It also reverses the light on a distant tree to verify that the cast shadow moves while ground cover stays fixed.
 
 Set `HD=1` for a 1920 by 1080 desktop viewport. The canopy test reports median, 95th and 99th percentile times in milliseconds. The late count allows 0.3 ms of timer jitter above the 30 FPS budget. The test checks that distant tree roots match the planting grid, clear the tracks and include both narrow and wide crowns beyond 210 units in Marigold and Copper Woods. For repeatable views after streaming, set `ZONES=6`, `HD=1`, `SHOTS=1` and `VIEWS=6-meadow,6-margin,6-ridge`.

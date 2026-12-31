@@ -53,6 +53,7 @@ function fieldStudy(T,sky,scene,camera){
    varying vec4 aerial;
    varying vec3 wp;
    uniform vec2 chartOffset;
+   uniform vec4 skySun;
    void main(){
     float w=dimensions.x,h=dimensions.y,k=dimensions.z;
     float style=floor(dimensions.w),seed=fract(dimensions.w);
@@ -85,10 +86,17 @@ function fieldStudy(T,sky,scene,camera){
     // One visibility weight per tier. Keep attachment points, flower
     // heads and the painted leaf contours fixed throughout the blend.
     opacity=k==6.&&brush.z!=7.?1.:tone.w;
+    vec2 turn=vec2(0.);
     if(herb){
-     float shelter=smoothstep(.25,.93,woodlandLight(root.xz+chartOffset).r);
-     if(k==5.)opacity*=1.-.91*shelter;
-     else w*=1.+.27*shelter;
+     vec3 roof=woodlandLight(root.xz+chartOffset);
+     float shelter=smoothstep(.21,.92,roof.r+.14*roof.b);
+     if(k==5.){
+      // Stable colony density. The moving shadow changes posture, never
+      // whether a flower exists. Follow the solar disc, not the moon.
+      opacity*=1.-.94*shelter;
+      float opening=skySun.w*(1.-.62*roof.g)*(1.-.52*shelter);
+      turn=skySun.xz*(.18+.16*seed)*opening;
+     }else w*=1.+.27*shelter;
     }
     if(!herb)opacity*=1.-paintedShare(k,max(w,h),distance(root.xyz,cameraPosition));
     float flex=(k==6.?.5-position.y:position.y+.5);
@@ -122,6 +130,13 @@ function fieldStudy(T,sky,scene,camera){
      float response=k==5.?.64:brush.z==7.?.22:.48;
      vec2 push=leafWind(wind,response,imprint.z)+imprint.xy*.23;
      float lift=max(0.,wp.y-foot.y);
+     if(k==5.){
+      // A rooted bend, with the flower head angled towards the sun.
+      // Petals and stamens share the stem's frame, even during a Swoop.
+      push+=turn*(1.-imprint.z);
+      wp.y-=dot(wp.xz-foot.xz,turn)*smoothstep(.06,.61,lift/h);
+      outward.xz+=turn*outward.y;
+     }
      delta=vec3(push.x,-.41*dot(push,push),push.y)*lift;
      wp+=delta;
     }

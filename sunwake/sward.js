@@ -170,10 +170,11 @@ function grassTrail(T,U,ground=localGround){
 const grassAir=`
  uniform sampler2D forestPage;
  uniform vec3 forestGrid;
- vec2 woodlandLight(vec2 survey){
-  if(forestGrid.z==0.)return vec2(0.);
+ // Overhead shelter, travelling shade and the accumulation of older crowns.
+ vec3 woodlandLight(vec2 survey){
+  if(forestGrid.z==0.)return vec3(0.);
   vec2 p=(survey-forestGrid.xy)*forestGrid.z;
-  return texture2D(forestPage,p+.5).rg*(1.-smoothstep(.435,.495,max(abs(p.x),abs(p.y))));
+  return texture2D(forestPage,p+.5).rgb*(1.-smoothstep(.435,.495,max(abs(p.x),abs(p.y))));
  }
  uniform sampler2D grassWake;
  uniform vec3 wakeCentre;
@@ -349,7 +350,8 @@ function meadowBlades(T,sky,scene,batches){
     float growth=root.w<0.?roadsideGrowth(foot,field,stand,fine):1.;
     // Sun flecks move. Colonies do not. Use the overhead cover, never
     // the travelling cast shadow, to keep the meadow out of deep woods.
-    float shadeBed=smoothstep(.27,.96,woodlandLight(local).r+.17*(field-.68));
+    vec3 roof=woodlandLight(local);
+    float shadeBed=smoothstep(.27,.96,roof.r+.17*(field-.68)+.15*roof.b);
     float shadeLoss=clover?.78-.56*smoothstep(.68,.99,field):.60+.25*smoothstep(.42,.93,field);
     if(fract(stand*17.31+root.z)<shadeLoss*shadeBed){
      gl_Position=vec4(0.,0.,2.,1.);return;
