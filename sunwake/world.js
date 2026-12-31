@@ -621,34 +621,39 @@ function makeWorld(){
  // Use real frame intervals, separate from the simulation's capped step.
  // Spend sustained headroom on the visible field before growing the
  // expensive inner layers. Keep a dead band between retreat and recovery.
- let span=0,late=0,frames=0,strain=0,stable=0,pressure=0,fieldTarget=1;
+ const targetFrame=1/60,floorFrame=1/30;
+ let span=0,late=0,missed=0,frames=0,strain=0,stable=0,pressure=0,fieldTarget=1;
  draw.pace=elapsed=>{
   if(!elapsed||elapsed>.25||document.hidden){
-   span=late=frames=strain=stable=pressure=0;return;
+   span=late=missed=frames=strain=stable=pressure=0;return;
   }
   sky.fieldScale=mix(sky.fieldScale,fieldTarget,1-exp(-min(elapsed,.05)*2.4));
   span+=elapsed;frames++;
+  if(elapsed>targetFrame+.0018)missed++;
   if(elapsed>.022)late++;
   if(span<.5)return;
-  const slow=late>frames*.32,fast=late<=frames*.08&&span/frames<.0188;
+  // Distinguish sustained 45-55 Hz from timer jitter or a single stall.
+  // Ease secondary foliage first. Keep the eye-level silhouettes intact.
+  const mean=span/frames,dropping=missed>frames*.25&&mean>targetFrame+.001;
+  const slow=late>frames*.32,fast=late<=frames*.08&&mean<targetFrame+.00085;
   strain=slow?strain+span:0;stable=fast?stable+span:0;
   // At risk of missing 30 Hz, first trade multisampling for headroom.
   // Delay a retry until well after resolution and plant cover recover.
   if(!sky.quality){
-   if(!edgeRest&&(span/frames>.03||strain>=1)){
+   if(!edgeRest&&(mean>floorFrame*.90||strain>=1)){
     edgeRest=true;fitScenery();
    }else if(edgeRest&&stable>=14){
     edgeRest=false;fitScenery();
    }
   }
-  pressure=late>frames*.17?pressure+span:0;
-  if(pressure>=1)fieldTarget=max(smallScreen?.68:.76,fieldTarget-span*(slow?.31:.12));
+  pressure=dropping||late>frames*.17?pressure+span:0;
+  if(pressure>=1)fieldTarget=max(smallScreen?.68:.76,fieldTarget-span*(slow?.31:.115));
   else if(stable>=2.5){
    const cap=sky.quality?1-.1*sky.quality:smallScreen?1.24:1.32;
    fieldTarget=min(cap,fieldTarget+.052*span);
   }
-  span=late=frames=0;
-  const tier=clamp(sky.quality+(strain>=2?1:stable>=9?-1:0),0,2);
+  span=late=missed=frames=0;
+  const tier=clamp(sky.quality+(strain>=(mean>floorFrame?1:2)?1:stable>=9?-1:0),0,2);
   if(tier===sky.quality)return;
   strain=stable=0;sky.quality=tier;
   size=(smallScreen?[1024,896,768]:[1536,1280,1024])[tier];

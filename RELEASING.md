@@ -67,6 +67,10 @@ Phones with a coarse primary pointer and a screen short edge below 600 CSS pixel
 
 For a matched canopy comparison, keep the previous standalone page outside the checkout and set `BASE` to its absolute path for the first run. Clear `BASE` for the working source. Use the same `ZONES=6`, `N=192` and `STRESS=1` for both runs. The batch times measure throughput with a GPU readback every eight frames. Run without `STRESS` to check frame pacing.
 
+Target 60 FPS (16.7 ms) and check the worst frames against the 30 FPS floor (33.3 ms). Run `ADAPT=1` to check sustained 50 Hz, 30 Hz and recovery to 60 Hz separately. `PLOTS=1` checks windfall clearance, regrowth, drainage and ground contact alongside the near and far tree counts. Add `SHOTS=1`, `GAPS=1` and `VIEWS=6-gap0,6-gap1,6-gap2,6-gap3` to see the nearest Marigold openings.
+
+Save full paced ten-zone output as UTF-8 text, one log per profile. Run `node qa/frame-budget.cjs output/desktop.log output/phone.log` to flag runs under the target (allowing 0.5 FPS for refresh rounding). The check fails on a missing pass, a WebGL error or a missed 30 FPS frame budget. Avoid running another GPU test during capture.
+
 The woods check sweeps through planted trunks at speed, tests streaming and unloading, samples 160 routes and runs the Ride controller through a low passage in each zone. A flat clearing checks that the route returns to its original course at ground level.
 
 The shore check renders Marigold across the water and counts grass patches as frame times improve, slow down and recover. Set `MOBILE=1` for the phone profile. Set `ADAPT=1` on the canopy test to exercise the frame controller with simulated intervals, then fly at maximum foliage distance.

@@ -421,6 +421,7 @@ function fieldStudy(T,sky,scene,camera){
   const {position,sizeType,color}=geo.attributes,P=position.array,D=sizeType.array,C=color.array;
   const groups=geo.groves??=survey(geo),roots=geo.plantRoots;
   const shadeRange=sky.refreshShadows?68:16;
+  const fine=bands.fine*fineReach(sky);
   for(const group of groups){
    const bounds=group.bounds,radius=bounds.radius*scale;
    const d2=focus.distanceToSquared(bounds.center)*scale*scale;
@@ -473,7 +474,7 @@ function fieldStudy(T,sky,scene,camera){
      batches[batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],body);
      continue;
     }
-    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),bands.fine,rank,outer);
+    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),fine,rank,outer);
     batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],cell===6?tips:1);
     if(batch===0||batch===2){
      const support=crownSupport(body,distance2,span,rank,shrub);

@@ -61,6 +61,12 @@ function rig(){
    if(!point)throw Error('Missing test '+name);
    const end=crownRange(kind,span),distances=[5,17,38,.76*end,.94*end,end-.1,end+.1];
    const bands=plantBands(matchMedia('(pointer:coarse)').matches);
+   // Compare both render paths to the expected eased range. The body
+   // and crown distance below must stay unchanged at minimum quality.
+   const factor=1-.76*max(0,1-sky.fieldScale);
+   const blade=scene.getObjectByName('Garden meadow5').material.uniforms;
+   if(abs(blade.fineScale.value-factor)>.0001)throw Error('Blade and leaf ranges diverged');
+   bands.fine*=factor;
    const shrub=name==='shrubs';
    const layers=[[evergreen?'needles':shrub?'shoots':'tips',bands.fine,plantFineFloor],
                  [evergreen?'fans':shrub?'brush':'sprays',bands.body,plantBodyFloor]];
@@ -537,6 +543,9 @@ function rig(){
   if(sky.fieldScale!==1)throw Error('Hitch changed field distance');
   const full=feed(780,1/60);
   if(full<=1.2||full>1.33||sky.quality)throw Error('Failed to expand '+full);
+  const busy=feed(137,1/50);
+  if(busy>=full||busy<.93||sky.quality)throw Error('Missed gentle 60 Hz retreat '+busy);
+  if(feed(780,1/60)!==full)throw Error('Failed to recover from 50 Hz');
   step(.8);
   const easing=feed(54,1/30);
   if(easing>=full||sky.quality)throw Error('Expected retreat before resolution change');
@@ -546,10 +555,32 @@ function rig(){
   if(feed(90,1/60)!==low)throw Error('Premature recovery');
   const recovered=feed(1900,1/60);
   if(recovered!==full||sky.quality)throw Error('No recovery '+recovered);
-  return {full,easing,low,recovered};
+  return {full,busy,easing,low,recovered};
  };
  // Compare what the detailed generator actually emitted against the
  // uploaded terrain data, including off-grid firs and old growth.
+ window.checkSuccession=()=>{
+  // One repeatable stand. A protected strip should turn the fall away
+  // from the track. A wholly reserved plot should retain the original tree.
+  const n=30,cell=15*n+15;
+  function grow(blocked){
+   const mask=new Uint8Array(n*n).fill(blocked?0:4);
+   for(let i=0;i<n;i++)mask[n*i+16]=1;
+   const sites=Array.from(mask,(v,i)=>v===4||i===cell?{
+    H:7,id:6,form:'oak',shape:'bough',dx:i===cell?0:.5,ds:.41,base:3,wet:.8
+   }:null);
+   const falls=windfalls(sites,[cell],new Float32Array((n+1)**2).fill(3),mask,4,n);
+   return {falls,saplings:sites.filter(p=>p?.young).length,standing:!!sites[cell]};
+  }
+  const sample=grow(false),reserve=grow(true);
+  if(sample.falls.length!==1||sample.falls[0].c>=0||sample.standing||!sample.saplings||
+   reserve.falls.length||!reserve.standing||JSON.stringify(sample)!==JSON.stringify(grow(false)))
+   throw Error('Unstable or obstructed windfall '+JSON.stringify(sample));
+  for(let id=0;id<10;id++){
+   const hollow=soilWater(id,2,.04,.57),ridge=soilWater(id,12,-.05,.57);
+   if(!(hollow>ridge&&ridge>=0&&hollow<=1))throw Error('Soil drainage '+id);
+  }
+ };
  window.checkPlots=()=>{
   const {x,s}=g.coast;
   const {tiles,distant,origin,update,pending}=window.canopySurvey();
@@ -568,7 +599,24 @@ function rig(){
   const i=near.findIndex((v,i)=>v!==far[i]);
   if(i!==-1||!near.length||far.length!==near.length)
    throw Error('Tree mismatch '+[near.length,far.length,near[i],far[i]]);
-  return {matched:near.length,steps};
+  const gaps=[];
+  let young=0;
+  for(const tile of tiles.values()){
+   young+=tile.young;
+   for(const f of tile.falls){
+    const X=tile.i*60+f.x,S=tile.j*60+1+f.s;
+    if(!(f.wet>=0&&f.wet<=1))throw Error('Bad moisture');
+    if(!tile.crowns?.geometry.stems?.length||!tile.limbs)throw Error('Missing log geometry or contact');
+    for(let i=0;i<=16;i++){
+     const t=i/16,u=X+f.c*t*f.length,v=S+f.d*t*f.length;
+     const h=groundAt(u+origin.x-6,v+origin.s-35);
+     if(abs(h-mix(f.base,f.end,t))>f.r*.65)throw Error('Detached log '+[u,v,h]);
+    }
+    gaps.push({...f,x:X,s:S,range:hypot(X-x,S-s)});
+   }
+  }
+  window.inspectGaps=()=>gaps.sort((a,b)=>a.range-b.range).slice(0,4);
+  return {matched:near.length,steps,windfalls:gaps.length,young};
  };
  window.run=async(id,high,n,tier,stress,route,dive,swoop)=>{
   info.reset();
@@ -647,10 +695,15 @@ function rig(){
    if(/^(fern|flowers|bracken|sorrel|florets|Bellsong sorrel|Bellsong ferns|Bellsong flowers)$/.test(key))foliage.herbs+=value;
   }
   const [interval,submit,triangles,calls,plants]=rows[0].map((_,k)=>summarize(rows.map(r=>r[k])));
-  window.pose=(d,alt,pitch,turn=0,side=0,orbit=null)=>{
+  window.pose=(d,alt,pitch,turn=0,side=0,orbit=null,gap=null)=>{
    info.reset(); // advance Three's upload frame even when counters are paused
    let x=wood.x+d*.08+side,s=wood.s+d,y=above(d,alt<0?localGround(id,x,s)-alt:wood.y+alt),heading=wood.heading+turn;
-   if(orbit!=null){
+   if(gap){
+    const f=gap;
+    heading=atan2(-f.d,f.c);
+    x=f.x+f.c*f.length*.46+f.d*d;s=f.s+f.d*f.length*.46-f.c*d;
+    y=max((f.base+f.end)*.5+alt,localGround(id,x,s)+.72);
+   }else if(orbit!=null){
     const courts=[];
     scene.traverse(o=>{if(o.userData.bells)courts.push(o.getWorldPosition(new THREE.Vector3()))});
     const point=courts.sort((a,b)=>a.y-b.y)[orbit];
@@ -688,7 +741,8 @@ function rig(){
     grove.firTree=(x,y,z,...a)=>{grove.record(x,z);fir(x,y,z,...a)};`)
    .replace('const tones=crownInks(id,form);','grove.record?.(x,z);$&')
    .replace('grove.stem(xx,base-.28,z,rootX','grove.record(xx,z);$&')
-   .replace('return {heights,mesh,i,j,wood,limbs,crowns};','return {emitted,heights,mesh,i,j,wood,limbs,crowns};'):src;
+   .replace('grove.stem(xx,base-.16,z,xx+lean','grove.record(xx,z);$&')
+   .replace('return {heights,mesh,i,j,wood,limbs,crowns};','return {emitted,falls,young:sites.filter(b=>b?.young).length,heights,mesh,i,j,wood,limbs,crowns};'):src;
   const html=test.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
    .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
    .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
@@ -704,6 +758,7 @@ function rig(){
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>plantProfile()),[phone,touch]);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,10]);
   if(process.env.ADAPT)console.log('Field distance',await p.evaluate(()=>tuneField()));
+  if(process.env.PLOTS)await p.evaluate(()=>checkSuccession());
   const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];
   for(const id of (process.env.ZONES||'1,6,2').split(',').map(Number)){
    for(const high of [false,true]){
@@ -747,6 +802,10 @@ function rig(){
      if(process.env.TOUR&&!high)shots.push(['meadow',-18,-1.1,-.18,.33,15],['slope',-7,-4.6,-.56,-.21,28],['glade',-11,-2.8,-.34,.19,-12]);
      if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);
      if(id===0&&high&&process.env.TOUR)shots.push(['crossing',22,8,-.068,1.945,-.304,1],['headland',42,14,-.084,2.057,-.47,1]);
+     if(process.env.PLOTS&&process.env.GAPS&&!high){
+      const gaps=await p.evaluate(()=>inspectGaps());
+      for(const [i,f] of gaps.entries())shots.push(['gap'+i,f.length*.64,2.5,-.49,0,0,null,f]);
+     }
      for(const [key,...opts] of shots){
       if(process.env.VIEWS&&!process.env.VIEWS.split(',').includes(id+'-'+key))continue;
       let sample=await p.evaluate(a=>pose(...a),opts);

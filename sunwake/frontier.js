@@ -105,6 +105,7 @@ function hangingGarden(b,grove,x,y,z,angle,span,drop,tint,seed){
   }
  }
 }
+const logBank=16;
 function highlands(T,sky,group,id){
  const bark=sky.bark??=heartwood(T,sky);
  const coarse=matchMedia('(pointer:coarse)').matches;
@@ -138,7 +139,7 @@ function highlands(T,sky,group,id){
   const key=(i+origin.x/size)+','+(j+origin.s/size);
   if(plots.has(key))return plots.get(key);
   const heights=new Float32Array(side*side),mask=new Uint8Array(n*n),sites=new Array(n*n);
-  const roots=[];
+  const roots=[],standing=[],candidates=[];
   for(let t=0;t<=n;t++){
    if(t%6===0)yield;
    for(let r=0;r<=n;r++)heights[t*side+r]=top(i*size+r*stride,j*size+t*stride+1);
@@ -268,10 +269,20 @@ function highlands(T,sky,group,id){
     shape=id===5?'cap':!id&&m>.78?'fir':'sapling';
     form=shape==='fir'?'cedar':woodlot(id,base,(patch+.11*flow+.24*jitter+1)%1);
    }
-   sites[cell]={H,form,shape,twin};
+   const wet=soilWater(id,base,(east+west+north+south-4*h)*.065,patch);
+   sites[cell]={H,form,shape,twin,id,base,dx,ds,wet};
    if(shape==='cap')continue;
+   standing.push(cell);
+   if(H>3.4&&grade<.69&&landHash(u+317,v-91)>.973)candidates.push(cell);
+  }
+  const falls=windfalls(sites,candidates,heights,mask,wooded,n);
+  for(const cell of standing){
+   if(!sites[cell])continue;
+   const {id,H,form,shape,twin,dx,ds,base}=sites[cell];
+   const r=cell%n,t=floor(cell/n),k=t*side+r;
+   const x=i*size+r*stride,s=j*size+t*stride+1,xx=x+dx*stride,z=-s-ds*stride;
    sky.ridges.plant(roots,id,xx+origin.x,base,z-origin.s,H,form,dx,ds,shape);
-   if(twin)sky.ridges.plant(roots,id,x+.28+origin.x,landHeight(h,east,north,far,.14,.36),
+   if(twin)sky.ridges.plant(roots,id,x+.28+origin.x,landHeight(heights[k],heights[k+1],heights[k+side],heights[k+side+1],.14,.36),
     -s-.72-origin.s,twin,form,dx,ds,shape);
   }
   for(let id=1;id<origins.length;id++){
@@ -284,7 +295,7 @@ function highlands(T,sky,group,id){
     sky.ridges.plant(roots,id,X+other.x,height,-S-other.s,h*(fir?id===9?.84:.93:1),form,seed,habitat,fir?'fir':'bough');
    }
   }
-  const plot={heights,mask,sites,roots:new Float32Array(roots)};
+  const plot={heights,mask,sites,falls,roots:new Float32Array(roots)};
   plots.set(key,plot);
   // Bound the CPU cache even if a map preview is cancelled.
   if(plots.size>320)plots.delete(plots.keys().next().value);
@@ -308,7 +319,7 @@ function highlands(T,sky,group,id){
   const ids=new Uint8Array(nx*nx);
   for(let v=0;v<nx;v++)for(let u=0;u<nx;u++){
    const x=i*farSize+6*u-origin.x,s=j*farSize+6*v+1-origin.s,h=top(x,s),k=v*nx+u;
-   ids[k]=bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0);
+   ids[k]=bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0,h);
    pos.push(x,h,-s);
    if(v&&u)faces.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
   }
@@ -327,7 +338,7 @@ function highlands(T,sky,group,id){
   return {mesh};
  }
  function* make(i,j,origin,top){
-  const {heights,mask,sites}=yield* planting(i,j,origin,top);
+  const {heights,mask,sites,falls}=yield* planting(i,j,origin,top);
   const pos=[],normals=[],tints=[],meadow=[],climate=[],faces=[],trees=facets(T,false,true);
   const branches=branchWood(T,bark);
   trees.limb=branches.limb;
@@ -348,7 +359,7 @@ function highlands(T,sky,group,id){
    normals.push(nx*scale,2*stride*scale,nz*scale);
    const bowl=clamp((east+west+north+south-4*h)*.065,-.055,.27);
    const patch=detailHill(X+12,S,13);
-   const id=bed(tints,meadow,climate,X,S,bowl,patch);
+   const id=bed(tints,meadow,climate,X,S,bowl,h,patch);
    gardens.push(id);
    if(r===n||t===n)continue;
    const far=heights[k+side+1];
@@ -379,7 +390,10 @@ function highlands(T,sky,group,id){
     // exactly the same folded surface used for the ground and collisions.
     const power=(id===2?.42:id===9?.93:sandstone?.59:id===3?1.16:id===6?1.08:1)*(.98+.248*flow+.12*jitter)*ramp(4.1,1.87,tileSlope);
     // Sign bit flags a possible shoulder without growing the instance buffer.
-    seedBank.push(x,-s,m,(roadside?-power:power)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
+    // A negative seed identifies ground beside a log. Omit large
+    // rosettes and flowers there without another instance attribute.
+    const bank=use&logBank;
+    seedBank.push(x,-s,bank?-m:m,(roadside?-power:power)*(bank?.64:1)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
    }
    if(use&aisle){
     const o=zoneAt(X,S),walk=woodWalks[o.id];
@@ -403,6 +417,7 @@ function highlands(T,sky,group,id){
     continue;
    }
    if(!(use&wooded))continue;
+   if(use&logBank&&!site)continue;
    // Long curtains break up the silhouette of the exposed river walls.
    if(!ice&&!sandstone&&grade>1.21&&base>1&&base<28&&shelter>.33){
     const len=min(base+.52,1.92+3.25*jitter+.8*flow);
@@ -420,18 +435,39 @@ function highlands(T,sky,group,id){
      leafy=true;
     }
    }
+   if(site?.young){
+    const {H,form}=site;
+    if(site.shape==='fir')grove.firTree(xx,base-.1,z,H,ice&&(id===2||h>14));
+    else{
+     const leaf=crownInks(id,form),lean=.21*H*(2*dx-1),rise=1.91*H;
+     const bark=form==='birch'?'#d3c6a8':'#784951';
+     grove.stem(xx,base-.16,z,xx+lean,base+rise,z,H*.061,H*.012);
+     trees.limb(xx,base-.16,z,H*.061,H*.012,rise+.16,bark,5,lean,0,site.wet);
+     for(let j=0;j<4;j++){
+      const f=.48+.15*j,a=TAU*m+2.4*j,w=H*(.43-.11*j);
+      const u=cos(a)*w,v=sin(a)*w;
+      if(j<3)trees.limb(xx+lean*(f-.18),base+rise*(f-.18),z,H*.026,.008,
+       rise*.18,bark,3,u+lean*.18,v);
+      grove.spray(xx+lean*f+u,base+rise*f,z+v,H*(.92-.066*j),H*.65,
+       leaf[j===0?0:j===3?2:1],form==='cherry'?7:j%2,false,null,leavesByName[form]);
+     }
+    }
+    planted=leafy=true;
+    continue;
+   }
    if(!sandstone&&site?.shape==='bough'){
     const {H,form}=site;
-    wildTree(trees,grove,id,xx,base,z,H,m,form);
+    wildTree(trees,grove,id,xx,base,z,H,m,form,false,0,null,null,site.wet);
     if(jitter>.63&&flow<-.08){
      const flora=underwood[id];
      grove.bush(xx,base-.05,z,.67+dx*.72,flora[0],0,flora[2+floor(2.99*ds)]);
     }
     // A cool fern skirt underneath the taller patches, away from paths.
     // Stay on the same surveyed triangle and leave the sunny gaps open.
-    if(jitter>.51&&flow>.19){
+    if(jitter>.79-.6*site.wet&&flow>.56-.84*site.wet){
      const a=.17+.61*ds,b=.14+.69*dx,Y=landHeight(h,east,north,far,a,b);
-     grove.spray(x+2*a,Y+.38,-s-2*b,1.88,1.27,id===1?'#a0a13e':'#60a551',4);
+     const scale=.69+.56*site.wet;
+     grove.spray(x+2*a,Y+.38*scale,-s-2*b,1.88*scale,1.27*scale,underwood[id][1],4);
     }
     planted=leafy=true;
     continue;
@@ -581,6 +617,10 @@ function highlands(T,sky,group,id){
    const left=i*size-at.x,bottom=j*size+1-at.s;
    if(walk.x<left-15||walk.x>left+size+15||walk.s<bottom-56||walk.s>bottom+size+36)continue;
    if(oldGrowth(trees,grove,id,walk,left,bottom,at))planted=leafy=true;
+  }
+  for(const fall of falls){
+   fallenTree(trees,grove,fall,i*size,j*size+1,heights,n,mask,wooded);
+   planted=leafy=true;
   }
   for(const k of centres){
    gardens.push(gardens[k]);
@@ -815,13 +855,16 @@ function clearance(id,x,s,height){
 function terrainPigment(T){
  const colours=biomePaint.map(p=>p.map(s=>new T.Color(s)));
  // Interpolate pigment and snowline, never a discrete region id.
- function bed(pos,meadow,climate,X,S,bowl,patch=detailHill(X+12,S,13)){
+ function bed(pos,meadow,climate,X,S,bowl,h,patch=detailHill(X+12,S,13)){
   const o=zoneAt(X,S),w=passageAt(X,S),k=o?o.id:w,f=o?ramp(0,94,oceanDistance(X,S,o)):1;
   const a=colours[k],b=colours[w],v=detailHill(X-22,S,15);
   for(const c of ['r','g','b']){
    pos.push(mix(mix(a[3][c],a[4][c],v),mix(b[3][c],b[4][c],v),f));
    meadow.push(mix(mix(a[1][c],a[2][c],v),mix(b[1][c],b[2][c],v),f));
   }
+  const wet=mix(soilWater(k,h,bowl,patch),soilWater(w,h,bowl,patch),f)-.48;
+  const p=meadow.length-3;
+  meadow[p]*=1-.31*wet;meadow[p+1]*=1-.11*wet;meadow[p+2]*=1+.24*wet;
   const frost=i=>i===2?4:i===9?18:i===7?25:54;
   // Carry the soft shadow under a stand through both ground meshes.
   const shade=(k===4||k===2?0:.155)*ramp(.4,.76,patch);

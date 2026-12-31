@@ -280,6 +280,15 @@ function heartwood(T,sky){
     opacity=1.-smoothstep(139.,174.,reach);
     N=normal;
     bark=color;damp=rootWet;
+    // The negative half of the moisture byte is reserved for fallen
+    // timber. Rotate the grain along its bearing once per vertex.
+    if(rootWet<0.){
+     float code=floor(-rootWet*127.+.5)-1.;
+     float angle=floor(code/8.)*.20943951;
+     vec2 axis=vec2(cos(angle),sin(angle));
+     grainPoint=vec3(dot(grainPoint.xz,vec2(-axis.y,axis.x)),dot(grainPoint.xz,axis),grainPoint.y);
+     damp=mod(code,8.)/7.;
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
    }`,
   fragmentShader:sky.common+`
@@ -337,8 +346,8 @@ function heartwood(T,sky){
 }
 function branchWood(T,material){
  const p=[],normal=[],tint=[],damp=[],tiers=[[],[],[],[]],colours=new Map(),rings=[];
- function limb(x,y,z,r,tip,h,ink,sides,dx=0,dz=0,wet=0){
-  const radius=max(r,tip),main=sides>=5&&radius>.096&&h>radius*2.16;
+ function limb(x,y,z,r,tip,h,ink,sides,dx=0,dz=0,wet=0,broken=0,frost=false){
+  const radius=max(r,tip),main=sides>=5&&radius>.096&&(broken||h>radius*2.16);
   const count=sides>=9?9:main&&radius>.17?6:radius>.106?4:3;
   const ix=tiers[main?0:radius>.11&&sides!==3?1:2];
   const rim=rings[count]??=Array.from({length:count},(_,i)=>[cos(TAU*i/count),sin(TAU*i/count)]);
@@ -350,6 +359,7 @@ function branchWood(T,material){
   const length=sqrt(dx*dx+dz*dz+h*h)||1;
   const ax=dx/length,ay=h/length,az=dz/length;
   const tilt=ay<.81,inv=1/max(.001,1+ay);
+  const grain=broken===3?-1-8*(round(30*atan2(dz,dx)/TAU)+15)%120-round(7*wet):0;
   // At treeline retain just a triangular section through the actual
   // trunk rings. Reusing the vertices costs only six indices per side.
   if(main)for(let k=0;k<3;k++){
@@ -368,11 +378,41 @@ function branchWood(T,material){
    // phase stays fixed across the rings so adjoining lengths meet.
    const flute=count<6?1:1+.085*(u*u-v*v)+.064*v*(3*u*u-v*v);
    ix.push(a,a+1,b,b,a+1,b+1);
-   p.push(x+U*r*flute,y+W*r*flute,z+V*r*flute,x+dx+U*tip*flute,y+h+W*tip*flute,z+dz+V*tip*flute);
+   // Vary the break along the grain. Keep the torn ends and their
+   // corresponding bark edge on the same vertices.
+   const split=broken?.34*sin(13*u+8*v+x*.74+z):0;
+   const cut=broken&1?split*r:0,lip=broken&2?split*tip:0;
+   p.push(x+U*r*flute+cut*ax,y+W*r*flute+cut*ay,z+V*r*flute+cut*az,
+    x+dx+U*tip*flute+lip*ax,y+h+W*tip*flute+lip*ay,z+dz+V*tip*flute+lip*az);
    const X=round(unit*nx),Y=round(unit*ny),Z=round(unit*nz);
    normal.push(X,Y,Z,X,Y,Z);
-   tint.push(red,green,blue,red,green,blue);
-   damp.push(round(wet*255),round(wet*79));
+   if(frost&&W>.14)tint.push(182,210,237,203,221,255);
+   else tint.push(red,green,blue,red,green,blue);
+   damp.push(grain||round(wet*127),grain||round(wet*(broken?106:39)));
+  }
+  // Seal snapped ends with a dark rim, pale sapwood and recessed heart.
+  // These faces share the bark buffer and leave with the fine branches.
+  if(broken)for(let end=0;end<2;end++){
+   if(!(broken&(1<<end)))continue;
+   const X=x+end*dx,Y=y+end*h,Z=z+end*dz,sign=end?1:-1;
+   const cut=tiers[1],first=p.length/3;
+   for(let j=0;j<=2;j++){
+    const scale=j===0?1:j===1?.83:.61;
+    for(let k=0;k<count;k++){
+     const v=(base+2*k+end)*3;
+     const inset=sign*j*.012;
+     p.push(mix(X,p[v],scale)-ax*inset,mix(Y,p[v+1],scale)-ay*inset,mix(Z,p[v+2],scale)-az*inset);
+     normal.push(round(127*sign*ax),round(127*sign*ay),round(127*sign*az));
+     if(frost&&end&&ay>.8)tint.push(192,211,244);
+     else if(j===0)tint.push(75,43,37);
+     else if(j===1)tint.push(242,192,121);
+     else tint.push(183,112,68);
+     damp.push(0);
+     const a=first+j*count+k,b=first+j*count+(k+1)%count;
+     if(j)cut.push(a-count,b-count,a,b-count,b,a);
+     if(j===2&&k>0&&k<count-1)cut.push(first+2*count,a,b);
+    }
+   }
   }
  }
  function mesh(){
@@ -381,7 +421,7 @@ function branchWood(T,material){
   geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
   geo.setAttribute('normal',new T.Int8BufferAttribute(normal,3,true));
   geo.setAttribute('color',new T.Uint8BufferAttribute(tint,3,true));
-  geo.setAttribute('rootWet',new T.Uint8BufferAttribute(damp,1,true));
+  geo.setAttribute('rootWet',new T.Int8BufferAttribute(damp,1,true));
   geo.setIndex(tiers[0].concat(tiers[1],tiers[2],tiers[3]));
   geo.setDrawRange(0,geo.index.count-tiers[3].length);
   const tree=new T.Mesh(geo,material);
@@ -461,7 +501,7 @@ function treeForm(id,y,seed,habitat,hero){
  return hero&&id===3&&seed<.67?'willow':hero&&id===7&&seed<.61?'cherry':
   hero&&id===8&&seed<.58?'poplar':woodlot(id,y,habitat);
 }
-function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,aisle=null){
+function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,aisle=null,damp=null){
  const r=random(56871+floor(seed*810515)),phase=TAU*r();
  const form=typeof habitat==='string'?habitat:treeForm(id,y,seed,habitat,hero),style=leavesByName[form];
  const [reach,spread,tall,level,taper,sweep,girth]=treeHabits[form];
@@ -479,7 +519,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   const swing=bend*(sin(4.8*t+turn)-sin(turn))*.35;
   return [x+t*bend*(inward+.48*cos(phase))+swing,y+t*H+lift*min(1,t/.57),z+t*bend*.79*sin(phase)-.64*swing];
  };
- const moisture=id===4?0:id===3||id===8||id===5?1:.79;
+ const moisture=damp??(id===4?0:id===3||id===8||id===5?1:.79);
  const twig=(u,v,a,c,N=4,col=bark)=>b.limb(...u,a,c,v[1]-u[1],col,N,v[0]-u[0],v[2]-u[2],moisture*clamp(1-(u[1]-y)*.46));
  let last=trunk(0);last[1]-=max(.33,width*1.49);
  const segments=hero?8:H>6?4:3;
@@ -595,6 +635,121 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   }else if(hero&&j%3===1){
    spray(end[0]+X*.29,end[1]-.194*d,end[2]+Z*.29,d*.52,.36*d,tones[0],0);
   }
+ }
+}
+
+// Low ground holds water. Convex ridges drain; shallow concave pockets
+// gather runoff. All three readings come from the existing height survey.
+const soilBias=[.34,.22,.12,.55,-.12,.48,.26,.33,.53,.19];
+function soilWater(id,h,bowl,patch){
+ return clamp(soilBias[id]+.37*ramp(8,.7,h)+.32*(patch-.42)+clamp(3.6*bowl,-.25,.31));
+}
+
+// A snapped tree opens an irregular window in an existing stand. Work in
+// plot coordinates so revisiting, changing detail or rebasing the chart
+// cannot change the cut. Never place a log across an unsurveyed boundary.
+function windfalls(sites,candidates,heights,mask,wooded,n){
+ const side=n+1,falls=[];
+ const at=(x,s)=>floor(s/2)*n+floor(x/2);
+ function bed(x,s){
+  const u=floor(x/2),v=floor(s/2),k=v*side+u;
+  return landHeight(heights[k],heights[k+1],heights[k+side],heights[k+side+1],x/2-u,s/2-v);
+ }
+ for(const cell of candidates){
+  const tree=sites[cell];
+  if(!tree||tree.young)continue;
+  const {H,dx,ds,id,form,base}=tree;
+  const x=2*(cell%n+dx),s=2*(floor(cell/n)+ds);
+  if(falls.some(p=>(x-p.x)**2+(s-p.s)**2<225))continue;
+  const r=clamp(H*.067,.23,.51),length=clamp(H*(.78+.27*ds),3.4,7.3);
+  // Rotate the fall if the first bearing would float above a hollow,
+  // cross an approach, or bury the butt in a slope.
+  for(let j=0;j<5;j++){
+   const a=TAU*dx+j*2.4,c=cos(a),d=sin(a);
+   const X=x+length*c,S=s+length*d;
+   if(min(x,s,X,S)<1||max(x,s,X,S)>2*n-1)continue;
+   const end=bed(X,S);
+   if(abs(end-base)>length*.33)continue;
+   const steps=Math.ceil(length/.36);
+   let fits=true;
+   for(let k=0;k<=steps&&fits;k++){
+    const t=k/steps,u=mix(x,X,t),v=mix(s,S,t);
+    if(abs(bed(u,v)-mix(base,end,t))>r*.51){fits=false;break}
+    for(const w of [-r-.12,0,r+.12]){
+     const h=at(u-d*w,v+c*w);
+     if(!(mask[h]&wooded)||sites[h]?.shape==='cap'){fits=false;break}
+    }
+   }
+   if(!fits)continue;
+   const fall={x,s,base,end,c,d,r,length,id,form,wet:tree.wet,seed:ds,age:(dx*31+ds*43)%1};
+   falls.push(fall);
+   // Younger trees inherit an existing root and species. Leave mature
+   // trees in ragged bays at the edge, never a ring of identical shoots.
+   const radius=2.05+1.45*ds+.68*fall.age;
+   for(let v=max(0,floor((min(s,S)-8)/2));v<min(n,1+(max(s,S)+8)/2);v++)
+    for(let u=max(0,floor((min(x,X)-8)/2));u<min(n,1+(max(x,X)+8)/2);u++){
+     const k=v*n+u,b=sites[k];
+     const du=2*u+1-x,dv=2*v+1-s;
+     if(mask[k]&&abs(du*c+dv*d-length*.5)<length*.5+2&&abs(dv*c-du*d)<2.1)mask[k]|=logBank;
+     if(!b||b.shape==='cap')continue;
+     const px=2*(u+b.dx)-x,ps=2*(v+b.ds)-s;
+     const along=px*c+ps*d,across=ps*c-px*d;
+     const dist=hypot(across,along-clamp(along,0,length));
+     if(dist<1.25||dist<radius*(.46+.36*b.ds)){
+      sites[k]=null;
+     }else if(dist<radius*(.99+.47*b.dx)&&b.ds<.34+.31*fall.age+.26*b.wet){
+      b.H=.69+1.18*b.dx+.72*fall.age+.31*b.wet;
+      b.young=true;b.twin=0;
+      b.shape=b.form==='cedar'?'fir':'sapling';
+     }
+    }
+   break;
+  }
+ }
+ return falls;
+}
+function fallenTree(trees,grove,fall,left,bottom,heights,n,mask,wooded){
+ const {x,s,base,end,c,d,r,length,id,form,wet,seed,age}=fall;
+ const X=left+x,Z=-bottom-s,colour=form==='birch'?'#b4a288':age>.72?'#463135':wet>.6?'#54383c':'#79503e';
+ const start=1.66*r,taper=.57+.16*seed;
+ const height=t=>mix(base,end,t/length)+r*(.92-.38*age)*mix(1,taper,t/length);
+ const frost=id===2||id===9&&base>14;
+ const stump=r*(1.74+1.39*seed-.77*age),moss=clamp(wet*(.37+age));
+ trees.limb(X,base-.31,Z,r*1.37,r,stump+.31,colour,9,0,0,moss,2,frost);
+ grove.stem(X,base-.27,Z,X,base+stump,Z,r*1.22,r);
+ trees.limb(X+c*start,height(start),Z-d*start,r,r*taper,height(length)-height(start),
+  colour,9,c*(length-start),-d*(length-start),moss,3,frost);
+ // A strip of overlapping short trunk sections lets the existing Ride
+ // planner and swept wing tests share the same low obstacle.
+ const steps=Math.ceil((length-start)/(1.25*r*taper));
+ for(let k=0;k<=steps;k++){
+  const t=mix(start,length,k/steps),u=X+c*t,v=Z-d*t,y=height(t),w=r*mix(1,taper,t/length);
+  grove.stem(u,y-w,v,u,y+w,v,w,w);
+ }
+ for(let j=0;j<4;j++){
+  const a=seed*TAU+j*2.4,u=cos(a),v=sin(a);
+  trees.limb(X+u*r*.8,base+stump*.66,Z+v*r*.8,.26*r,.027,r*(1.02+.52*sin(a*3)),colour,4,u*r*.14,v*r*.14);
+  trees.limb(X,base+r*.9,Z,r*.58,r*.13,-r*1.14,colour,4,u*r*2.1,v*r*2.1,wet);
+  const t=length*(.25+.19*j+.08*sin(a)),side=(j%2?1:-1)*r*(1.67+seed);
+  const reach=r*(.65+.69*seed),rise=r*(1.74+.65*cos(a)-.79*age),dx=d*side+c*reach,dz=c*side-d*reach;
+  if(age<.69||j===1||j===3)trees.limb(X+t*c,height(t),Z-t*d,.38*r,.16*r,rise,colour,5,dx,dz,moss);
+  if(age<.69&&(j===2||j===1&&seed>.55)){
+   const ax=X+t*c+dx,ay=height(t)+rise,az=Z-t*d+dz;
+   trees.limb(ax,ay,az,r*.16,.018,r*.64,colour,4,dx*.86+c*r,dz*.86-d*r,moss);
+   if(age<.32){
+    const tone=frost?'#aabcca':crownInks(id,form)[1],w=r*3.3;
+    grove.spray(ax+dx*.43,ay+.42*r,az+dz*.43,w,.64*w,tone,1,false,a,leavesByName[form]);
+   }
+  }
+  // Damp nurse logs shelter small fern colonies. Sample the actual
+  // sloping floor. Keep dry, frozen and reserved ground clear.
+  if(frost||id===4||wet+.19*age<.33+.11*j)continue;
+  const px=x+t*c+d*side,ps=s+t*d-c*side;
+  const i=floor(px/2),k=floor(ps/2),b=k*(n+1)+i;
+  if(i<0||k<0||i>=n||k>=n||!(mask[k*n+i]&wooded))continue;
+  const y=landHeight(heights[b],heights[b+1],heights[b+n+1],heights[b+n+2],px/2-i,ps/2-k);
+  const width=(.57+.43*wet)*(.7+.41*cos(a));
+  grove.spray(left+px,y+width*.23,-bottom-ps,width*1.38,width,underwood[id][1],4);
  }
 }
 

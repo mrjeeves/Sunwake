@@ -21,6 +21,9 @@ const plantRankMin=.72,fullGrass=.69,grassReach=1+fullGrass;
 const plantCount=n=>phonePlants?round(n*.5):n;
 const plantBands=mobile=>mobile?{body:20,fine:14}:{body:25,fine:17};
 const plantBodyFloor=.22,plantFineFloor=.62;
+// Under pressure, only the extra blade and leaflet layer recedes. The
+// same smooth factor controls submission and the last visible GPU tip.
+const fineReach=sky=>1+.76*min(0,sky.fieldScale-1);
 function plantFade(distance2,base,rank,reach=grassReach){
  const range=base*mix(plantRankMin,1,rank);
  if(distance2>=(reach*range)**2)return 0;
@@ -306,13 +309,13 @@ function meadowBlades(T,sky,scene,batches){
   plots.forEach((plot,i)=>{plot[1]=tips[i];plot[2]*=1.18});
  }
  const stretch=[1,1,1.12,1.44,grassReach,grassReach];
- const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,lanes,apron:sky.terrain.uniforms.apron,rootRange:{value:1}},
+ const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,lanes,apron:sky.terrain.uniforms.apron,rootRange:{value:1},fineScale:{value:1}},
   defines:{FINE_RANGE:plots[5][0].toFixed(1),INNER_RANGE:plots[4][0].toFixed(1)},
   vertexShader:sky.common+fieldSurface+meadowFootprint+grassBend+`
    attribute vec4 root,dimensions,tone,bend;
    attribute float stretch;
    uniform vec2 chartOffset;
-   uniform float rootRange,apron;
+   uniform float rootRange,fineScale,apron;
    varying vec3 pigment,wp;
    varying vec3 cut;
    varying float sunlight,bladeAlpha;
@@ -331,8 +334,8 @@ function meadowBlades(T,sky,scene,batches){
     // vertex of the shoot. Only the longest grass responds to load.
     float t=position.z,age=bend.z;
     float rank=fract(19.31*age+root.z);
-    float range=rankedRange(bend.w,rank)*(bend.w>=100.?rootRange:1.);
     bool fine=bend.w<=FINE_RANGE,dense=bend.w<=INNER_RANGE;
+    float range=rankedRange(bend.w,rank)*(bend.w>=100.?rootRange:fine?fineScale:1.);
     float eyeDist=length(toEye);
     float reach=dense?bedReach(dist,eyeDist,fine):max(dist,eyeDist*.58);
     if(reach>=range*stretch||ground<.17){
@@ -539,6 +542,8 @@ function meadowBlades(T,sky,scene,batches){
   // Reserve the near field regardless of frame time. Trim the outer
   // reaches as the terrain itself leaves the stream.
   const scale=material.uniforms.rootRange.value=1+.66*(sky.fieldScale-1);
+  const detail=material.uniforms.fineScale.value=fineReach(sky);
+  limits[5]=(bands.fine*grassReach*detail+2)**2;
   const limit=plots[0][0]*scale+4;
   limits[0]=limit*limit;
   if(!geo.boundingSphere)geo.computeBoundingSphere();
@@ -556,18 +561,18 @@ function meadowBlades(T,sky,scene,batches){
    const dx=x+1-eye.x,dz=z-1-eye.z,dy=eye.y-sphere.center.y;
    const horizontal=dx*dx+dz*dz,distance2=horizontal+dy*dy;
    if(distance2>radius2)continue;
-   const m=list[i+2],id=list[i+11],thin=id===2||id===4;
+   const m=abs(list[i+2]),fallen=list[i+2]<0,id=list[i+11],thin=id===2||id===4;
    const dist=meadowRange2(horizontal,dy),stand2=max(dist,distance2*(.58*.58));
    const power=abs(list[i+3]),roadside=list[i+3]<0;
    const banks=!thin&&power>.45&&m>(mobile?.48:.35);
    if(stand2>limits[banks?0:1]||!frustum.intersectsSphere(sphere))continue;
    const wear=roadside&&lanes.value?laneWear(lanes.value,x+1,z-1):0;
-   let finest=true;
+   let finest=!fallen;
    if(wear>.26){
     const sheet=lanes.value;
     const edge=min(laneWear(sheet,x,z),laneWear(sheet,x+2,z),laneWear(sheet,x,z-2),laneWear(sheet,x+2,z-2));
     if(edge>=.89)continue;
-    finest=edge<.60;
+    finest=finest&&edge<.60;
    }
    // Avoid pinprick blades poking through high snow. Let a few
    // colonies of sedge survive in the lee of the bank.
@@ -577,7 +582,7 @@ function meadowBlades(T,sky,scene,batches){
    const mature=banks&&!snow&&m>(phonePlants?.8:mobile?.73:.62);
    const colonyRange=mature?(mobile?85:105)*(.86+.14*((17*m)%1)):patch;
    const body2=max(dist,distance2*plantBodyFloor**2),fine2=max(dist,distance2*plantFineFloor**2);
-   if(body2<colonyRange*colonyRange){
+   if(!fallen&&body2<colonyRange*colonyRange){
     const garden=gardens[id],leaf=garden[0],height=garden[3];
     const creek=id===3||id===8,wet=creek||id===5;
     const X=x+origin.x,Z=z+origin.y;
@@ -610,7 +615,7 @@ function meadowBlades(T,sky,scene,batches){
        const red=.71*ink.r+.22*leaf.r,green=.72*ink.g+.28*leaf.g,blue=.93*ink.b+.034;
        shrubs.put(px,py,pz,angle,width,h,1,style,red,green,blue,body);
        sprays.put(px,py,pz,angle,width,h,1,style,red,green,blue,body);
-       const tips=plantFade(fine2,bands.fine,seed);
+       const tips=plantFade(fine2,bands.fine*detail,seed);
        if(tips)shoots.put(px,py,pz,angle,width,h,1,style,red,green,blue,min(body,tips));
        if(j===1||j===3){
         const tint=garden[seed>.43?2:1],bloom=size*(.79+.19*seed);
