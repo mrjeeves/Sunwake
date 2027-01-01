@@ -152,6 +152,7 @@ function visitHint(v,a){
  const name=giverName(v,a);
  if(v===g.bay&&atGiver(v,g.coast,a))return 'Talk to '+name+(returning(v,a)?' to finish “'+questName(v,a)+'”.':' to hear the request.');
  const where=reporter(v,a).place;
+ if(a.id==='pip'&&!phaseOf(v,a))return 'Tansy heard Pip calling. Check on him at '+where+'.';
  return (returning(v,a)?'Return to ':'Meet ')+name+' at '+where+'.'+(a===v.host?' Look for the gold !':'');
 }
 function errandHint(v,a){

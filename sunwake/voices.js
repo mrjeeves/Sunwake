@@ -3,7 +3,7 @@
 const localVoices=[
  // Whalesong Bay
  {
-  pip:["Mama blows me a star when the fog rolls in. I saw one drift out across the bay. Can you catch it?","I tried making my own star. It was a perfectly good bubble until I put the points on.","It’s still warm. That means she’s close! If I blow one back, do you think she’ll see?"],
+  pip:["You heard me? I was calling for Mama. She blows me a star when the fog rolls in. There’s one drifting across the bay. Can you catch it?","I tried making my own star. It was a perfectly good bubble until I put the points on.","It’s still warm. That means she’s close! If I blow one back, do you think she’ll see?"],
   moon:["Pip’s been calling all morning. There’s a second voice down in the pond, but I can’t get the shells to let it out.","A shell saves the last sound it heard. A wingtip across the water lets you hear it too.","Listen to that long low note under Pip’s squeak. That’s his mama, out by the reef."],
   spray:["The falls sit between us and the cove. Look at your poor nose. One good soaking and you’ll come unfolded.","I found a leaf inside a lump of amber. A hundred rainy seasons and it still had every little vein.","There. Try bending a wing. See how the drops roll off? You can follow Pip right through the rain."],
   squall:["I’m trying to hear a whale and all I can hear is my own nose. Could you wind some of this sneeze into the sails?","It’s the pink pollen. I promised Pip I’d hold it in, but I’m down to my very last… ah…","…choo. Oh! That was a very small one. Even I can hear her now."],

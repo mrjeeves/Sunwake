@@ -355,7 +355,7 @@ function makeWorld(){
   const post=g.bay?.firstPost;
   if(post){
    story??=storybook(T,sky);
-   if(post.page===1){story.nursery(renderer,post,camera.aspect);return}
+   if(post.page===1||post.page>=7){story.nursery(renderer,post,camera.aspect);return}
   }else if(story){story.dispose();story=null}
   if(daybreak.active)prepareWardrobe();
   if(!idleQueued&&window.requestIdleCallback){

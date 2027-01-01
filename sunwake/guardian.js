@@ -3,7 +3,7 @@
 const firstDelivery=(()=>{
  const book=$('#firstPost'),voice=$('#postVoice'),movie=$('#postMovie'),worldView=$('#world');
  const next=$('#postNext'),back=$('#postPrev'),skip=$('#postSkip'),play=$('#postPause'),mute=$('#postSound');
- const leaf=book.querySelector('.postTurn'),line=$('#postLine');
+ const spread=book.querySelector('.postBook'),line=$('#postLine');
  const pages=[
   [0,'Whalesong Bay',
    'At eleven minutes past midnight, the whole of Whalesong Bay was asleep. Well, nearly the whole of it.',
@@ -25,7 +25,16 @@ const firstDelivery=(()=>{
    [127,139,166,177,198,206,242,314,326,372,379,508,579,730,747,836,849,866],943],
   [6844,'The old fig tree',
    'Off you flew, to Tansy’s window, with your very first delivery. And what were you to deliver? Yourself.',
-   [83,110,127,174,188,250,332,343,357,388,433,619,640,718,750,785,798,1011],1136]
+   [83,110,127,174,188,250,332,343,357,388,433,619,640,718,750,785,798,1011],1136],
+  [8064,'A soft landing',
+   'Mum opened the window. Tansy reached out, and rested one tiny paw on your star.',
+   [86,175,230,244,384,437,476,557,578,620,670,715,796,819,846],901],
+  [9014,'Three little notes',
+   'Then, from the bay, came three little notes. One small ear twitched. Once. Twice. Three times.',
+   [72,139,163,172,254,282,340,380,734,769,823,870,1018,1135,1247,1288],1379],
+  [10440,'Mum’s errand',
+   'Mum knew that voice. It was Pip, the little whale. She asked you to fly down to the shallows, and see if he was all right.',
+   [72,168,204,228,356,371,392,493,514,566,726,748,812,883,897,958,1009,1020,1031,1161,1178,1253,1268,1287,1310,1340],1406]
  ];
  const icons={
   pause:'M7 5v14M17 5v14',play:'M6 4l13 8-13 8z',
@@ -42,17 +51,60 @@ const firstDelivery=(()=>{
   mute.disabled=unvoiced;
   button(mute,voice.muted||unvoiced?'muted':'speaker',unvoiced?'Read along':voice.muted?'Hear narration':'Mute narration');
  }
+ // Freeze just the outgoing spread. Redraw immediately before copying the
+ // canvas because WebGL discards its back buffer between animation frames.
+ function turnSheet(forward){
+  turning?.cancel();
+  draw();
+  const past=document.createElement('div');
+  past.className='postPast';past.setAttribute('aria-hidden','true');
+  for(const page of spread.children){
+   const copy=page.cloneNode(true);
+   for(const node of copy.querySelectorAll('[id]'))node.removeAttribute('id');
+   past.append(copy);
+  }
+  const still=past.querySelector('canvas');
+  still.width=worldView.width;still.height=worldView.height;
+  still.getContext('2d').drawImage(worldView,0,0);
+  spread.append(past);
+  const flips=[];
+  const flat='rotateY(0deg)',edge='rotateY('+(forward?-90:90)+'deg)';
+  function flip(el,angles){
+   flips.push(el.animate(angles.map(transform=>({transform,filter:transform===flat?'brightness(1)':'brightness(.78)'})),
+    {duration:620,easing:'ease-in-out',fill:'both'}));
+  }
+  if(matchMedia('(max-aspect-ratio:1/1)').matches){
+   // A single page fills a phone in portrait.
+   past.style.transformOrigin=forward?'left':'right';
+   flip(past,[flat,edge]);
+  }else{
+   const outgoing=forward?past.lastElementChild:past.firstElementChild;
+   const incoming=forward?spread.firstElementChild:spread.children[1];
+   incoming.classList.add('postIncoming');
+   // The print on the front and the live view on the back share a hinge.
+   // At the halfway point the turning leaf is exactly edge-on.
+   flip(outgoing,[flat,edge,edge]);
+   const other='rotateY('+(forward?90:-90)+'deg)';
+   flip(incoming,[other,other,flat]);
+  }
+  const turn=turning={
+   pause:()=>flips.forEach(f=>f.pause()),
+   resume:()=>flips.forEach(f=>{if(f.playState==='paused')f.play()}),
+   cancel(){
+    past.remove();
+    spread.querySelector('.postIncoming')?.classList.remove('postIncoming');
+    flips.forEach(f=>f.cancel());
+    turning=null;
+   }
+  };
+  Promise.all(flips.map(f=>f.finished)).then(()=>{if(turning===turn)turn.cancel()},()=>{});
+ }
  function turn(i){
   const [,,text]=pages[i],old=shot.page;
+  if(old>=0&&!quiet)turnSheet(i>old);
   shot.page=i;
-  if(old>=0&&!quiet){
-   turning?.cancel();
-   const frames=[{transform:'rotateY(0deg)',opacity:0},{transform:'rotateY(-36deg)',opacity:1,offset:.17},
-    {transform:'rotateY(-145deg)',opacity:1,offset:.8},{transform:'rotateY(-180deg)',opacity:0}];
-   turning=leaf.animate(frames,{direction:i<old?'reverse':'normal',duration:590,easing:'ease-in-out'});
-  }
   $('#postCaption').textContent=pages[i][1];
-  $('#postNumber').textContent=['I','II','III','IV','V','VI','VII'][i];
+  $('#postNumber').textContent=['I','II','III','IV','V','VI','VII','VIII','IX','X'][i];
   back.disabled=!i;
   next.setAttribute('aria-label',i===pages.length-1?replay?'Return to title':'Begin flight':'Next page');
   line.replaceChildren();
@@ -79,7 +131,9 @@ const firstDelivery=(()=>{
   }
   shot.t=t*.01;shot.progress=clamp(t/last,0,1);
   const e=g.coast,[x,s]=wonderSurvey[0][0],u=shot.progress;
-  if(i===6){
+  if(i>6){
+   Object.assign(e,nurseryApproach(),{bank:0});
+  }else if(i===6){
    const a=nurseryApproach(),curve=ramp(0,.95,u),land=ramp(.46,.94,u);
    e.x=mix(x+2.7*sin(u*TAU),a.x,land);
    e.s=mix(s-34,a.s,1-(1-curve)**1.35);
@@ -103,7 +157,7 @@ const firstDelivery=(()=>{
  }
  function pause(on){
   stopped=on;
-  if(on){voice.pause();turning?.pause()}else{turning?.playState==='paused'&&turning.play();narrate()}
+  if(on){voice.pause();turning?.pause()}else{turning?.resume();narrate()}
   controls();
  }
  function seek(i){
@@ -142,7 +196,7 @@ const firstDelivery=(()=>{
   if(stopped||document.hidden)return;
   const before=shot.clock;
   shot.clock=unvoiced?shot.clock+dt*100:voice.currentTime*100;
-  if(!unvoiced&&voice.ended||unvoiced&&shot.clock>=8064){finish();return}
+  if(unvoiced?shot.clock>=11960:voice.ended){finish();return}
   const ring=pages[2][0]+32;
   if(before<ring&&shot.clock>=ring&&!voice.muted&&!unvoiced)bell(7);
   pose(shot.clock);

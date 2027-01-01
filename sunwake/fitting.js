@@ -448,7 +448,9 @@ function tailor(T,sky){
      paint=mix(eye,mix(cover,vec3(.16,.07,.073),line),move*(1.-lid));
     }
     portrait=smoothstep(.063,.161,local.z);
-    wet=gaze*(1.-blink);
+    // Vellum already has painted catchlights. Keep the moving reflection
+    // inside the pupil instead of sweeping a white patch across his brow.
+    wet=gaze*(1.-blink)*(s==5.?.14*socket:1.);
     if(s==5.)paint=mix(paint,vec3(.99,.866,.74),.021);
    }else{
     vec3 inner=texture2D(faces,tile(s,uv/512.)).rgb;
@@ -567,9 +569,9 @@ function tailor(T,sky){
    float pool=.5+.5*dot(n,normalize(vec3(-.69,.43,.21)));
    col*=mix(vec3(.74,.749,.86),vec3(1.07,1.11,1.13),pool);
    col*=vec3(.877,.885,.906)+key*.052;
-   col+=.102*vec3(1.,.68,.345)*pow(1.-grazing,1.41);
+   col+=.044*vec3(1.,.68,.345)*pow(1.-grazing,1.41);
   }
-  col+=vec3(1.,.751,.437)*rim*sunlit*(hair?.37:.137)*(1.-.44*shade);
+  col+=vec3(1.,.751,.437)*rim*sunlit*(hair?mix(.37,.135,vellum):.137)*(1.-.44*shade);
   // Roll off the brightest values before the carriage bloom pass so that
   // ivory coats still have visible brushwork on the sun-facing side.
   if(hair){

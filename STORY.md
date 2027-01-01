@@ -32,12 +32,15 @@ At eleven minutes past midnight, open a book. A gentle older British voice reads
 5. **A tickle of gold.** The quill draws a star. It tickles. That is how you wake up.
 6. **The first fold.** Trying to rub the tickle off, you fold a corner. Then another. And suddenly you have wings.
 7. **The old fig tree.** Follow the plane down Royal Road to the glowing window. “And what were you to deliver? Yourself.”
+8. **A soft landing.** Mum opens the round window. Tansy reaches out of the quilt and rests one tiny paw on your gold star. Give them a moment together. Much later, that paw should fit the print inside the crease.
+9. **Three little notes.** Pip calls from the bay. Let us hear him. Tansy opens her eyes and one ear twitches three times. Mum notices.
+10. **Mum’s errand.** Mum recognises the little whale. She asks you to fly down to the shallows and see if he is all right. You lift away and she closes the window.
 
-Give the player control outside the **closed** window, facing it. Keep **Tansy’s Window** labelled on the Whalesong map so a pilot can always find the way home. Skipping the book leads to the same place.
+Give the player control outside the **closed** window, facing it. Keep **Tansy’s Window** labelled on the Whalesong map so a pilot can always find the way home. Skipping the book leads to the same place with the same errand.
 
-### The next visit
+### From the window to the shallows
 
-Save the greeting for a visit to the sill. Someone whispers “Bless you.” Mum tucks in the quilt. A paw slips out and comes to rest on your star. Let the player stay as long as they like. Across the water Pip calls three times. Tansy's ear lifts three times. Mum has seen it too. She asks you to find out who is calling. Save the message under the fold.
+**Mum’s first errand** marks Pip on the map. His first words are “You heard me?” He has been calling for his own mama. When the fog rolls in she blows him a star. He has seen one drift across the bay and needs help catching it. Accepting this request starts **A little lost whale** and carries the story into the Whalesong quests. The player has met Tansy, but the message inside the fold is still a secret.
 
 ## The story beyond the opening
 
@@ -80,6 +83,6 @@ A letter opening flat, a larger wing and carrying a parcel are actions. The old 
 
 ## What you can play
 
-**Start** opens the book on a new flight. Pip is the first active quest after the book closes. **Tea with Vellum → First delivery** replays the book and returns to the title without moving the saved plane. Vellum also has a permanent counter in Suncrown. The greeting at the sill, later nursery visits, keepsakes, unfolding reveal, other guardians and further folds are story plans.
+**Start** opens the ten-page book on a new flight. The greeting at the window and Mum’s errand lead into Pip’s quest. **Tea with Vellum → First delivery** replays the book and returns to the title without moving the saved plane or changing its destination. Vellum also has a permanent counter in Suncrown. Later nursery visits, keepsakes, the unfolding reveal, other guardians and further folds are story plans.
 
 [The reading](sunwake/first-post.mp3) is embedded for offline play. [The book](sunwake/guardian.js) keeps the transcript, page starts and word cues together, all in hundredths of a second. When editing the narration, retime the corresponding words and [camera and character cues](sunwake/first-post.js) together. Use the game renderer for every scene. Keep new story decisions here so the next chapter can be written from the repository alone.

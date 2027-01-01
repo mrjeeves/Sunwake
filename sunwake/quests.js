@@ -174,6 +174,7 @@ const chapterNames=[
  ['A lucky feather','A gentle takeoff','Above the rain','Mark the climb','The low route','A pace for small wings','The littlest flier']
 ];
 function questName(v,a){
+ if(a.id==='pip'&&!phaseOf(v,a))return 'Mum’s first errand';
  const chapter=v.chains?.[0]?.steps.indexOf(a);
  const title=chapterNames[v.region.id][chapter];
  if(title)return title;

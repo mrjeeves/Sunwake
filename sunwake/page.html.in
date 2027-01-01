@@ -61,16 +61,15 @@
  <audio id="postVoice" preload="none" src="data:audio/mpeg;base64,/*READING*/"></audio>
  <div class="postBook">
   <div class="postLeft">
-   <div class="postBezel"><div id="postMovie"></div></div>
-   <div id="postCaption"></div>
+   <div class="postBezel"><div id="postMovie" class="postMovie"></div></div>
+   <div id="postCaption" class="postCaption"></div>
   </div>
   <div class="postRight">
    <div class="postSpine" aria-hidden="true"></div>
-   <h2 id="postTitle">First Post</h2>
-   <div id="postLine" aria-live="polite" aria-atomic="true"></div>
-   <div id="postNumber"></div>
+   <h2 id="postTitle" class="postTitle">First Post</h2>
+   <div id="postLine" class="postLine" aria-live="polite" aria-atomic="true"></div>
+   <div id="postNumber" class="postNumber"></div>
   </div>
-  <div class="postTurn" aria-hidden="true"></div>
  </div>
  <div class="postControls">
   <button id="postSound" aria-label="Mute narration"></button>

@@ -228,6 +228,12 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPo
  v.all=v.sites.flatMap(a=>a.points);
  v.race=log.race||null;v.pin=v.course!=null?null:log.waypoint?resolveMarker(v,log.waypoint):v.byId[log.pin]||null;
  syncWilds(e);restoreMarkers(v);buildQuests(v);
+ // Mum sends the new pilot to Pip's actual meeting place. Pip gives
+ // his own request in person, as usual. Replays never set a pin.
+ if(arrival?.nursery&&!phaseOf(v,v.byId.pip)){
+  v.quest=v.pin=v.byId.pip;
+  resolveQuest(v);refreshQuestHud(v);
+ }
  g.friend=helped(v);g.coat=v.sites.some(a=>a.kind==='amber'&&questDone(v,a));
  g.owl=!!log.owl||!id&&questDone(v,v.byId.kites);
  g.turtle=!!log.turtle||!id&&questDone(v,v.byId.moon);

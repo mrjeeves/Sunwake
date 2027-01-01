@@ -16,8 +16,28 @@ function rig(){
   for(const a of $('#firstPost').getAnimations({subtree:true}))a.finish();
   const v=g.bay,e=g.coast;
   return {mode,quest:v?.quest?.id,open:firstDelivery.open,x:e?.x,y:e?.y,s:e?.s,sea:v?.region.id,
-   page:v?.firstPost?.page,word:$('#postLine .lit')?.textContent,playing:!voice.paused,muted:voice.muted,
+   page:v?.firstPost?.page,word:$('#postLine .lit')?.textContent,playing:!voice.paused,muted:voice.muted,pin:v?.pin?.id,
+   questName:v?.quest&&questName(v,v.quest),
    inset:!!$('#postMovie #world'),sill:nurseryApproach(),names:v?.names?.map(n=>n.a.name)};
+ };
+ window.turnAt=ms=>{
+  const spread=document.querySelector('.postBook');
+  if(ms===0)$('#postNext').click();
+  const past=spread.querySelector('.postPast'),still=past?.querySelector('canvas');
+  const flips=spread.getAnimations({subtree:true});
+  for(const a of flips){a.pause();a.currentTime=ms}
+  const ctx=still?.getContext('2d'),incoming=spread.querySelector('.postIncoming');
+  return {prior:past?.querySelector('.postCaption')?.textContent,
+   framed:still?.offsetParent===past?.querySelector('.postMovie'),
+   picture:ctx?.getImageData(still.width/2,still.height/2,1,1).data[3],
+   moving:incoming?.classList.contains('postLeft'),
+   visible:incoming?.getBoundingClientRect().width>1};
+ };
+ window.meetPip=()=>{
+  const v=g.bay,a=v.byId.pip,p=reporter(v,a);
+  Object.assign(g.coast,{x:p.x,s:p.s,y:p.y,heading:0});
+  g.coast.chart.update(g.coast);draw();
+  talk(a);
  };
  window.inspectPost=()=>{
   const v=g.bay,a=v.byId[vellumPost],shop=a.shop,p=shop.p;
@@ -73,9 +93,17 @@ function rig(){
   assert.equal((await frame()).playing,false);
   await click('postSound');assert.equal((await frame()).muted,true);
   await click('postSound');assert.equal((await frame()).muted,false);
-  await p.keyboard.press('ArrowRight');assert.equal((await frame()).page,1);
-  await p.keyboard.press('ArrowLeft');assert.equal((await frame()).page,0);
-  const cues=[[3,'whole'],[14.2,'sneezed.'],[26.6,'very'],[46,'sheet'],[51.5,'star.'],[67.6,'wings.'],[79,'Yourself.']];
+  const turn=ms=>p.evaluate(ms=>turnAt(ms),ms);
+  assert.deepEqual(await turn(0),{prior:'Whalesong Bay',picture:255,moving:true,framed:true,visible:false});
+  assert.equal((await turn(210)).visible,false,'the next illustration appeared before the leaf crossed the spine');
+  await shot('turn-front');
+  assert.equal((await turn(410)).visible,true);
+  await shot('turn-back');assert.equal((await frame()).page,1);
+  await p.keyboard.press('ArrowLeft');
+  assert.deepEqual(await turn(210),{prior:'Tansy',picture:255,moving:false,framed:true,visible:false});
+  assert.equal((await turn(410)).visible,true);
+  assert.equal((await frame()).page,0);
+  const cues=[[3,'whole'],[14.2,'sneezed.'],[26.6,'very'],[46,'sheet'],[51.5,'star.'],[67.6,'wings.'],[79,'Yourself.'],[89.3,'star.'],[101.7,'Twice.'],[115,'shallows,']];
   for(const [i,[at,word]] of cues.entries()){
    const f=await frame(at);
    assert.equal(f.inset,true);assert.equal(f.word,word);assert.equal(f.page,i);
@@ -95,6 +123,11 @@ function rig(){
   await shot('window');await click('chart');await shot('map');
   assert((await frame()).names.includes('Tansy’s Window'));
   await p.keyboard.press('Escape');
+  assert.equal(bay.pin,'pip');assert.equal(bay.questName,'Mum’s first errand');
+  await p.evaluate(()=>meetPip());
+  assert.match(await p.locator('#details').textContent(),/You heard me/);
+  await p.click('#panel .primary');
+  assert.equal((await frame()).questName,'A little lost whale');
   const post=await p.evaluate(()=>inspectPost());await shot('counter');
   assert.deepEqual(post,{name:'Vellum’s Post',label:'Foxglove Lane',id:'crownDoor0',keeper:'Mr Vellum',drawn:true,count:1,nursery:'Tansy’s Window'});
   await p.evaluate(()=>talkToVellum());await shot('errand');
@@ -104,11 +137,11 @@ function rig(){
   await click('tea');await frame();await shot('tea');await click('postReplay');
   await ready();await frame(14);
   await p.evaluate(()=>checkpointPost());
-  await frame(79);await next();
+  await frame(115);await next();
   assert.equal((await frame()).mode,'home');assert.deepEqual(await saves(),before,'replay changed saved data');
   await click('go');const resume=await frame();
   assert.equal(resume.open,false);assert.equal(resume.sea,2);
   assert.deepEqual(errors,[]);
-  console.log('First Post passed · 7 voiced pages · keyboard / touch · Tansy and map · Pip · Foxglove Lane · replay and resume');
+  console.log('First Post passed · 10 voiced pages · keyboard / touch · Tansy and map · Pip · Foxglove Lane · replay and resume');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
