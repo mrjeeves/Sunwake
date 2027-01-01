@@ -177,7 +177,7 @@ function windGardens(T,scene,sky){
  const gardens=[];
  // The same spring surface bends over the rim into the falling water.
  const rain=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,
-  uniforms:{t:{value:0},night:sky.U.night,grain:sky.U.grain},vertexShader:`
+  uniforms:{t:{value:0},night:sky.U.night,grain:sky.U.grain,canopyWeight:sky.U.canopyWeight},vertexShader:`
    uniform float t;varying vec2 st;
    void main(){
     st=uv;vec3 p=position;
@@ -187,7 +187,7 @@ function windGardens(T,scene,sky){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
   fragmentShader:`
-   varying vec2 st;uniform float t,night;uniform sampler2D grain;
+   varying vec2 st;uniform float t,night,canopyWeight;uniform sampler2D grain;
    float wash(vec2 p){return texture2D(grain,p/256.).g;}
    void main(){
     float y=st.y, travel=sqrt(y+.028)-.39*t;
@@ -207,7 +207,7 @@ function windGardens(T,scene,sky){
     vec3 c=mix(water,vec3(.93,.982,1.),white*.93+.06*crest);
     float foam=smoothstep(.68,.94,spray)*smoothstep(.35,.72,thread);
     gl_FragColor=vec4((c+.136*foam)*mix(vec3(1.),vec3(.41,.68,.94),night),
-                     veil*min(.96,.37+.26*silk+.29*white+.13*crest+.21*foam));
+                     canopyWeight*veil*min(.96,.37+.26*silk+.29*white+.13*crest+.21*foam));
    }`});
  function build(k,winter){
   const root=new T.Group(),b=facets(T,false,true),j=facets(T),r=random(819+k*731);
@@ -336,6 +336,7 @@ function windGardens(T,scene,sky){
    const rocks=cells.gardens??=[];
    if(rocks[k]?.site!==p)rocks[k]={site:p,shelves};
    root.visible=true;root.position.set(p.x,p.y,-p.s);root.rotation.y=-p.angle;
+   blendScenery(root,ramp(202,122,dist));
    spark.visible=inProgress(g.bay,site)&&k===count;spark.position.y=quiet?0:.21*sin(time*2);
    spark.rotation.y=quiet?0:time*1.25;
    puff.visible=dist<43;

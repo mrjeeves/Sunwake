@@ -49,7 +49,7 @@ function mineralPlate(T){
 function tideglassPaint(T,sky){
  const {grain,sunDir,clock,night,chill,storm,palette,haze}=sky.U;
  return new T.ShaderMaterial({
-  uniforms:{grain,sunDir,clock,night,chill,storm,palette,haze,mineral:{value:mineralPlate(T)}},
+  alphaToCoverage:true,uniforms:{grain,sunDir,clock,night,chill,storm,palette,haze,coastSamples,canopyWeight:sky.U.canopyWeight,mineral:{value:mineralPlate(T)}},
   vertexShader:`
    attribute vec4 cut;
    varying vec4 gem;
@@ -61,12 +61,13 @@ function tideglassPaint(T,sky){
     eye=cameraPosition-p.xyz;face=mat3(modelMatrix)*normal;
     gl_Position=projectionMatrix*viewMatrix*p;
    }`,
-  fragmentShader:sky.common+finishGLSL+`
+  fragmentShader:sky.common+finishGLSL+coastGLSL+`
    uniform sampler2D mineral;
    varying vec4 gem;
    varying vec3 face,eye;
    varying vec2 st;
    void main(){
+    float coverage=coastCoverage(canopyWeight);
     float dist=length(eye),t=st.y,seed=gem.x;
     vec3 N=normalize(face),V=normalize(eye);
     // Follow an unwrapped perimeter around each crystal. Two virtual
@@ -109,7 +110,7 @@ function tideglassPaint(T,sky){
     col+=solar()*(.54*gleam+.29*smoothstep(.88,1.,v));
     float fleck=nearCut.b+.65*deep.b;
     col+=vec3(1.,.758,.344)*fleck*(.76+.46*flare+.17*gem.w);
-    gl_FragColor=vec4(mix(col,mist(),.67*smoothstep(36.,184.,dist)),1.);
+    gl_FragColor=vec4(mix(col,mist(),.67*smoothstep(36.,184.,dist)),coverage);
    }`
  });
 }

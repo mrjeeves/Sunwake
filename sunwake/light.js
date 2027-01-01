@@ -300,7 +300,9 @@ function finishLight(T,renderer,U,stageScene){
   },
   render(scene,camera){
    renderer.setRenderTarget(view);
+   coastSamples.value=view.samples||1;
    renderer.render(scene,camera);
+   coastSamples.value=1;
    sunPath.multiplyMatrices(U.shadowVP.value,camera.matrixWorld);
    priorPath.multiplyMatrices(U.previousSun.value,camera.matrixWorld);
    direction.copy(U.sunDir.value).transformDirection(camera.matrixWorldInverse);

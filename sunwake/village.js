@@ -66,9 +66,9 @@ function chimney(T,light,x,y,z,portal=0){
     alpha*=1.-smoothstep(portal-1.16,portal-.26,abs(source));`:''}
     p.xy+=s*st;gl_Position=projectionMatrix*p;
    }`,fragmentShader:`
-   varying vec2 st;varying float alpha;uniform float night;
+   varying vec2 st;varying float alpha;uniform float night,canopyWeight;
    void main(){
-    gl_FragColor=vec4(mix(vec3(.95,.857,.88)+st.y*.135,vec3(.482,.46,.66),night),alpha*(1.-smoothstep(.148,.959,dot(st,st))));
+    gl_FragColor=vec4(mix(vec3(.95,.857,.88)+st.y*.135,vec3(.482,.46,.66),night),canopyWeight*alpha*(1.-smoothstep(.148,.959,dot(st,st))));
    }`
  }));
  sheet.position.set(x,y,z);return sheet;
@@ -156,6 +156,8 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
   wall(true,-1,.685,[]);
   for(const d of [-1,1])wall(false,d,.523,[[0,.242,.339,.793,d!==sea]]);
   // The eaves are a hollow ring. Keep the loft open up to the pitched roof.
+  const pitch=a=>1.671-abs(a),eave=.685,lip=.042;
+  const rafter=(u,t,drop=0)=>p(u,pitch(u)-drop,t);
   b.masonry(19);
   for(const d of [-1,1]){
    part(0,.898,d*.551,1.442,.106,.067,wood);
@@ -164,15 +166,15 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
    part(d*.631,.159,.535,.066,.764,.087,wood);
    beam(p(.671*d,.951,-.537),p(.671*d,.951,.537),s*.084,wood);
    // Two sloping roof spans, including the visible overhang.
-   hit(d*.441,0,.882,1.474,1.189,1.233,'roof',-d);
+   hit(d*.441,0,.882,1.474,pitch(.441)-lip,pitch(.441),'roof',-d);
    for(let i=0;i<3;i++){
     const z=.562*(i-1);
-    beam(p(0,1.618,z),p(.692*d,.932,z),.045*s,wood);
+    beam(rafter(0,z,lip),rafter(eave*d,z,lip),.045*s,wood);
    }
    // Gable infill follows the rake rather than enclosing an invisible box.
    for(const end of [-1,1]){
     if(d===1&&end<0)part(0,.238,end*.516,1.314,.046,.027,wood);
-    survey?.block(x+d*.343*s,z+end*.55*s,.686*s,.05*s,y+.897*s,y+1.317*s,'wall',-d,0);
+    survey?.block(x+d*eave*.5*s,z+end*.55*s,eave*s,.05*s,y+.897*s,y+(pitch(eave*.5)-lip)*s,'wall',-d,0);
    }
   }
   b.masonry(0);
@@ -214,15 +216,27 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
   barrel(0,1.179,-.507,.037,.037,.067,jade,8);
   for(const d of [-1,1]){
    part(d*.611,.598,.545,.032,.343,.074,wood);
-   const top=1.636,low=.953;
-   tri(p(-.69,low,.555*d),p(.69,low,.555*d),p(0,top,.555*d),cream);
+   // Cut the gable and the lining at the same pitch. Sink the foot
+   // of the plaster into the tie beam, including at the corners.
+   b.masonry(11);
+   for(const k of [-1,1]){
+    const a=k*eave,t=.555*d;
+    quad(p(0,.939,t),p(a,.939,t),rafter(a,t,lip),rafter(0,t,lip),cream);
+   }
+   b.masonry(0);
    part(.644*d,.112,.56,.074,.817,.064,wood);
 
-   const slope=(a,t,f=0)=>p(d*a,1.671-a+f,t);
+   const slope=(a,t,f=0)=>rafter(d*a,t,-f);
+   b.masonry(19);
+   quad(slope(0,-.737,-lip),slope(.882,-.737,-lip),slope(.882,.737,-lip),slope(0,.737,-lip),wood);
+   for(const t of [-.737,.737]){
+    quad(slope(0,t),slope(.882,t),slope(.882,t,-lip),slope(0,t,-lip),wood);
+    beam(slope(0,t,-lip/2),slope(.898,t,-lip/2),s*.087,wood);
+   }
+   beam(slope(.89,-.771,-lip/2),slope(.89,.771,-lip/2),s*.079,wood);
+   b.masonry(0);
    if(book.landmark==='ice')quad(slope(0,-.737),slope(0,.737),slope(.882,.737),slope(.882,-.737),tiles);
    else b.inlay(slope(0,-.737),slope(0,.737),slope(.882,.737),slope(.882,-.737),tiles===jade?14:10);
-   beam(slope(0,.743),slope(.898,.743),s*.087,wood);
-   beam(slope(.89,-.771),slope(.89,.771),s*.079,wood);
    // Double bargeboards with a cut-out triangle around the attic light.
    beam(slope(.044,.794),slope(.93,.794),s*.026,tiles,s*.05);
    beam(p(.187*d,1.013,.583),p(.187*d,1.446,.583),.038*s,wood);

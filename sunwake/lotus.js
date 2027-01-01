@@ -59,7 +59,7 @@ function lotusPaint(T,sky){
  const {grain,sunDir,night,chill,storm,palette,haze}=sky.U;
  return new T.ShaderMaterial({
   side:T.DoubleSide,
-  uniforms:{grain,sunDir,night,chill,storm,palette,haze,plate:{value:null},season:{value:new T.Vector2()}},
+  alphaToCoverage:true,uniforms:{grain,sunDir,night,chill,storm,palette,haze,coastSamples,canopyWeight:sky.U.canopyWeight,plate:{value:null},season:{value:new T.Vector2()}},
   vertexShader:`
    attribute vec3 tint;
    attribute vec3 bud;
@@ -87,11 +87,12 @@ function lotusPaint(T,sky){
     eye=cameraPosition-wp.xyz;face=mat3(modelMatrix)*n;
     gl_Position=projectionMatrix*viewMatrix*wp;
    }`,
-  fragmentShader:sky.common+finishGLSL+`
+  fragmentShader:sky.common+finishGLSL+coastGLSL+`
    varying vec3 dye,eye,face,leaf;
    varying vec2 st;
    uniform sampler2D plate;
    void main(){
+    float coverage=coastCoverage(canopyWeight);
     float dist=length(eye);
     vec3 V=normalize(eye),N=normalize(face);
     if(dot(N,V)<0.)N=-N;
@@ -155,7 +156,7 @@ function lotusPaint(T,sky){
      }
      col=mix(col,vec3(1.,.838,.399),dust*.93);
     }
-    gl_FragColor=vec4(mix(col,mist(),.57*smoothstep(40.,195.,dist)),1.);
+    gl_FragColor=vec4(mix(col,mist(),.57*smoothstep(40.,195.,dist)),coverage);
    }`
  });
 }

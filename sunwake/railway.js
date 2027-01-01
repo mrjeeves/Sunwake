@@ -382,7 +382,7 @@ function tunnelHills(points,at,key,cells){
  const cell=(x,s)=>x+65536*s;
  function portal(p,sign){
   const {c,sn}=at(p.distance);
-  const gate={x:p.x,s:p.s,y:p.y,depth:(x,s)=>sign*((x-p.x)*c+(s-p.s)*sn),
+  const gate={x:p.x,s:p.s,y:p.y,c,sn,depth:(x,s)=>sign*((x-p.x)*c+(s-p.s)*sn),
    side:(x,s)=>(s-p.s)*c-(x-p.x)*sn};
   // Only squares pierced by the retaining wall need a split. Keep the
   // exact same plane on both sides of a tile boundary and through bends.
@@ -474,7 +474,7 @@ function tunnelHills(points,at,key,cells){
   const restored=min(ceiling,mix(approach,h,amount));
   return Math.fround(mix(base,restored,ramp(196,121,nearest)));
  }
- return {surface,overhead,mouth:(x,s)=>mouths.get(cell(x,s))};
+ return {surface,overhead,portals:[...new Set(mouths.values())],mouth:(x,s)=>mouths.get(cell(x,s))};
 }
 const railway=makeRailSurvey();
 let railClock=-10;
@@ -784,6 +784,21 @@ function townPlatform(T,sky,call){
 function makeRailway(T,scene,sky){
  const road=new T.Group(),live=new Map();
  scene.add(road);
+ // Terrain retains the portal cut well beyond the detailed railway.
+ // Keep a distant arch in shadow behind it, without adding to the
+ // collision survey or covering a flyable opening at close range.
+ const shade=facets(T);
+ for(const side of [-1,1]){
+  let x=0,h=4.85;
+  for(const u of [1.16,2.01,2.32,2.7,5]){
+   const y=u<2.32?2.53+sqrt(2.32**2-u*u):2.53;
+   const pt=(v,r)=>[side*v,r,0];
+   if(u<=2.32)shade.quad(pt(x,-2),pt(u,-2),pt(u,y),pt(x,h),'#312539');
+   shade.quad(pt(x,u<=2.32?h:-2),pt(u,u<=2.32?y:-2),pt(u,tunnelLip(u)),pt(x,tunnelLip(x)),'#896656');
+   x=u;h=y;
+  }
+ }
+ const arch=shade.mesh(sky.rock),portals=[];
  let zone=-1,base=null,opening=false;
  const trains=[],stations=new Map();
  for(const call of railCalls)platformShell(call);
@@ -941,7 +956,7 @@ function makeRailway(T,scene,sky){
     }
    }
   }
-  const m=b.mesh(sky.rock);m.layers.enable(1);tunnels.cap(m);road.add(m);return m;
+  const m=b.mesh(sky.track);m.layers.enable(1);tunnels.cap(m);road.add(m);return m;
  }
  function clear(){
   for(const m of live.values())remove(m);
@@ -957,10 +972,26 @@ function makeRailway(T,scene,sky){
   if(!road.visible){if(base)clear();return}
   if(zone!==region.id||base!==family.crossings[0].userData.train){
    clear();zone=region.id;base=family.crossings[0].userData.train;
+   for(const m of portals)road.remove(m);
+   portals.length=0;
+   for(const gate of railway.hills.portals){
+    const p=localPosition(gate);
+    if(abs(p.x)>seaExtent.halfWidth+450||abs(p.s)>seaExtent.halfLength+450)continue;
+    const m=arch.clone();m.position.set(p.x,gate.y,-p.s);
+    m.rotation.y=atan2(gate.c,-gate.sn);
+    portals.push(m);road.add(m);
+   }
   }
   // The opening inlet uses the real post bridge. Keep its connecting
   // spans with it, independent of the little drift of the title camera.
   const here=surveyPosition(title?bayHome:frame);
+  sky.track.uniforms.trackPass.value=title?0:1;
+  const centre=sky.U.horizon.value;
+  for(const m of portals){
+   const d=hypot(m.position.x-centre.x,m.position.z-centre.y);
+   m.visible=!title&&d>102&&d<centre.z;
+   if(m.visible)blendScenery(m,ramp(102,134,d)*ramp(centre.z,centre.z-88,d));
+  }
   if(!title||!opening)for(const chunk of railway.segments){
    const mid=chunk.mid,near=title?min(mid.distance,railway.length-mid.distance)<222:
     (mid.x-here.x)**2+(mid.s-here.s)**2<252**2;
@@ -976,12 +1007,13 @@ function makeRailway(T,scene,sky){
   base.visible=false;
   if(!title)for(const call of railCalls){
    if(call.town==null)continue;
-   const near=(call.x-here.x)**2+(call.s-here.s)**2<211**2;
+   const d2=(call.x-here.x)**2+(call.s-here.s)**2,near=d2<211**2;
    const station=stations.get(call);
    if(near&&!station){
     const m=townPlatform(T,sky,call);road.add(m);stations.set(call,m);
    }else if(!near&&station){remove(station);stations.delete(call)}
    else if(station)station.userData.update();
+   if(near)blendScenery(stations.get(call),ramp(211,145,sqrt(d2)));
   }
   // Run a single preview of the Whalesong approach, station stop and
   // departure. Both axles follow the surveyed bends past the portals.
@@ -1017,6 +1049,7 @@ function makeRailway(T,scene,sky){
     trains.push(train);road.add(train);
    }
    const train=trains[i];train.visible=true;
+   blendScenery(train,title?1:ramp(211,145,sqrt(dist)));
    train.children.forEach((unit,j)=>{
     const p=preview?coachAt(preview,id,j):coachPose(id,j);
     if(shadow)sky.U.cars.value[j].set(p.x,-p.s,p.c,-p.sn);

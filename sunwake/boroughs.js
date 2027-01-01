@@ -418,7 +418,7 @@ function signPainter(T,group,cols=2,rows=4,resolution=1){
   const geo=new T.BufferGeometry(),map=new T.CanvasTexture(page);
   geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  const mat=new T.MeshBasicMaterial({map});mat.userData.placards=true;
+  const mat=placardPaint(T,map);
   const m=new T.Mesh(geo,mat);m.userData.letters=true;group.add(m);
  }
  return {sign,finish};

@@ -98,14 +98,16 @@ function quayMill(T,site,t,y,sky,b,q,spin,group){
   timber(wheel,polar(k,2.66,-.604),polar(k,2.66,.604),.125,ink);
  }
  const turn=wheel.plot();
- axleRose(wheel,.54,.725,enamel);
+ axleRose(wheel,.54,.725,enamel,[d]);
  turn((a,i)=>{const u=a[i+2];a[i+2]=a[i+1];a[i+1]=a[i];a[i]=u});
  const rotor=wheel.mesh(sky.rock);
  rotor.userData.skipSunCast=true;
  rotor.name=t.landmark;rotor.position.set(x,h,0);group.add(rotor);spin.push([rotor,'x',.39*d]);
  const foot=x+d*.98;
  q.masonry(19);
- timber(q,[x-.69*d,h,0],[house,h,0],.37,oak);
+ // The round journal enters the bearing from the wheel. Pick up the
+ // square shaft inside the block, clear of the turning boss.
+ timber(q,[foot,h,0],[house,h,0],.37,oak);
  for(const a of [-1,1]){
   const z=a*1.37,low=wet?-.27:y;
   timber(q,[foot,low,z],[foot,h,0],.249,oak);
@@ -113,8 +115,8 @@ function quayMill(T,site,t,y,sky,b,q,spin,group){
  }
  timber(q,[foot,h-.88,-.56],[foot,h-.88,.56],.15,maple);
  q.masonry(0);
- q.box(foot,h-.36,0,.38,.68,.74,ink,'both');
- for(const a of [-1,1])q.box(foot,h+a*.31-.041,0,.402,.082,.78,gold,'both');
+ q.box(foot,h-.282,0,.38,.564,.74,ink,'open');
+ for(const a of [-1,1])q.box(foot,h+a*.323-.041,0,.402,.082,.78,gold,'both');
  // Flanged bearing on the mill wall and a pair of iron shaft collars.
  for(const [u,r,length,shade] of [[house-1.86*d,.59,.31,ink],[house-2.03*d,.47,.088,copper],
   [house-2.1*d,.366,.082,enamel],[foot+d*.32,.302,.11,copper],[house-2.4*d,.299,.083,copper]]){
@@ -170,22 +172,60 @@ function quayMill(T,site,t,y,sky,b,q,spin,group){
 }
 // The same workshop builds the little cottage rotors and the valley mills.
 // Z is the drive shaft. The axle boss, paddles and sails ride a single pivot.
-function axleRose(b,r,length,paint){
+function axleRose(b,r,length,paint,bearings=[]){
  const n=16,oak='#67332a',ink='#382c3b',gold='#e9a449';
- const p=(k,d,z)=>[r*d*cos(TAU*k/n),r*d*sin(TAU*k/n),z];
+ // Turn a single profile. The wood stops where the brass starts, even
+ // under the spokes. Each pair of neighbours shares just one edge.
+ const ring=(d,z)=>Array.from({length:n},(_,k)=>[r*d*cos(TAU*k/n),r*d*sin(TAU*k/n),z*length]);
+ const ends=[ring(1,-.609),ring(1,.609)];
+ b.masonry(85);
+ for(let k=0;k<n;k++){
+  const j=(k+1)%n;
+  b.quad(ends[0][k],ends[0][j],ends[1][j],ends[1][k],oak);
+ }
+ b.masonry(84);
  for(const sign of [1,-1]){
-  const h=sign*length;
-  for(let k=0;k<n;k++){
-   if(sign===1)b.quad(p(k,1,-h),p(k+1,1,-h),p(k+1,1,h),p(k,1,h),oak);
-   for(const [a,c,t,u,col] of [[1,1,.68,1.05,gold],[.68,.58,1.05,1.1,ink],[.58,.58,1.1,1.16,gold]]){
-    b.quad(p(k,a,t*h),p(k+1,a,t*h),p(k+1,c,u*h),p(k,c,u*h),col);
+  let rim=ends[sign>0?1:0];
+  function turn(d,z,col){
+   const next=ring(d,sign*z);
+   for(let k=0;k<n;k++){
+    const j=(k+n+sign)%n;
+    b.quad(rim[k],rim[j],next[j],next[k],col);
    }
-   b.tri(p(k,.58,h*1.16),p(k+1,.58,h*1.16),[0,0,h*1.17],paint);
-   const ray=j=>p(j,j%2?.15:j%4?.32:.56,1.19*h);
-   b.tri(ray(k),ray(k+1),[0,0,h*1.32],k%2?gold:'#ffe694');
-   if(k%2===0)b.stone(...p(k,.84,1.045*h),.073*r,.104*r,ink,5);
+   rim=next;
+  }
+  turn(1.033,.645,gold);
+  turn(1.033,.964,gold);
+  turn(.98,1,'#ffcf77');
+  turn(.68,1,gold);
+  // Axial bolt heads seated on the flat annulus on either side.
+  for(let k=0;k<n;k+=2){
+   const x=.83*r*cos(k*TAU/n),y=.83*r*sin(k*TAU/n),z=sign*length;
+   const edge=i=>[x+.073*r*cos(i*TAU/6),y+sign*.073*r*sin(i*TAU/6),z];
+   for(let i=0;i<6;i++)b.tri(edge(i),edge(i+1),[x,y,z+sign*.054*r],ink);
+  }
+  if(bearings.includes(sign)){
+   turn(.5,1.03,ink);
+   turn(.5,1.14,gold);
+   // Close the shoulder around the square shaft on open trestles.
+   turn(.25,1.16,ink);
+   continue;
+  }
+  turn(.58,1.1,ink);
+  turn(.58,1.16,gold);
+  // Inlay the compass into the exposed end instead of floating it
+  // above a second, solid lid.
+  const star=rim.map(([x,y,z],k)=>{
+   const scale=(k%2?.15:k%4?.32:.53)/.58;
+   return [x*scale,y*scale,z];
+  });
+  for(let k=0;k<n;k++){
+   const j=(k+n+sign)%n;
+   b.quad(rim[k],rim[j],star[j],star[k],paint);
+   b.tri(star[k],star[j],[0,0,sign*length*1.32],k%2?gold:'#ffe694');
   }
  }
+ b.masonry(0);
 }
 // Survey the rotor's lower arc and the air in front of the sails once, as
 // the landmark is built. Keep the intended view when there's open country.
@@ -239,7 +279,7 @@ function windSails(q,R,dye,small=false){
   bar(p(1,-.04),p(1,1.08),.021,dye);
   bar(p(-.12,0),p(0,1),.014,oak);
  }
- axleRose(q,.092*R,.067*R,dye);
+ axleRose(q,.092*R,.067*R,dye,[-1]);
 }
 // The curved underside, rake tiles and upturned edges meet at the flashing.
 function shrineCap(b,x,y,z,R,h,red){

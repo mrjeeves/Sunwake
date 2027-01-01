@@ -221,6 +221,7 @@ function reliefPaint(T,U,common){
    }`,
   fragmentShader:common+paintGLSL+fields+grassAir+meadowPattern+windField+`
    uniform sampler2D plate,pasture,lanes;
+   uniform vec3 horizon;
    // Put the stonework in the ground material itself. No street overlays
    // and no second surface that can intersect the hill at a grazing angle.
    float court(vec2 p,vec2 extent,float edge){
@@ -321,6 +322,11 @@ function reliefPaint(T,U,common){
    void main(){
     // Preserve shallow submerged slopes for the water's depth fade.
     if(cameraPosition.y<0.&&wp.y<-.43)discard;
+    // Pilot-centred, continuous even as the streaming radius retunes.
+    // The detailed and fallback grids have exactly the same outer edge.
+    float range=distance(wp.xz,horizon.xy);
+    if(range>=horizon.z)discard;
+    float landCoverage=1.-smoothstep(horizon.z-88.,horizon.z,range);
     float dist=length(wp-cameraPosition),h=wp.y;
     vec3 q=wp+vec3(chartOffset.x,0.,chartOffset.y);
     vec3 base=normalize(N),w=base*base;
@@ -703,8 +709,9 @@ function reliefPaint(T,U,common){
     col=col*air.w+air.rgb;
     col+=solar()*toward*smoothstep(12.,97.,dist)*.11*(1.-night)*air.w;
     col=mix(col,col*vec3(.706,.779,.994)+vec3(.044,.064,.129),storm*.652);
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=vec4(col,landCoverage);
    }`});
+ softenGrass(T,mat);
  mat.defaultAttributeValues={...mat.defaultAttributeValues,wideSlope:[0,0,0,0],garden:[0]};
  return mat;
 }

@@ -464,6 +464,24 @@ function rig(){
    for(const kind of [19,38,94])if(!finish.array.includes(kind))throw Error('Missing finish '+kind+' at '+tag);
    if(plan.lots[i][4]==='shop'&&(!finish.array.includes(96)||!finish.array.includes(98)))
     throw Error('Unfinished awning at '+tag);
+   // Aim through the painted name from flight height, both sides of
+   // the drive and above the porch. The ridge, finial and canvas are
+   // part of the same batch, even on rotated plots.
+   if(['shop','estate'].includes(plan.lots[i][4])){
+    const board=lot.children.find(m=>m.userData.letters);
+    if(!board)throw Error('Missing nameboard at '+tag);
+    lot.updateMatrixWorld(true);
+    board.geometry.computeBoundingBox();
+    const {min:lo,max:hi}=board.geometry.boundingBox;
+    for(const [x,h] of [[0,1.6],[-5,2.5],[5,2.5],[0,10]]){
+     const eye=lot.localToWorld(new T.Vector3(x,h,hi.z+5));
+     for(const u of [.14,.5,.86])for(const v of [.25,.5,.75]){
+      const target=board.localToWorld(new T.Vector3(mix(lo.x,hi.x,u),mix(lo.y,hi.y,v),hi.z));
+      const ray=new T.Raycaster(eye,target.clone().sub(eye).normalize(),0,eye.distanceTo(target));
+      if(ray.intersectObject(walls).length)throw Error('Obstructed nameboard at '+tag+' from '+[x,h]);
+     }
+    }
+   }
    walls.geometry.dispose();
   }
   for(const seed of [0,1,2,3]){

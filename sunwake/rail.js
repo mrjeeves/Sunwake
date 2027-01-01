@@ -1498,7 +1498,7 @@ function stationInstruments(T,call){
  const page=document.createElement('canvas');page.width=1024;page.height=416;
  const k=page.getContext('2d');stationEnamel(k,call.name);
  const map=new T.CanvasTexture(page);map.colorSpace=T.SRGBColorSpace;
- const paint=new T.MeshBasicMaterial({map});paint.userData.placards=true;
+ const paint=placardPaint(T,map);
  const geo=new T.BufferGeometry(),mesh=new T.Mesh(geo,paint);
  mesh.name='Station clock · '+call.name;
  mesh.userData.skipSunCast=true;

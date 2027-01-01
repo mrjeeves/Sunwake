@@ -1110,7 +1110,7 @@ function buildWonder(K,style){
       timber(q,at(j+1,-1.68),at(j+1,1.68),j===2?.15:.097,j===2?brass:rim);
      }
     }
-    axleRose(q,1.47,1.59,hue);
+    axleRose(q,1.47,1.59,hue,[-1,1]);
    },(m,t,k)=>m.rotation.z=d*(.28*t+1.2*k));
    for(let k=0;k<15;k++)trees.ivy(d*(9.7+k*.57),17.21,2.79,1.48,2+r()*4);
   }

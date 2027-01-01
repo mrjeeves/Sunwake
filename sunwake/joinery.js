@@ -210,6 +210,15 @@ function tenement(b,trim,lit,plants,spec){
     panel?.(a,b2,p+R);
    }
    b.masonry(0);
+   // The inn's adjoining wings meet at different storeys. Keep the
+   // party walls solid where a window would open inside another roof.
+   if(spec.partyWall?.(fx,j)){
+    b.masonry(11+shop);
+    b.quad(pt(-span,0),pt(span,0),pt(span,R),pt(-span,R),wall);
+    b.masonry(0);
+    panel?.(pt(-span,0),pt(span,0),p+R);
+    continue;
+   }
    if(j===0&&k===spec.gallery?.face){
     // Cut the gallery door into the storey before choosing shutters,
     // balconies or sconces. Each threshold meets the shared deck.

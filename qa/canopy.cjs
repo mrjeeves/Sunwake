@@ -1391,6 +1391,8 @@ function rig(){
   if(!g.bay||region.id!==id)bayStart(true,id);
   const e=g.coast,v=g.bay;
   controls.reset();v.launched=true;v.pilot=v.pin=v.say=null;
+  // Scripted headings assume the chase camera has left Tansy's window.
+  e.windowOrbit=0;
   const wood=route||woodWalks[id]||{x:-18.61,s:-42.28,heading:.06,y:7};
   // The fallback route can run straight into the fjord walls. Keep the
   // glider and its trailing camera above the surface even in a scripted pose.
@@ -1496,10 +1498,19 @@ function rig(){
     const j=gazette[id].findIndex(o=>o[1]==='orbit'),[X,S]=wonderSurvey[id][j];
     x=X+side;s=S+d;y=wonderRise(id,j)+alt;heading=turn;g.N=orbit==='orreryNight'?1:0;
    }else if(orbit==='inn'){
-    const inn=scene.getObjectByName('The Fig Tree Inn');
-    const pos=inn.localToWorld(new THREE.Vector3(side,alt,d));
-    const dir=new THREE.Vector3(0,0,-1).transformDirection(inn.matrixWorld);
-    x=pos.x;s=-pos.z;y=pos.y;heading=Math.atan2(dir.x,-dir.z)+turn;g.N=0;
+    const inn=region.hollows.find(a=>a.style==='inn'),a=inn.angle;
+    x=inn.x+side*cos(a)-d*sin(a);s=inn.s-side*sin(a)-d*cos(a);
+    y=inn.base+alt;heading=a+turn;g.N=0;
+   }else if(orbit==='cottage'){
+    const huts=[];
+    scene.traverse(o=>{if(o.userData.cottages)huts.push(o)});
+    const hut=huts.find(h=>h.userData.cottages.length===2)||huts[0];
+    if(!hut)return {missing:true};
+    const [u,v,Y,size]=hut.userData.cottages[0];
+    hut.updateWorldMatrix(true,false);
+    const pos=hut.localToWorld(new THREE.Vector3(u+side*size,Y+alt*size,v+d*size));
+    const dir=new THREE.Vector3(0,0,-1).transformDirection(hut.matrixWorld);
+    x=pos.x;s=-pos.z;y=pos.y;heading=atan2(dir.x,-dir.z)+turn;g.N=0;
    }else if(orbit==='shore'||orbit==='dusk'){
     x=side;s=d;y=alt;heading=turn;g.N=orbit==='dusk'?1:0;
    }else if(gap){
@@ -1552,9 +1563,9 @@ function rig(){
   const html=test.replace('return {update,sample,contours,rebase,fleet,preview,accept};',
     'window.pendingForest=()=>waiting.length+queued.length;$&')
    .replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
+   .replace('function house(x,z,y,s,smoke=false,keeper=false){','$&(group.userData.cottages??=[]).push([x,z,y,s]);')
    .replace('function sakura(x,y,z,h,pink=true,trained=false){',
     '$&if(palace&&!trained)(group.userData.orchard??=[]).push([x,y,z,h]);')
-   .replace('function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){',"$&g.name='The Fig Tree Inn';")
    .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
    .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
   const viewport=tablet?{width:1024,height:768}:portrait?{width:390,height:844}:phone?{width:844,height:390}:
@@ -1664,6 +1675,13 @@ function rig(){
       shots.push(['compass',-10,12,-.56,-.74,9,'orrery'],['meridian',-31,21,-.28,-.03,1,'orrery'],
        ['needle',-11.5,7.6,-.27,-.47,6.9,'orrery'],['beacon',-10,6,.04,-1.31,-9,'orrery'],
        ['brass',-30,20,-.19,-.04,1,'orreryNight'],['dial',-36,20,-.15,-.03,1,'orrery']);
+     if(process.env.ROOFS&&!id&&!high){
+      shots.push(['inn-front',48,19,.09,0,0,'inn'],['inn-rear',-37,18,.124,Math.PI,0,'inn'],
+       ['inn-eaves',17,16,.52,-.32,2,'inn'],['inn-wing',24,19,.16,.13,-17,'inn'],
+       ['inn-yard',48,25,-.07,.48,-25,'inn'],['cottage',2,1.14,.06,-.21,.58,'cottage'],
+       ['cottage-rear',-1.84,1.32,-.08,Math.PI+.21,.46,'cottage']);
+      for(let d=232;d>=160;d-=process.env.APPROACH?1:18)shots.push(['approach-'+d,d,50,-.18,0,0,'inn']);
+     }
      if(process.env.SURFACES&&!id&&!high){
       shots.push(['terrace',-14,13,-.85,2.93,10,'day'],['stairs',-32,4.6,.13,.05,9,'day'],
        ['shops',-18,9.35,-.1,1.88,6.5,'day'],['blossom',-24,14.4,.42,1.14,1.7,'day'],

@@ -149,8 +149,10 @@ function mailFleet(T,sky,group){
   for(const q of boats){
    ferryPosition(q,t);
    const X=q.x-a.x+6,S=q.s-a.s+35,m=q.mesh;
-   m.visible=abs(X-x)<129&&abs(S-s)<129;
+   const range=hypot(X-x,S-s);
+   m.visible=range<129;
    if(!m.visible)continue;
+   blendScenery(m,ramp(129,92,range));
    m.position.set(X,quiet?0:.062*sin(t*1.83+q.phase),-S);
    m.rotation.set(quiet?0:.055*sin(1.67*t+q.phase),q.heading,quiet?0:.021*sin(t+q.phase),'YXZ');
    if(quiet||hypot(X-x,S-s)>92)continue;

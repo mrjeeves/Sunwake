@@ -200,7 +200,11 @@ function lamplight(T,screen,U,view,lens,small,stageScene){
    const id=list[i+5]<0?region.id:list[i+5];
    f.hue=(glazes[id]||glazes[0])[kind&1];
    const strength=fan?wallLight:.63+.13*U.storm.value+.52*U.night.value+(id===5?.17:0);
-   f.power=list[i+4]*ramp(reach,reach*.60,-z)*strength;
+   f.power=list[i+4]*ramp(reach,reach*.60,-z)*strength*(obj.userData.canopyWeight??1);
+   if(obj.material.uniforms?.trackPass?.value){
+    const centre=U.horizon.value;
+    f.power*=ramp(206,134,hypot(X-centre.x,Z-centre.y));
+   }
    // Ease a departing pool out of contention instead of evicting an
    // entire rank of other lights the instant it crosses a screen edge.
    f.priority=radius*f.power*(fan?.81:1)*(1-ramp(.48,1,edge/extent))/(2+sqrt(x*x+y*y+z*z));

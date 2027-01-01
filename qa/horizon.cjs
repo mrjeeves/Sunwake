@@ -36,7 +36,7 @@ function rig(){
     [4,5,9].includes(id)?{x:walk.x-21,s:walk.s-257,y:walk.y+74,heading:.08}:
     {...walk,y:walk.y+35};
    Object.assign(v,{launched:true,pilot:null,say:null,pin:null,phase:23,skyHeld:true});
-   Object.assign(e,{x,s,y,target:y,heading,course:heading,aimPitch:-.24,
+   Object.assign(e,{x,s,y,target:y,heading,course:heading,windowOrbit:0,aimPitch:-.24,
      heldPitch:-.24,look:-.24,attitude:null,viewpoint:null,speed:0,vertical:0});
    syncWilds(e);
    for(let j=0;j<140;j++){time+=.05;e.chart.update(e);r.info.reset();draw()}
@@ -89,13 +89,57 @@ function rig(){
   const east=shade(1),west=shade(-1);
   plant([front,back]);
   const dense=shade(1);
+  // Keep geometry, light and the eye fixed. Move only the pilot across
+  // each streaming boundary, measuring actual output including blending.
+  const test=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.1,20);
+  eye.position.set(0,4,8);test.background=new T.Color(0);
+  const geo=new T.PlaneGeometry(2,2);
+  for(const [name,v] of Object.entries({color:[.9,.7,.5],meadow:[.5,.6,.4],
+    climate:[30,.04,1],cut:[.5,.6,.2,.2]})){
+   geo.setAttribute(name,new T.Float32BufferAttribute([...v,...v,...v,...v],v.length));
+  }
+  const aa=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA8,gl.SAMPLES).includes(4)?
+   new T.WebGLMultisampleRenderTarget(128,128,{samples:4}):null;
+  function light(target){
+   r.info.reset();r.setRenderTarget(target);r.render(test,eye);
+   r.readRenderTargetPixels(target,0,0,128,128,pixels);
+   let sum=0;
+   for(let i=0;i<128*128*4;i+=4)sum+=pixels[i]+pixels[i+1]+pixels[i+2];
+   return sum;
+  }
+  const fades={};
+  for(const [kind,mat,limit,band] of [
+   ['isle',sky.rock,162,72],['crystal',sky.tideglass??=tideglassPaint(T,sky),153,60],
+   ['inn',sky.rock,232,72],['land',sky.terrain,370,88],
+   ['alpine',sky.alpine,162,66],['track',sky.track,206,72],
+   ...(aa?[['isleAA',sky.rock,162,72]]:[])
+  ]){
+   const obj=new T.Mesh(geo,mat);obj.position.y=4;test.add(obj);
+   const area={retreats:[],gardens:[],towns:[],isles:[],falls:[],crossings:[]};
+   if(kind.startsWith('isle'))area.isles.push({group:obj});
+   if(kind==='crystal')area.gardens.push(obj);
+   if(kind==='inn')area.retreats.push(obj);
+   U.horizon.value.set(0,0,370);
+   const target=kind==='isleAA'?aa:patch;
+   coastSamples.value=target.samples||1;
+   const full=light(target);
+   fades[kind]=[0,.001,.125,.25,.5,.75,.875,1,.5,.001,0].map(f=>{
+    const d=limit-band*f;
+    if(kind==='land'||kind==='track'||kind==='alpine')U.horizon.value.set(0,d,370);
+    else visibleCoast(area,{x:d,s:0});
+    return Math.round(1000*light(target)/full);
+   });
+   test.remove(obj);
+   if(U.canopyWeight.value!==1)throw Error('Leaked fade on '+kind);
+  }
+  coastSamples.value=1;geo.dispose();aa?.dispose();
   r.setRenderTarget(null);film.dispose();patch.dispose();
-  return {valleys,shore,pair,reversed,east,west,dense,gl:gl.getError()};
+  return {valleys,shore,pair,reversed,east,west,dense,fades,gl:gl.getError()};
  };
 }
 (async()=>{
  const html=require('../sunwake/build.cjs')
-  .replace('return {plant,seed,gather,flush,ridgeEnd,cast};','return {plant,seed,gather,flush,ridgeEnd,cast,page};')
+  .replace('return {plant,seed,gather,flush,ridgeEnd,cast,forestTime};','return {plant,seed,gather,flush,ridgeEnd,cast,forestTime,page};')
   .replace('return {resize,draw,locate};','return {resize,draw,locate,scene,renderer,camera,sky,U};')
   .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
  const b=await chromium.launch({channel:'chrome',headless:true});
@@ -110,6 +154,11 @@ function rig(){
   const result=await page.evaluate(zones=>horizon(zones),zones);
   console.log(result);
   assert.deepEqual(errors,[]);assert.equal(result.gl,0);
+  for(const [kind,samples] of Object.entries(result.fades)){
+   const expected=[0,0,43,156,500,844,957,1000,500,0,0];
+   samples.forEach((v,i)=>assert(Math.abs(v-expected[i])<=6,kind+' at step '+i+' gave '+v));
+   assert.equal(samples[4],samples[8],kind+' changed on the return trip');
+  }
   for(const name of ['shore','pair','reversed']){
    assert(result[name].total>1000,name+' never changed');
    assert.equal(result[name].large,0,name+' popped');

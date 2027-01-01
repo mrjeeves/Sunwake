@@ -747,7 +747,7 @@ function shopPaint(T,U,common){
  }
  k.restore();
  const art=new T.CanvasTexture(page);art.anisotropy=4;
- const material=new T.ShaderMaterial({uniforms:{...U,art:{value:art}},side:T.DoubleSide,vertexColors:true,
+ const material=new T.ShaderMaterial({uniforms:{...U,art:{value:art}},side:T.DoubleSide,vertexColors:true,alphaToCoverage:true,
   vertexShader:`
    attribute vec2 site;varying vec2 siteData;
    varying vec3 P,N,tint;varying vec2 st;
@@ -756,10 +756,11 @@ function shopPaint(T,U,common){
     tint=color;st=uv;P=(modelMatrix*vec4(position,1.)).xyz;
     N=normalize(mat3(modelMatrix)*normal);
     gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
-   }`,fragmentShader:common+paintGLSL+roofWearGLSL+`
+   }`,fragmentShader:common+paintGLSL+roofWearGLSL+coastGLSL+`
    uniform sampler2D art;
    varying vec3 P,N,tint;varying vec2 st;
    void main(){
+    float coverage=coastCoverage(canopyWeight);
     vec3 eye=normalize(cameraPosition-P),normal=normalize(N)*sign(dot(N,eye));
     float d=length(cameraPosition-P);
     float sun=max(0.,dot(normal,sunDir));
@@ -787,7 +788,7 @@ function shopPaint(T,U,common){
     }
     float air=1.-exp(-max(0.,d-9.)*(.0061+.005*storm));
     vec3 haze=mix(vec3(.46,.53,.71),mist(),.41+.59*smoothstep(68.,204.,d));
-    gl_FragColor=vec4(mix(col,haze,air),1.);
+    gl_FragColor=vec4(mix(col,haze,air),coverage);
    }`});
  material.defaultAttributeValues.site=[0,0];
  return material;

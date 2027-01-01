@@ -17,7 +17,7 @@ function* cataracts(T,light,book,coast,isles){
    }`,
   fragmentShader:`
    varying vec2 st;varying float dist,seed,source;
-   uniform sampler2D grain;uniform float night,clock;
+   uniform sampler2D grain;uniform float night,clock,canopyWeight;
    float rng(vec2 p){return texture2D(grain,p/256.).g;}
    void main(){
     float y=max(0.,st.y), f=st.y-.446*clock+seed*3.71;
@@ -36,7 +36,7 @@ function* cataracts(T,light,book,coast,isles){
     colour=mix(colour,vec3(.951,.99,1.),.96*froth+.04*crest);
     colour*=mix(vec3(1.),vec3(.402,.681,1.),night);
     float fog=smoothstep(68.,193.,dist);
-    gl_FragColor=vec4(colour,(1.-fog)*edge*(.39+.25*silk+.32*froth));
+    gl_FragColor=vec4(colour,canopyWeight*(1.-fog)*edge*(.39+.25*silk+.32*froth));
    }`});
  // Legacy falls begin at the lip and have no upstream channel.
  current.defaultAttributeValues={...current.defaultAttributeValues,head:[1.4]};
@@ -52,10 +52,10 @@ function* cataracts(T,light,book,coast,isles){
     opacity=sin(t*3.14159)*(1.-smoothstep(23.,89.,-v.z));
    }`,
   fragmentShader:`
-   varying float opacity;
+   varying float opacity;uniform float canopyWeight;
    void main(){
     float a=1.-smoothstep(.01,.5,length(gl_PointCoord-.5));
-    gl_FragColor=vec4(.837,.955,1.,a*a*opacity*.52);
+    gl_FragColor=vec4(.837,.955,1.,a*a*opacity*.52*canopyWeight);
    }`});
  if(coast)for(const [i,site] of coast.islands.entries())if(site.brook){
   islandSpring(T,light,coast,i,isles[i],current,spray);

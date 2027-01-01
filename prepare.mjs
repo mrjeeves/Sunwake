@@ -47,7 +47,7 @@ const raw = 'https://raw.githubusercontent.com/mrjeeves/Sunwake/' + tag + '/';
 const releases = 'https://github.com/mrjeeves/Sunwake/releases';
 const metadata = {
   id: app.id, name: app.name, version: app.version,
-  description: 'Fly a paper glider through ten magical regions, deliver letters and explore with friends.',
+  description: 'Fold into a paper plane for your first delivery to Tansy, then explore ten regions solo or with up to five friends.',
   url: raw + file, bytes: data.length, sha256: sha256(data),
   icon: raw + 'icon.png', multiplayer, players, dropIn,
   release: releases + '/tag/' + tag,

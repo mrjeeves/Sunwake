@@ -564,14 +564,14 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
        gl_Position=projectionMatrix*p;
       }`,
      fragmentShader:`
-      varying vec2 delta;varying float dist;uniform float clock;
+      varying vec2 delta;varying float dist;uniform float clock,canopyWeight;
       void main(){
        float r=length(delta);
        float pulse=.81+.16*sin(clock*2.39);
        float streak=exp(-min(abs(delta.x),abs(delta.y))*168.)*exp(-r*12.);
        float bloom=(1.-smoothstep(.02,.5,r))*exp(-r*5.);
        vec3 a=vec3(1.,.603,.227)*bloom*pulse+vec3(1.,.95,.66)*streak*1.71;
-       gl_FragColor=vec4(a,1.-smoothstep(61.,125.,dist));
+       gl_FragColor=vec4(a,canopyWeight*(1.-smoothstep(61.,125.,dist)));
       }`}));
     lamp.position.set(0,y+4.55,.74);group.add(lamp);
     b.ember(0,y+4.55,.78,6.12,1.37);
@@ -674,6 +674,12 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
   // Leave sightlines to the enamel blades. Ground flowers can still
   // grow around the foot of the post.
   for(const {x,s} of streetDirectory(coast).posts)coast.landmarkClearings.push({x,s,radius:4.5});
+  // Give the view down a signed drive enough width for the whole board.
+  // Keep the planted garden trees and low cover on either side.
+  for(const [x,s,,,kind,X,S] of postRoads[coast.id].lots){
+   if(kind==='shop'||kind==='estate')
+    coast.landmarkClearings.push({x:mix(x,X,.69),s:mix(s,S,.69),radius:7.4});
+  }
   coast.landingClearings=landings;
   for(const plot of lanternBanks(T,light,coast,family.sites)){family.gardens.push(plot);yield}
   for(const a of coast.hollows){

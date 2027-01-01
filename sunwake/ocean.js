@@ -31,6 +31,9 @@ function seaLight(T,camera){
    salute:{value:0},focusTea:{value:0},ratio:{value:1},haze:{value:0},palette:{value:new T.Color(0xff896f)},skySun:{value:new T.Vector4()},skyMoon:{value:new T.Vector4()},shadowFade:{value:1},
    skies:{value:0},gust:{value:0},chill:{value:0},storm:{value:0},shelf:{value:new T.Vector4()},glitter:{value:0},whiten:{value:0}};
  U.canopyWeight={value:1};
+ U.coastSamples=coastSamples;
+ U.horizon={value:new T.Vector3(0,0,370)};
+ U.trackPass={value:0};
  U.windFront={value:new T.Vector4()};
  U.windTrain={value:new T.Vector4()};
  U.wish={value:new T.Vector4(0,0,0,-1)};
@@ -642,7 +645,7 @@ function seaLight(T,camera){
  // the world sun and the shadows of the valley, never the cliff strata.
  function enamel(){
   const mat=new T.ShaderMaterial({
-   uniforms:U,vertexColors:true,side:T.DoubleSide,
+   uniforms:U,vertexColors:true,side:T.DoubleSide,alphaToCoverage:true,
    vertexShader:`
     attribute float masonry;attribute vec4 bevel;
     uniform float clock,salute,focusTea;
@@ -667,9 +670,10 @@ function seaLight(T,camera){
      if(masonry==48.)inlay.xy=position.xz-vec2(-1.25375,.68176);
      gl_Position=projectionMatrix*modelViewMatrix*vec4(local,1.);
     }`,
-   fragmentShader:common+paintGLSL+finishGLSL+`
+   fragmentShader:common+paintGLSL+finishGLSL+coastGLSL+`
     varying vec3 pigment,local,N,P,inlay;varying vec4 border;
     void main(){
+     float coverage=coastCoverage(canopyWeight);
      vec3 eye=cameraPosition-P;
      float d=length(eye);eye=normalize(eye);
      vec3 normal=normalize(N)*sign(dot(N,eye));
@@ -774,14 +778,14 @@ function seaLight(T,camera){
      col+=wishLight(P);
      float air=1.-exp(-max(0.,d-9.)*(.0061+.004*storm));
      vec3 fade=mix(vec3(.46,.53,.71),mist(),.42+.58*smoothstep(64.,207.,d));
-     gl_FragColor=vec4(mix(col,fade,mix(air,1.,smoothstep(162.,208.,d))),1.);
+     gl_FragColor=vec4(mix(col,fade,mix(air,1.,smoothstep(162.,208.,d))),coverage);
     }`
   });
   mat.defaultAttributeValues={...mat.defaultAttributeValues,masonry:[0],bevel:[0,0,0,0]};
   return mat;
  }
  function material(unlit=false,alpine=false){
-  const paint=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:U,vertexShader:common+`
+  const paint=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,alphaToCoverage:true,uniforms:U,vertexShader:common+`
    uniform float rasterHeight;
    ${unlit?'uniform float paperDistance;':''}
    attribute float masonry;varying vec3 masonryCoord;
@@ -807,9 +811,6 @@ function seaLight(T,camera){
     // The Swoop projection moves the paper along each view ray. Shade
     // the foil, folds and shadows at their original physical distance.
     ${unlit?'if(masonry<-.5)wp.xyz=mix(cameraPosition,wp.xyz,paperDistance);':''}
-    ${alpine?`float reach=distance(cameraPosition.xz,wp.xz);
-    if(masonry>1.5&&masonry<2.5)wp.y-=1.1+38.*(1.-smoothstep(134.,181.,reach));
-    else wp.y-=50.*smoothstep(162.,187.,reach);`:''}
     vec3 norm=normalize(mat3(modelMatrix)*normal);
     // Mirrored stalls share the same sun-facing side of the cloth.
     if(masonry==96.&&norm.y<0.)norm=-norm;
@@ -855,9 +856,10 @@ function seaLight(T,camera){
      paintKind=19.;
     }`:''}
     gl_Position=projectionMatrix*view;
-   }`,fragmentShader:common+paintGLSL+finishGLSL+barkGLSL+roofWearGLSL+`
+   }`,fragmentShader:common+paintGLSL+finishGLSL+barkGLSL+roofWearGLSL+coastGLSL+`
+    uniform vec3 horizon;
+    uniform float trackPass;
     uniform vec4 cars[3];
-    uniform float canopyWeight;
     varying vec3 colour,positionW,normalW,masonryCoord;varying float paintKind;
     varying vec4 roundover;
     // Coverage of a painted stripe inside one pixel. Integrate both
@@ -973,12 +975,19 @@ function seaLight(T,camera){
     }
     void main(){
      if(cameraPosition.y<0.&&positionW.y<-.025)discard;
-     if(paintKind>8.5&&paintKind<9.5){
-      if(hidesPilot(positionW,gl_FragCoord.xy))discard;
-      // Opaque bark shares a batch with stone and lanterns. Thin only
-      // the wood, under its own crown, with a fixed screen-space pattern.
-      if(canopyWeight<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=canopyWeight)discard;
-     }
+     float visibility=canopyWeight;
+     ${alpine?`// Stable roots, rocks, cacti and mushroom caps. Finish
+     // well before the nearest point of their plot can be unloaded.
+     float reach=distance(horizon.xy,positionW.xz);
+     visibility*=1.-smoothstep(96.,162.,reach);`:unlit?'':`
+     // Adjacent 64-unit trestles must meet at exactly the same opacity.
+     // Finish before the closest end of a span can be streamed out.
+     if(trackPass>0.){
+      float reach=distance(horizon.xy,positionW.xz);
+      visibility*=1.-smoothstep(134.,206.,reach);
+     }`}
+     float coverage=coastCoverage(visibility);
+     if(paintKind>8.5&&paintKind<9.5&&hidesPilot(positionW,gl_FragCoord.xy))discard;
      vec3 col=colour;
      float d=distance(positionW,cameraPosition);
      if(${unlit?'true':'false'}){
@@ -1646,12 +1655,13 @@ function seaLight(T,camera){
       col=mix(col,fire,.88*lantern);
      }`:''}
      col=mix(col,col*vec3(.706,.779,.994)+vec3(.044,.064,.129),storm*.652);
-     gl_FragColor=vec4(col,1.);
+     gl_FragColor=vec4(col,coverage);
     }
    `});
-  paint.userData.timberFade=!unlit&&!alpine;
   paint.defaultAttributeValues={...paint.defaultAttributeValues,masonry:[0],bevel:[0,0,0,0],site:[0,0]};
   return paint;
  }
- return {common,U,survey,sea,swimmers,drawPool,skyDome,enamel:enamel(),shop:shopPaint(T,U,common),rock:material(),terrain:reliefPaint(T,U,common),alpine:material(false,true),bright:material(true),foliage:foliagePaint(T,U,common)};
+ // Same program and texture uniforms as rock, with a continuous rail fade.
+ const track=material();track.uniforms={...U,trackPass:{value:1}};
+ return {common,U,survey,sea,swimmers,drawPool,skyDome,enamel:enamel(),shop:shopPaint(T,U,common),rock:material(),track,terrain:reliefPaint(T,U,common),alpine:material(false,true),bright:material(true),foliage:foliagePaint(T,U,common)};
 }

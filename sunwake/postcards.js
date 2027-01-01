@@ -68,8 +68,16 @@ function magicMail(T,sky,scene){
    v.ferryGuest=null;
    for(const [j,[x,s]] of wonderSurvey[id].entries()){
     const d=hypot(x-e.x,s-e.s);
-    if(d>(j===0&&!id?350:j?192:246))continue;
-    const key=id*10+j;keep.add(key);
+    const limit=j===0&&!id?350:j?192:246;
+    const key=id*10+j;
+    // Retain a hidden landmark for a short turn back across the edge.
+    // A large build (especially the castle) should not repeat each frame.
+    if(d>=limit){
+     const previous=published.get(key);
+     if(previous&&d<limit+24){previous.group.visible=false;keep.add(key)}
+     continue;
+    }
+    keep.add(key);
     if(!published.has(key)){
      const K=cityWorks(T,sky,id,j);
      buildWonder(K,gazette[id][j][1]);
@@ -79,7 +87,9 @@ function magicMail(T,sky,scene){
      el.group.scale.setScalar(!j&&id?1.55:1);
      scene.add(el.group);published.set(key,el);
     }
-    const obj=published.get(key),near=d<(j||id?69:145);
+    const obj=published.get(key),mirror=j||id?69:145,near=d<mirror;
+    obj.group.visible=true;
+    blendScenery(obj.group,ramp(limit,limit-(j?72:id?90:108),d),near?ramp(mirror,mirror-28,d):1);
     if(obj.near!==near){
      obj.near=near;
      obj.group.traverse(m=>{if(m.isMesh&&!m.userData.noMirror&&!m.material.userData.foliage){
@@ -104,6 +114,7 @@ function magicMail(T,sky,scene){
     if(d>80)continue;
     if(!letters[count]){const obj=postcard.clone();letters.push(obj);scene.add(obj)}
     const m=letters[count++];m.visible=true;
+    blendScenery(m,ramp(80,53,d));
     m.position.set(p.x,p.y+.22*sin(t*2+p.x),-p.s);
     m.rotation.set(.11,atan2(e.x-p.x,p.s-e.s),.093*sin(t*2+p.s));
    }

@@ -104,44 +104,83 @@ function placeBay(family,coast){
  }
 
 }
-// The scenery cull is per landmark. Fade its crowns in the last stretch
-// before that switch, including the detailed sprays of very wide groves.
-// Cache mesh references outside userData so clones never retain the originals.
-const coastCrowns=new WeakMap();
+// A landmark keeps a single coverage value across the solid silhouette,
+// separate glass, foliage, animated pieces and lights. Shared materials
+// must return to full strength even if the next draw has no fade at all.
+const coastBatches=new WeakMap();
 function coastWeight(mesh,weight){
  const mat=mesh.material;
  mat.uniforms.canopyWeight.value=weight;
  mat.uniformsNeedUpdate=true;
 }
-function blendCoastCrowns(obj,weight){
- let crowns=coastCrowns.get(obj);
- if(!crowns){
-  if(weight===1)return;
-  crowns=[];
+function setCoastWeight(renderer,scene,camera){
+ const weight=camera?.layers.mask===(1<<2)?this.userData.mirrorWeight:this.userData.canopyWeight;
+ if(weight<1)coastWeight(this,weight);
+}
+function restoreCoastWeight(){
+ if(this.material.uniforms.canopyWeight.value!==1)coastWeight(this,1);
+}
+function blendScenery(obj,weight,reflection=1){
+ let parts=coastBatches.get(obj);
+ if(!parts){
+  if(weight===1&&reflection===1)return;
+  parts=[];
   obj.traverse(m=>{
-   const kind=m.material?.userData;
-   if(kind?.foliage||m.geometry?.attributes.branchTier||kind?.timberFade&&m.geometry.attributes.masonry?.array.includes(9)){
-    crowns.push(m);
-    // Shared with streamed forests. Restore the default after each draw.
-    m.onBeforeRender=()=>{if(m.userData.canopyWeight<1)coastWeight(m,m.userData.canopyWeight)};
-    m.onAfterRender=()=>{if(m.userData.canopyWeight<1)coastWeight(m,1)};
-   }
+   if(!m.material?.uniforms?.canopyWeight)return;
+   parts.push(m);
+   // The locomotive plume already binds per-engine speed at draw time.
+   if(Object.hasOwn(m,'onBeforeRender')){
+    const before=m.onBeforeRender;
+    m.onBeforeRender=function(...args){before.apply(this,args);setCoastWeight.apply(this,args)};
+   }else m.onBeforeRender=setCoastWeight;
+   m.onAfterRender=restoreCoastWeight;
   });
-  coastCrowns.set(obj,crowns);
+  coastBatches.set(obj,parts);
  }
- if(crowns.weight===weight)return;
- crowns.weight=weight;
- for(const m of crowns)m.userData.canopyWeight=weight;
+ if(parts.weight===weight&&parts.reflection===reflection)return;
+ parts.weight=weight;parts.reflection=reflection;
+ for(const m of parts){
+  m.userData.canopyWeight=weight;
+  m.userData.mirrorWeight=min(weight,reflection);
+ }
+}
+// Share a coverage mask across every layer of a building. Each covered
+// sample keeps its own solid depth, so the rooms never show through the
+// facade. Only the fractional sample needs a stable screen-space pattern.
+const coastSamples={value:1};
+const coastGLSL=`
+ uniform float canopyWeight,coastSamples;
+ float coastCoverage(float weight){
+  if(weight>=1.)return 1.;
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float count=floor(weight*coastSamples+noise);
+  if(count<1.)discard;
+  return count/coastSamples;
+ }
+`;
+function placardPaint(T,map){
+ const mat=new T.ShaderMaterial({
+  uniforms:{art:{value:map},canopyWeight:{value:1},coastSamples},alphaToCoverage:true,
+  vertexShader:`varying vec2 st;
+   void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:coastGLSL+`uniform sampler2D art;varying vec2 st;
+   void main(){gl_FragColor=vec4(texture2D(art,st).rgb,coastCoverage(canopyWeight));}`
+ });
+ mat.map=map;mat.userData.placards=true;
+ return mat;
 }
 function visibleCoast(family,f){
- const close=(obj,limit)=>{
+ const close=(obj,limit,band=72)=>{
   const dx=obj.position.x-f.x,ds=obj.position.z+f.s;
   const d=dx*dx+ds*ds;
   obj.visible=d<limit*limit;
-  if(obj.visible)blendCoastCrowns(obj,ramp(limit,limit-54,sqrt(d)));
   // The sea carries only a faint, broken reflection. Reserve the mirror
   // pass for near silhouettes and keep the main scene fully detailed.
-  const near=d<min(85,limit-99)**2;
+  const reach=min(85,limit-99),near=d<reach*reach;
+  if(obj.visible){
+   const dist=sqrt(d);
+   blendScenery(obj,ramp(limit,limit-band,dist),near?ramp(reach,reach-28,dist):1);
+  }
   if(near!==obj.userData.reflected){
    obj.userData.reflected=near;
    obj.traverse(m=>{
@@ -151,8 +190,8 @@ function visibleCoast(family,f){
   }
  };
  for(const a of family.retreats)close(a,232);
- for(const a of family.gardens)close(a,a.userData.river?286:153);
- for(const town of family.towns)close(town,300);
+ for(const a of family.gardens)if(a.userData.river)close(a,286,54);else close(a,153,60);
+ for(const town of family.towns)close(town,300,94);
  for(const a of family.isles)close(a.group,162);
  for(const obj of family.falls)close(obj,214);
  for(const obj of family.crossings)close(obj,196);

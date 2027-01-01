@@ -16,6 +16,7 @@ node qa/companions.cjs
 node qa/habitats.cjs
 node qa/crossings.cjs
 node qa/mills.cjs
+node qa/wheels.cjs
 node qa/platform.cjs
 node qa/edges.cjs
 node qa/horizon.cjs

@@ -417,7 +417,9 @@ function highlands(T,sky,group,id){
   geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
   geo.setAttribute('garden',new T.BufferAttribute(new Uint8Array(ids),1));
   const mesh=new T.Mesh(geo,sky.terrain);
-  mesh.renderOrder=.5;
+  // Water and sky are the backdrop for the distant fade. Keep both
+  // surveys ahead of the blended ridge forest (.8).
+  mesh.renderOrder=.75;
   const keys=quarters.map((_,q)=>(2*i+(q>>1))+','+(2*j+(q&1)));
   return {mesh,keys,quarters,land:[],mask:15};
  }
@@ -874,7 +876,7 @@ function highlands(T,sky,group,id){
   geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
   geo.setAttribute('garden',new T.BufferAttribute(new Uint8Array(gardens),1));
   const mesh=new T.Mesh(geo,sky.terrain);
-  if(landOnly){mesh.renderOrder=.5;return mesh}
+  if(landOnly){mesh.renderOrder=.75;return mesh}
   if(seedBank.length)geo.sprouts={cells:new Float32Array(seedBank),moisture:new Uint8Array(moisture)};
   let wood=null,limbs=null,crowns=null;
   if(planted){
@@ -928,8 +930,8 @@ function highlands(T,sky,group,id){
   const dx=max(0,abs(x-X)-size*.5),dz=max(0,abs(s-S)-size*.5);
   const d=dx*dx+dz*dz;
   if(d<86*86)tile.mesh.layers.enable(2);else tile.mesh.layers.disable(2);
-  const reach=151-16*sky.quality;
-  if(tile.wood)tile.wood.visible=d<reach*reach;
+  // Match the alpine shader's 162-unit edge plus the streaming margin.
+  if(tile.wood)tile.wood.visible=d<186**2;
   const {limbs,crowns}=tile;
   if(limbs){
    const {geometry:geo,userData:runs}=limbs;
@@ -991,7 +993,7 @@ function highlands(T,sky,group,id){
   const now=sky.ridges.forestTime.value;
   for(let i=arriving.length-1;i>=0;i--){
    const tile=arriving[i],weight=ramp(0,2,now-tile.plantedAt);
-   blendCoastCrowns(tile.mesh,weight);
+   for(const part of tile.mesh.children)blendScenery(part,weight);
    if(weight===1)arriving.splice(i,1);
   }
   if(!waiting.length){apron.value=0;return}
@@ -1002,9 +1004,9 @@ function highlands(T,sky,group,id){
    const result=item.work.next();
    if(result.done){
     const tile=tileDetail(result.value,x,s);
-    if(tile.crowns&&sqrt(item.d)-hypot(x-lastX,s-lastS)<191){
+    if(tile.mesh.children.length&&sqrt(item.d)-hypot(x-lastX,s-lastS)<191){
      tile.plantedAt=now;
-     blendCoastCrowns(tile.mesh,0);
+     for(const part of tile.mesh.children)blendScenery(part,0);
      arriving.push(tile);
     }
     group.add(tile.mesh);tiles.set(item.key,tile);waiting.pop();
@@ -1016,10 +1018,15 @@ function highlands(T,sky,group,id){
  }
  function update(x,s){
   fleet.draw(x,s);
-  lights.visible=abs(edgeDistance(x,s))<133;
+  const rim=abs(edgeDistance(x,s));
+  lights.visible=rim<133;
+  if(lights.visible)blendScenery(lights,ramp(133,82,rim));
   const target=horizonRadius(),step=20*clamp(time-lastTime,0,.05);
   lastTime=time;
   ridgeEnd.value=lastRange?clamp(target-margin,ridgeEnd.value-step,ridgeEnd.value+step):target-margin;
+  // Keep the camera boom, camera turns and the 13-unit update stride
+  // out of the distance calculation. All quarters use the pilot's centre.
+  sky.terrain.uniforms.horizon.value.set(x,-s,ridgeEnd.value);
   const range=ridgeEnd.value>target-margin?lastRange:target;
   if(hypot(x-lastX,s-lastS)<13&&lastQuality===sky.quality&&lastRange===range){
    const pending=waiting.length;

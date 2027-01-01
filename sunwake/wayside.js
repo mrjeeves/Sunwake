@@ -20,58 +20,101 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
   trim.brass(x,y-.995*s,z,.26*s,.34*s,.11*s,red,9);
   lit.brass(x,y-1.28*s,z,.053*s,.029*s,.33*s,gold,6);
  }
- // Rippled, overlapping courses of glazed tiles, carved verge boards
- // and a cutout barge truss on both faces.
+ // The lantern hall and both lodges share one section. Land a course
+ // exactly on the wall plate and turn up only the projecting verge.
  function roof(x,z,y,w,l,rise,hue){
-  shell?.roof(x,z,w,l,y,q=>rise*(1-q)+.22);
+  const hall=x===0,A=w+1.28,B=l+1.16,n=Math.ceil((w+1)*1.4);
+  const profile=u=>rise*(1-u)+.53*u**4;
+  const seat=i=>i===n?A:w*i/(n-1);
+  const at=(u,v,h=0)=>[x+u,y+profile(abs(u)/A)+.33*max(0,(abs(v)-l)/1.16)+h,z+v];
+  shell?.roof(x,z,w,l,y,q=>profile(w*q/A)+.23);
+  const plaster=hall?white:x>0?wall:'#f4b576',paint=hall?jade:red;
+  // Broad, closed lintel bridges the rounded corners of the top floor.
+  trim.masonry(19);
+  box(x,y-.17,z,2*w+.52,.41,2*l+.52,oak,'both');
+  box(x,y+.19,z,2*w+.61,.087,2*l+.61,paint,'both');
   for(const d of [-1,1]){
-   const face=z+d*l;
-   b.tri([x-w,y,face],[x+w,y,face],[x,y+rise,face],white);
-   for(const f of [-1,1]){
-    for(let i=1;i<=3;i++){
-     const u=i/4;
-     box(x+f*w*u,y,face+d*.07,.17,(1-u)*rise,.23,beam);
-    }
-   }
-   moulding(trim,[-1,0,1].map(f=>[x+f*w*.83,y+(f?.1:rise*.71),face+d*.18]),2,.16,red);
-   // The king post straddles the gable rather than sharing its plane.
-   box(x-.02,y,face+d*.116,.27,rise,.328,oak);
-   box(x,y-.14,face+d*.11,w*2+.28,.37,.36,oak);
-   if(w>5){
-    const R=min(1.16,rise*.237);
-    for(let i=0;i<24;i++){
-     const p=(n,k)=>[x+R*k*cos(n*TAU/24),y+rise*.41+R*k*sin(n*TAU/24),face+d*.35];
-     lit.tri(p(0,0),p(i,.87),p(i+1,.87),i%4?light:'#ff9a44');
-     trim.quad(p(i,.87),p(i,1.07),p(i+1,1.07),p(i+1,.87),oak);
-    }
-    rod([x,y+rise*.41-R*.9,face+d*.35],[x,y+rise*.41+R*.9,face+d*.35],.095,beam);
-    rod([x-R*.9,y+rise*.41,face+d*.35],[x+R*.9,y+rise*.41,face+d*.35],.071,beam);
-   }
-   const count=Math.ceil((w+1)*1.4);
-   const point=(u,v,h)=>[x+d*u*(w+1.28),y+rise*(1-u)+.53*u**4+.33*v**6+h,z+(l+1.16)*v];
-   for(let i=0;i<count;i++){
-    const u=i/count,U=(i+1)/count;
+   const end=d*l,front=(u,h,t=0)=>[x+u,y+h,z+end+d*t];
+   // Finish the inner roof at its flashing against the hall. An
+   // overhang here would project into the neighbouring guest room.
+   const courses=x*d<0?n-1:n;
+   // Plaster returns at both eaves. Board the soffit all the way to
+   // the fascia, including the two lifted corners at either end.
+   b.masonry(hall?11:12);
+   b.quad([x+d*w,y,z-l],[x+d*w,y,z+l],at(d*w,l),at(d*w,-l),plaster);
+   for(let i=0;i<courses;i++){
+    const u=d*seat(i),U=d*seat(i+1);
+    if(i<n-1)for(const v of [-l,l])
+     b.quad([x+u,y,z+v],[x+U,y,z+v],at(U,v),at(u,v),plaster);
+    const along=j=>j===0?-B:j===12?B:(j-6)*l/5;
     for(let j=0;j<12;j++){
-     const v=j/6-1,V=v+1/6;
-     const shade=r();
-     const a=(j%4)/4,f=(i%4)/4;
-     b.inlay(point(u,v,.26),point(u,V,.26),point(U,V,.2),point(U,v,.2),hue==='#ae4236'?10:14,a,f,a+.25,f+.25,shade<.28?'#d3ddeb':'#ffffff');
-     b.quad(point(U,v,.2),point(U,v,.265),point(U,V,.265),point(U,V,.2),oak);
+     const v=along(j),V=along(j+1),a=j%4/4,f=i%4/4;
+     b.inlay(at(u,v,.23),at(u,V,.23),at(U,V,.23),at(U,v,.23),hue==='#ae4236'?10:14,
+      a,f,a+.25,f+.25,r()<.28?'#d3ddeb':'#ffffff');
+    }
+    for(const [v,V] of [[-B,-l],[-l,l],[l,B]]){
+     trim.quad(at(u,v),at(U,v),at(U,V),at(u,V),beam);
+     if(i===courses-1){
+      trim.quad(at(U,v),at(U,v,.23),at(U,V,.23),at(U,V),oak);
+      rod(at(U,v,.075),at(U,V,.075),.34,oak);
+     }
+    }
+    for(const v of [-B,B])trim.quad(at(u,v),at(u,v,.23),at(U,v,.23),at(U,v),oak);
+   }
+   b.masonry(0);
+   const rake=(m,v,h)=>{
+    const row=[];
+    for(let j=-m;j<=m;j++)if(abs(j)<n||j*x>=0)row.push(at(Math.sign(j)*seat(abs(j)),v,h));
+    return row;
+   };
+   moulding(trim,rake(n-1,end+d*.06,-.112),2,.27,oak);
+   moulding(trim,rake(n,d*B,.06),2,.43,oak);
+   // The narrow gilt bead sits proud of the board on both facades.
+   const bead=rake(n,d*B,.11);
+   for(const p of bead)p[2]+=d*.22;
+   moulding(trim,bead,2,.082,gold);
+   rod(at(0,end,.25),at(0,d*B,.25),.52,red);
+   for(const k of [-1,1]){
+    // Paired curved braces spring from the plate. End the uprights
+    // within the rake so no timber pokes through the shingles.
+    for(const a of [.34,.75,1]){
+     const u=k*w*a;
+     box(x+u,y+.24,z+end+d*.08,.225,profile(abs(u)/A)-.34,.24,beam);
+    }
+    const bow=Array.from({length:7},(_,i)=>{
+     const t=i/6;
+     return front(k*w*(.32+.63*t),.28+rise*.43*(1-t)**1.75,.172);
+    });
+    moulding(trim,bow,2,.215,paint);
+    if(k*x>=0)rod(front(k*w,.42,.09),at(k*(A-.19),end,.01),.215,oak);
+    rod(front(k*w,.42,.09),at(k*w,d*(B-.16)),.215,oak);
+    for(const a of [.34,.75,1]){
+     const u=k*w*a;
+     trim.quad(front(u-.139,.48,.215),front(u,.669,.215),front(u+.139,.48,.215),front(u,.291,.215),gold);
     }
    }
-   // Each verge board runs over the ridge and back down in one piece.
-   if(d>0)for(const k of [-1,1])for(const [height,size,tint] of [[.06,.43,oak],[.294,.095,gold]]){
-    const edge=Array.from({length:count*2+1},(_,i)=>{
-     const u=(i-count)/count,p=point(abs(u),k,height);
-     p[0]=x+u*(w+1.28);return p;
-    });
-    moulding(trim,edge,2,size,tint);
+   const R=hall?1.88:1.42,c=rise*.445;
+   box(x,y+.27,z+end+d*.087,.29,rise-.41,.247,oak);
+   // Recessed honey glass, six petals, a brass reveal and a deep
+   // oak surround. The centre borrows the compass from the inn sign.
+   const p=(i,k,t)=>front(R*k*sin(i*PI/18),c+R*k*cos(i*PI/18),t);
+   for(let i=0;i<36;i++){
+    const ring=(a,b,t,T,col)=>trim.quad(p(i,a,t),p(i,b,T),p(i+1,b,T),p(i+1,a,t),col);
+    ring(1,1,.005,.38,oak);ring(1,.85,.38,.41,beam);
+    ring(.85,.8,.41,.405,gold);ring(.8,.8,.405,.24,oak);
+    lit.tri(p(0,0,.24),p(i,.8,.24),p(i+1,.8,.24),i%6===0||i%6===5?'#f8ad5d':'#ffe6a3');
+    const petal=j=>p(j,.32+.46*sin(PI*(j%6)/6),.269);
+    rod(petal(i),petal(i+1),.048,oak);
+    if(i%6===0)rod(p(i,.32,.261),p(i,.81,.261),.066,oak);
+    trim.tri(p(0,0,.295),p(i,i%3?.14:.33,.295),p(i+1,(i+1)%3?.14:.33,.295),jade);
    }
-   rod(point(1,-1,0),point(1,1,0),.36,beam);
-   trim.brass(x,y+rise+.42,z+d*(l+1.15),.24,.115,.74,gold,8);
-   courtLamp(trim,lit,x,y+rise+1.16,z+d*(l+1.15),.77,gold);
+   trim.masonry(0);
+   trim.brass(x,y+rise+.49,z+d*B,.24,.115,.67,gold,8);
+   courtLamp(trim,lit,x,y+rise+1.16,z+d*B,.77,gold);
+   trim.masonry(19);
   }
-  box(x,y+rise+.245,z,.54,.43,l*2+2.94,red);
+  box(x,y+rise+.005,z,.55,.49,l*2+.14,red,'both');
+  trim.masonry(0);
  }
  // The two flanking lodges have different eave heights. The rooms
  // behind the open doors share a floor with the reception hall.
@@ -79,7 +122,7 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
   const x=d*15,z=d*1.36,l=9,floors=d>0?3:2,H=6+4.14*floors;
   b.masonry(1);b.box(x,-1.43,z,13,2.11,18.1,rock);b.masonry(0);
   tenement(b,trim,lit,leaves,{x,y:6,z,w:12.8,l:18,h:4.14,rows:floors,front:0,shell,id:0,seed:addressSeed(0,27195,d+1),
-   oak,wall:d>0?wall:'#f4b576',trimColor:red,roof:tile,shop:1,inn:true});
+   oak,wall:d>0?wall:'#f4b576',trimColor:red,roof:tile,shop:1,inn:true,partyWall:fx=>fx===-d});
   for(let k=-1;k<=1;k++){
    casement(b,trim,lit,(u,v,t)=>[x+d*(6.31+t),v+.65,z+k*6+u],6,5.35,wall,oak,red,1,false,k?red:null,panel,12);
   }
@@ -97,9 +140,12 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
    shell?.block(x,Z,3.34,.41,4.71,6);
    lamp(x,5.55,Z+f*.69);
   }
-  roof(x,z,H,6.43,l,6.5,d>0?'#2c7183':'#ae4236');
+  roof(x,z,H,6.4,l,6.5,d>0?'#2c7183':'#ae4236');
+  trim.masonry(38);
   box(x+3.92*d,H+1.1,z-3,1.4,6.25,1.48,rock);
+  box(x+3.92*d,H+6.86,z-3,1.58,.39,1.66,'#a36255');
   box(x+3.92*d,H+7.24,z-3,1.77,.35,1.83,red);
+  trim.masonry(0);
   g.add(chimney(T,sky,x+3.92*d,H+7.59,z-3));
   // Beds, quilt, pillow, reading lamp and woven mat.
   for(const f of [-1,1]){
@@ -155,22 +201,27 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
   const p=(n,x)=>[x,8.1+2.35*(1-n/4)**2,d*(8.88+.97*n)];
   for(const a of [-9.61,9.61])moulding(trim,Array.from({length:5},(_,i)=>p(i,a)),0,.23,red);
   for(let i=0;i<4;i++){
-   trim.quad(p(i,-9.61),p(i,9.61),p(i+1,9.61),p(i+1,-9.61),tile,.86+.05*i);
+   for(let j=0;j<3;j++){
+    const a=19.22*(j/3-.5),c=19.22*((j+1)/3-.5);
+    trim.inlay(p(i,a),p(i,c),p(i+1,c),p(i+1,a),14,0,i/4,1,(i+1)/4);
+   }
    rod(p(i+1,-9.61),p(i+1,9.61),.145,i===3?gold:oak);
   }
   plaque('The Fig Tree Inn',0,7.49,d*12.87,8.88,d);
   for(const side of [-1,1]){
    const X=side*7.59;
-   rod([X-.65,20.43,9.58*d],[X+.65,20.43,9.58*d],.132,gold);
-   const p=(s,i)=>[X+s*.61,20.39-.78*i,d*(9.31+.18*sin(i*1.13))];
-   for(let j=0;j<9;j++)trim.quad(p(-1,j),p(1,j),p(1,j+1),p(-1,j+1),j===1||j===8?gold:red);
+   for(const k of [-1,1])rod([X+.52*k,20.43,9.58*d],[X+.52*k,21.04,9.19*d],.097,oak);
+   rod([X-.73,20.43,9.58*d],[X+.73,20.43,9.58*d],.132,gold);
+   const p=(s,i)=>[X+s*.61,20.39-.78*i,d*(9.58+.13*sin(i*1.13))];
+   for(let j=0;j<9;j++)trim.canvas(p(-1,j),p(1,j),p(1,j+1),p(-1,j+1),j===1||j===8?gold:red,.36,0,1,j/9,(j+1)/9);
    trim.tri(p(-1,9),p(1,9),p(0,10),gold);
    lamp(X,8.16,11.39*d,1.54);
   }
  }
  b.box(0,7.65,0,17.22,.87,18.01,red,'open');
  tenement(b,trim,lit,leaves,{x:0,y:8.52,z:0,w:17.19,l:18,h:4.22,rows:3,front:0,shell,id:0,
-  seed:addressSeed(0,27195,1),oak,wall:white,trimColor:red,roof:tile,shop:0,inn:true});
+  seed:addressSeed(0,27195,1),oak,wall:white,trimColor:red,roof:tile,shop:0,inn:true,
+  partyWall:(fx,j)=>fx<0?j<2:fx>0});
  box(0,7.46,0,17.18,.19,18.24,oak);
  // An actual underside, with exposed ceiling joists.
  trim.quad([-8.58,7.45,-9],[8.58,7.45,-9],[8.58,7.45,9],[-8.58,7.45,9],beam);
@@ -178,7 +229,7 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
   box(0,7.08,j*2.55,17.24,.39,.26,oak);
   if(j%2===0)for(const d of [-1,1])lamp(d*4,7.08,j*2.55,1.34);
  }
- roof(0,0,21.18,8.68,9.38,7.8,tile);
+ roof(0,0,21.18,17.19/2,9,7.8,tile);
  // Lantern belvedere, copper cap and brass weather vane.
  trim.ceramic(0,26,0,3.25,3.19,3.98,red,8);
  trim.post(0,29.96,0,3.62,3.67,.4,oak,8);

@@ -34,7 +34,7 @@ function roadsideLot(T,sky,id,i){
   b.hood(x,h+.016,z,.41*scale,.13*scale,.24*scale,tile,8);
   b.brass(x,h-.63*scale,z,.09*scale,.28*scale,.14*scale,oak,8);
  }
- function roof(x,y,z,A,B,R){
+ function roof(x,y,z,A,B,R,board=false){
   // Wall, tile and soffit are cut from the same bent section. Only the
   // projecting verge rises at the ends. Both walls meet a sampled rib.
   const w=A+.94,seat=A/w,courses=6;
@@ -94,8 +94,10 @@ function roadsideLot(T,sky,id,i){
    }
    b.masonry(0);
   }
-  b.block(19,x-.02,y+R+.06,z,.44,.38,2*B+2.59,tile);
-  for(const d of [-1,1])b.brass(x,y+R+.23,z+d*(B+1.13),.23,.05,.81,gold,8);
+  const ridge=B+1.295;
+  b.block(19,x-.02,y+R+.06,z,.44,.38,2*ridge,tile);
+  for(const d of [-1,1])if(!board||d<0)b.brass(x,y+R+.23,z+d*(B+1.13),.23,.05,.81,gold,8);
+  return z+ridge;
  }
  b.block(38,0,-2.6,0,A*2+.47,2.96,B*2+.34,stone);
  b.block(19,0,.36,0,A*2+.23,.16,B*2+.27,'#b27851');
@@ -162,20 +164,35 @@ function roadsideLot(T,sky,id,i){
  b.block(38,A*.61,top+.6,-1.92,1.36,4.78,1.13,stone);
  b.coping(A*.61,top+5.31,-1.92,1.66,.29,1.44,wood);
  for(const d of [-1,1])b.ceramic(A*.61+d*.33,top+5.59,-1.92,.22,.31,.66,accent,8);
+ // Mount the enamel on the outer lip of the shelter. The width sets
+ // both the lettering height and the cut of the timber frame.
+ function nameboard(back,sill,w,tint){
+  const half=signHalfHeight(w),h=sill+.09+half,top=h+half+.09,z=back+.12;
+  b.block(19,0,sill,z,w+.22,top-sill,.24,wood,'open');
+  b.block(89,0,top,z,w+.31,.044,.283,gold,'bottom');
+  b.block(19,0,top+.044,z,w+.47,.104,.35,tile,'both');
+  const signs=signPainter(T,group,1,1,1.5);
+  signs.sign(roadsideName(id,i),0,h,back+.256,w,0,tint);
+  signs.finish();
+  return top+.148;
+ }
  // Roadside shop has a shaded counter on each side and a clear central aisle.
- const front=shopFront(H-.11,6.79,.46,.32);
  if(shop){
+  const front=shopFront(H-.11,6.79,.46,.32),lip=B+3.18;
   for(let j=0;j<13;j++){
    const x=-A+2*A*j/13,X=x+2*A/13;
-   const p=(x,t)=>[x,mix(front.seam,front.edge,t),B+.31+t*2.87];
+   const p=(x,t)=>[x,mix(front.seam,front.edge,t),mix(B+.31,lip,t)];
    const dye=j%2?linen:accent,bolt=.82*landHash(seed,13)+.18*landHash(seed,j);
    b.canvas(p(x,0),p(X,0),p(X,1),p(x,1),dye,bolt);
-   const hem=u=>[mix(x,X,u),mix(front.edge-.18,front.hem,sin(PI*u)),B+3.2];
+   const hem=u=>[mix(x,X,u),mix(front.edge-.18,front.hem,sin(PI*u)),lip+.02];
    for(let k=0;k<4;k++){
     const u=k/4,v=u+.25;
     b.hem(p(mix(x,X,u),1),p(mix(x,X,v),1),hem(v),hem(u),dye,bolt,u,v);
    }
   }
+  const sill=front.edge+.143;
+  b.block(19,0,sill-.164,lip-.25,2*A-.14,.164,.28,wood,'both');
+  nameboard(lip-.37,sill,front.width,'#843743');
   for(const d of [-1,1]){
    const x=d*(A-2);
    b.block(94,x,-.52,B+1.42,3.44,1.75,1.42,oak);
@@ -187,15 +204,32 @@ function roadsideLot(T,sky,id,i){
     else b.ceramic(X,1.39,z,.216,.18,.31+.36*r(),j%3?tile:linen,8);
    }
    b.masonry(0);
-   b.block(94,d*(A-.22),-.37,B+2.89,.18,front.edge+.395,.18,wood);
+   b.block(94,d*(A-.22),-.37,lip-.29,.18,sill-.164+.37,.18,wood,'open');
+   b.masonry(19);
+   beam([d*2.27,H-.31,B+.22],[d*2.27,sill+.48,lip-.32],.133,oak);
+   b.masonry(0);
    lamp(d*(A-.87),front.edge-.75,B+2.79,.87);
   }
  }else{
+  const base=H-1.39,post=B+2.29;
+  const nose=roof(0,base,B+1.37,2.89,1,1.49,estate);
+  b.block(19,0,base-.21,post,5.94,.21,.38,wood,'both');
   for(const d of [-1,1]){
-   b.block(94,d*2.63,-.2,B+2.29,.27,4.37,.28,wood);
-   lamp(d*2.39,3.19,B+2.26,.84);
+   const x=d*2.63;
+   b.block(94,x,-.2,post,.27,base-.21+.2,.28,wood,'open');
+   lamp(d*2.08,base-.84,post,.84);
+   if(estate){
+    b.masonry(19);
+    beam([x,base-1,post],[x,base-.09,nose-.12],.15,oak);
+    b.masonry(0);
+    b.block(19,x,base-.168,(nose+post)/2+.07,.204,.168,nose-post-.24,oak,'both');
+   }
   }
-  roof(0,H-1.39,B+1.37,2.89,1,1.49);
+  if(estate){
+   b.block(19,0,base-.15,nose+.12,6.92,.15,.34,tile,'both');
+   const crown=nameboard(nose,base,6.44,'#174353');
+   b.brass(0,crown,nose+.12,.162,.038,.48,gold,8);
+  }
  }
  if(estate){
   // A round stair tower and a lower glasshouse flank the hall.
@@ -218,12 +252,6 @@ function roadsideLot(T,sky,id,i){
   for(let j=-2;j<=2;j++)b.block(94,A+4.66,.67,j*1.91,.28,4.16,.24,wood);
   roof(A+2.49,4.73,0,2.27,4,1.66);
   for(let j=0;j<7;j++)trees.flowers(A+3.1,.71,j-3,1.46);
- }
- if(estate||shop){
-  const signs=signPainter(T,group,1,1);
-  const z=B+(shop?.386:2.62),h=shop?front.centre:H+.34,w=shop?front.width:6.44;
-  b.block(19,0,h-.805,z,w+.19,1.62,.2,wood);
-  signs.sign(roadsideName(id,i),0,h,z+.116,w,0,shop?'#843743':'#174353');signs.finish();
  }
  // Leave a gap exactly on the drive. Follow the bank between posts.
  const R=estate?14.6:10.15;
@@ -471,12 +499,13 @@ function countryLanes(T,sky,scene){
   const e=g.coast;
   if(!e)return;
   for(const p of sites){
-   const near=(p.x-e.x)**2+(p.s-e.s)**2<p.reach**2;
+   const d2=(p.x-e.x)**2+(p.s-e.s)**2,near=d2<p.reach**2;
    if(near&&!p.group){
     p.group=p.build();root.add(p.group);
     p.group.traverse(o=>{if(o.isMesh&&!o.userData.letters){o.layers.enable(1);o.layers.enable(2)}});
    }
    if(p.group)p.group.visible=near;
+   if(near)blendScenery(p.group,ramp(p.reach,p.reach-66,sqrt(d2)));
   }
  };
 }
