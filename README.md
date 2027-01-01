@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://sunwake-flight.sappysouffle33.chatgpt.site/)** · **[Download for AllMyStuff](https://github.com/mrjeeves/Sunwake/releases/latest/download/Sunwake.amsapp)** · [Release history](https://github.com/mrjeeves/Sunwake/releases)
 
-Carry letters across ten regions in a paper glider. Follow the golden trail, race the train across Whalesong Bay, or stop for tea with Vellum.
+You’re a living letter with a gold star and a first delivery to make. Fly across ten regions, race the train across Whalesong Bay, or stop for tea with Mr Vellum at his post shop by Lion Gate.
 
 ![A paper glider above Whalesong Bay at sunrise](whalesong.jpg)
 
@@ -11,6 +11,8 @@ Carry letters across ten regions in a paper glider. Follow the golden trail, rac
 Download **Sunwake.amsapp** and open it in [AllMyStuff](https://allmystuff.works/). Start flying, then use **Play together** to invite friends. Up to six players can explore the same world. Each pilot keeps their own quests, inventory and progress.
 
 ## Build and edit
+
+Read [First Post, the story reference](STORY.md) before changing the opening, mail, characters or origami. It includes spoilers and separates the playable opening from plans for later chapters.
 
 This repository is the source of truth for the editable game, its artwork and the AMS download. From the repository root, run the following with Node.js 22 or newer.
 
@@ -22,7 +24,7 @@ node prepare.mjs --check
 Open `Sunwake.html` in a WebGL 2 browser to play offline. The build also writes the same page to `sunwake/index.html`. Both files are generated. No package install or AMS account is needed to build or play solo.
 
 * [Game source](sunwake/) includes the page template, styles, gameplay, renderers and shaders. [build.cjs](sunwake/build.cjs) lists the script order and embeds the artwork and pinned Three.js runtime.
-* The eight WebP sheets in [sunwake/](sunwake/) are the game’s painted assets. [pigments.js](sunwake/pigments.js) maps the sheets to materials. [leafwork.js](sunwake/leafwork.js) and [sward.js](sunwake/sward.js) generate leaves, flowers and bent grass blades at runtime.
+* [pigments.js](sunwake/pigments.js) maps eight painted WebP sheets to materials. [guardian.js](sunwake/guardian.js) uses three additional story illustrations. [leafwork.js](sunwake/leafwork.js) and [sward.js](sunwake/sward.js) generate leaves, flowers and bent grass blades at runtime.
 * [sunwake-ams.json](sunwake-ams.json) and [icon.png](icon.png) define the AMS app. [prepare.mjs](prepare.mjs) checks the packaged page byte for byte against a fresh build, including embedded art, and verifies the manifest, icon and download metadata.
 
 See [testing and release instructions](RELEASING.md) for the browser checks and package workflow. The hosted browser game and fleet installations update separately.

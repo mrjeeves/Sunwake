@@ -130,6 +130,7 @@ function rig(){
    });
    await p.route('https://edges.test/',r=>r.fulfill({contentType:'text/html',body:html}));
    await p.goto('https://edges.test/');await p.click('#go');
+   if(await p.locator('#firstPost[open]').count())await p.click('#postSkip');
    const v=await p.evaluate(()=>checkEdges());
    console.log(profile,JSON.stringify(v));
    assert.deepEqual(errors,[]);assert.equal(v.small,phone);

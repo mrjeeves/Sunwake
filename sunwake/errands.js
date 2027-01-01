@@ -30,7 +30,7 @@ function openShops(v,r){
  const stores=v.stores=[];
  function add(id,trade,p,heading,A,B,deck,area,name,label,lot,slot,specialty){
   const n=stores.length,seed=(r.id*53+n*13+floor(n/32)*7)%997;
-  const keeper=firstNames[seed%firstNames.length];
+  const keeper=id===vellumPost?'Mr Vellum':firstNames[seed%firstNames.length];
   let site=v.byId[id];
   if(!site){
    site={id,kind:'vista',layer:'addresses',way:'shop',name,label,who:'star',
@@ -41,6 +41,11 @@ function openShops(v,r){
   store.room=shopInterior(store,r.id,lot,slot,specialty);
   store.figure={...store.room.stops[0],height:area<0?2.57:3.19};
   store.rounds=workRounds(store.room.seed,store.figure.height,store.room.stops);
+  if(id===vellumPost){
+   // His place at the writing desk replaces the usual pacing shopkeeper.
+   Object.assign(store.figure,store.room.stops[1],{height:.993*store.room.desk.scale});
+   store.errand=['A little cinnamon','Ah, my little letter. This envelope needs a nose. Can you find the bakery that smells of cinnamon?','Our first recipe! Take Mr Vellum a bun for his tea.','Half for now. Half for the journey. How’s our little flying squirrel?'];
+  }
   stores.push(store);site.shop=store;
   site.hint=keeper+' · '+site.name+'. Fly through the doorway and talk inside.';
  }
@@ -90,7 +95,7 @@ function parcelStop(v){
 function shopChat(v,a){
  const e=g.coast,job=v.log.order,to=parcelStop(v),here=to?.id===a.id,done=!!v.log.favours[a.id];
  const origin=job?v.byId[job.from].shop:a;
- const card=origin.card?.slice(1)||errandCards[origin.trade];
+ const card=origin.errand||origin.card?.slice(1)||errandCards[origin.trade];
  const distance=b=>hypot(b.p.x-a.p.x,b.p.s-a.p.s);
  // Keep ordinary neighbourhood errands local, but prefer a shop across
  // the market to the next stall. Existing parcels retain their exact address.
@@ -128,7 +133,7 @@ function shopChat(v,a){
  paintKeeper(box.querySelector('canvas'),a);
 }
 function paintKeeper(el,a){
- const k=el.getContext('2d'),{species}=wardrobe(a.seed,a.trade);
+ const k=el.getContext('2d'),{species}=a.id===vellumPost?{species:5}:wardrobe(a.seed,a.trade);
  const pic=booksOfPaint[3];
  k.clearRect(0,0,112,112);
  k.save();k.fillStyle='#ffd580';

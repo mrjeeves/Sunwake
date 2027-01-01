@@ -51,6 +51,7 @@ function dropInFlight(api,peers,refresh,pose,receivePose,now){
   teaVisit=null;
  }
  function arrive(s,back=null){
+  firstDelivery.dismiss();
   if(g.bay)storeBay();
   visit={sea:lastSea(),flying:back?.flying??!!g.bay,rail:number(back?.soloRail,-86400,1e9)?back.soloRail:railClock};
   closeMaps();

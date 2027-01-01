@@ -105,6 +105,7 @@ function rig(){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-500))});
   await page.route('https://horizon.test/',r=>r.fulfill({contentType:'text/html',body:html}));
   await page.goto('https://horizon.test/');await page.click('#go');
+  if(await page.locator('#firstPost[open]').count())await page.click('#postSkip');
   const zones=(process.env.ZONES||'6').split(',').map(Number);
   const result=await page.evaluate(zones=>horizon(zones),zones);
   console.log(result);

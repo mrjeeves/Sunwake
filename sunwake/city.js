@@ -375,6 +375,69 @@ function cityWorks(T,sky,id,j){
  return {T,sky,id,j,site,shell,group,b,paint,lit:goldleaf,trees,r,ink,brass,sun,light,pine,blue,scarlet,chalk,stone,ash,hue,metal,beam,gem,lamp,bush,sakura,pivot,animate:fn=>jobs.push(fn),spire,tower,arch,dial,cord,finish};
 }
 
+// The fig is part of the existing city batches, including the lit glass,
+// rather than a second model used only while the storybook is open.
+function nurseryTree({b,lit,trees,beam,shell,brass,lamp}){
+ const {x,z,y,r}=oldFig,wood='#854734',dark='#502d35',edge=z-r;
+ const noise=random(11621);
+ shell?.column(x,z,r,2,y+6);
+ b.masonry(9);
+ b.drum(x,3,z,r*1.44,r*1.1,9,wood,17);
+ b.drum(x,12,z,r*1.1,r,y-12,wood,17);
+ b.drum(x,y,z,r,r*.81,6,wood,17);
+ for(let j=0;j<11;j++){
+  const a=j*2.4,u=cos(a),v=sin(a),height=7+noise()*6;
+  // Buttresses and spreading, forked limbs leave an opening above the sill.
+  b.drum(x+4.75*u,4,z+4.75*v,1.32,.65,11,wood,7,-2*u,-2*v);
+  const reach=6+noise()*6,Y=y+2+noise()*3;
+  b.drum(x,Y,z,1.77,.86,height*.6,wood,9,u*reach*.69,v*reach*.69);
+  for(const d of [-1,1]){
+   const X=x+u*reach+d*v*2,Z=z+v*reach-d*u*2,H=Y+height+noise()*3;
+   b.drum(x+u*reach*.69,Y+.6*height,z+v*reach*.69,.9,.19,H-Y-height*.6,wood,7,u*reach*.31+d*v*2,v*reach*.31-d*u*2);
+   trees.spray(X,H,Z,11,7,j%2?'#2c8061':'#31684b',0,true);
+   trees.spray(X,H+2,Z,9,6,j%3?'#88a847':'#61984e',1,true);
+  }
+ }
+ // A deep brass-lined reveal, mullions, a little star and two sill lamps.
+ const pt=(i,r,d)=>[x+r*cos(i*TAU/36),y+r*sin(i*TAU/36),edge-d];
+ lit.masonry(17);
+ for(let i=0;i<36;i++){
+  b.masonry(19);
+  b.quad(pt(i,2.66,-1.48),pt(i+1,2.66,-1.48),pt(i+1,2.66,.23),pt(i,2.66,.23),dark);
+  b.quad(pt(i,2.66,.23),pt(i+1,2.66,.23),pt(i+1,2.17,.28),pt(i,2.17,.28),wood);
+  b.masonry(89);
+  b.quad(pt(i,2.17,.28),pt(i+1,2.17,.28),pt(i+1,2.08,.27),pt(i,2.08,.27),brass);
+  lit.tri(pt(0,0,.14),pt(i+1,2.11,.14),pt(i,2.11,.14),'#ffd084');
+ }
+ lit.masonry(0);b.masonry(19);
+ for(const d of [-1,1])beam([x+d*.98,y-1.86,edge-.31],[x+d*.98,y+1.86,edge-.31],.125,dark);
+ beam([x-2.14,y+.69,edge-.31],[x+2.14,y+.69,edge-.31],.13,dark);
+ for(let i=0;i<8;i++){
+  const p=j=>pt(4.5*j,j%2?.26:.85,.39);
+  b.tri(pt(0,0,.39),p(i+1),p(i),dark);
+ }
+ b.box(x,y-2.43,edge+.16,6.35,.34,2.48,wood);
+ for(const d of [-1,1]){
+  lamp(x+2.73*d,y-2.09,edge-.62,.59);
+  trees.ivy(x+2.95*d,y-2.43,edge-1.1,1.3,2.61);
+  trees.flowers(x+1.92*d,y-2.09,edge-.61,.86);
+  b.masonry(9);
+  b.drum(x+d*2.2,y-6,z-1.2,1.4,.52,9,wood,9,d*4.1,-2.82);
+  for(let i=0;i<4;i++){
+   const X=x+d*(4.3+i*.98),Y=y+1+i*.92,Z=z-3-noise()*2;
+   trees.spray(X,Y,Z,3.57,2.41,i%2?'#3e8158':'#769447',0,true);
+  }
+  b.drum(x+d*1.4,y+2.68,edge+1.72,.48,.16,1.1,wood,8,d*2,-1.91);
+  trees.ivy(x+d*3.13,y+3.65,edge-.21,1.42,2.84);
+  b.masonry(19);
+ }
+ for(let j=-3;j<=3;j++){
+  const X=x+j*1.12,Y=y+4.03-.079*j*j;
+  trees.spray(X,Y,edge-.12,3.1,1.85,j%2?'#438a58':'#669c46',0,true);
+  trees.spray(X,Y+.53,edge-.3,2.48,1.42,j%2?'#9cba54':'#8fb953',1,true);
+ }
+ b.masonry(0);lit.wash(x,y,edge-.54,8,1.25,0);
+}
 function sunCourt(K){
  const {shell}=K;
  const {b,paint,lit,trees,r,ink,brass,sun,light,pine,blue,scarlet,chalk,stone,ash,hue,metal,beam,gem,lamp,bush,sakura,pivot,spire,tower,arch,dial,cord}=K;
@@ -1168,6 +1231,7 @@ function sunCourt(K){
   trees.avenue(x+1.4*r(),1.26,z,8.7+r()*1.36,6.63,x<61?.56:-.56,i%3===1,r);
  }
  skyGalleon(K,62,40,46,1.18);
+ nurseryTree(K);
  for(let i=0;i<3;i++){
   const x=62+5*sin(i*2.5),z=-20-18*i;
   tower(x,z,5.15,26+6*i,scarlet,8);

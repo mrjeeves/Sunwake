@@ -544,6 +544,7 @@ function rig(){
   await p.route('https://wren.test/',r=>r.fulfill({contentType:'text/html',body}));
   await p.goto('https://wren.test/');await p.evaluate(()=>window.ready);
   await p.click('#go');
+  if(await p.locator('#firstPost[open]').count())await p.click('#postSkip');
   await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}*{transition:none!important}'});
   fs.mkdirSync('output',{recursive:true});
   // Survey coordinates, height above local terrain, bearing, dip, time and zone.

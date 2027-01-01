@@ -478,9 +478,6 @@ function tunnelHills(points,at,key,cells){
 }
 const railway=makeRailSurvey();
 let railClock=-10;
-// The first service through Whalesong carries Vellum for its entire
-// circuit. This timetable identity is shared even as scene meshes recycle.
-const vellumExpress=0;
 // No chase-dependent delays. A booked meeting, a passing train, the
 // driver's wheels and a passenger in either coach keep the same clock.
 const runningTrains=Array.from({length:railway.count},(_,index)=>({index}));
@@ -993,7 +990,7 @@ function makeRailway(T,scene,sky){
   const preview=previewTime==null?null:railway.motion(previewTime);
   const post=family.crossings[0];
   if(post.visible)post.userData.updateBoard?.(previewTime??railClock);
-  const services=preview?[{index:vellumExpress,...railway.at(preview.distance)}]:
+  const services=preview?[{index:0,...railway.at(preview.distance)}]:
    title?[]:trainsNear(here.x,here.s,211);
   let closest=Infinity;
   if(!services.length)for(const o of sky.U.cars.value)o.x=1e5;
@@ -1020,9 +1017,6 @@ function makeRailway(T,scene,sky){
     trains.push(train);road.add(train);
    }
    const train=trains[i];train.visible=true;
-   const keeper=id===vellumExpress;
-   train.children[1].getObjectByName('Bergamot service').visible=keeper;
-   if(keeper)windowSeats.push(train.children[1]);
    train.children.forEach((unit,j)=>{
     const p=preview?coachAt(preview,id,j):coachPose(id,j);
     if(shadow)sky.U.cars.value[j].set(p.x,-p.s,p.c,-p.sn);
@@ -1065,10 +1059,8 @@ function paintRailway(x,s,zoom,e,radar=false){
  for(const car of trainsNear(from.x,from.s,limit)){
   const x=X(car.x),y=Y(car.s),r=radar?4:8;
   place(x,y,r,r,-atan2(car.sn,car.c));
-  const keeper=car.index===vellumExpress;
-  shape('M-1 -.7H.55L1.32 0 .55 .7H-1Z',keeper?'#ffcf59':'#ff6655',keeper?'#552c45':'#fff5ca',.27);
+  shape('M-1 -.7H.55L1.32 0 .55 .7H-1Z','#ff6655','#fff5ca',.27);
   c.restore();
-  if(keeper)star(x,y-r*1.92,r*.91,'#ffe27c',0);
  }
  c.restore();
 }

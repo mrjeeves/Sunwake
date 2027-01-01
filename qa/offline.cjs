@@ -15,6 +15,7 @@ const {chromium}=require('playwright');
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-500))});
    await page.goto(pathToFileURL(resolve(file)).href);
    await page.click('#go');
+   if(await page.locator('#firstPost[open]').count())await page.click('#postSkip');
    await page.waitForSelector('body.bay[data-mode="fly"] #world');
    await page.click('#chart');
    await page.waitForSelector('#bayDialog[open]');

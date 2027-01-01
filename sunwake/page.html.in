@@ -54,6 +54,23 @@
 <dialog id="teaWindow" aria-label="Tea with Mr Vellum">
  <button id="teaBack" aria-label="Return to title"><svg viewBox="0 0 24 24"><path d="M12 5 5 12l7 7M5 12h15"/></svg>Back</button>
  <button id="teaGreet" aria-label="Greet Mr Vellum"><span>Wave to Mr Vellum</span></button>
+ <button id="postReplay">✦ &nbsp; First delivery</button>
+ <div id="teaAddress">Vellum’s Post &nbsp; · &nbsp; Foxglove Lane</div>
+</dialog>
+<dialog id="firstPost" aria-labelledby="postTitle">
+ <div class="postArt">
+  <img id="postVellum" src="data:image/webp;base64,/*VELLUM*/" alt="Mr Vellum draws a golden star on a sheet of cream paper.">
+  <img id="postFig" src="data:image/webp;base64,/*WINDOW*/" alt="A paper plane follows a trail of light to a window in the old fig tree above the railway.">
+  <img id="postTansy" src="data:image/webp;base64,/*TANSY*/" alt="A tiny flying squirrel in her mother’s arms touches the gold star on your wing.">
+ </div>
+ <div class="postText" aria-live="polite" aria-atomic="true">
+  <div id="postAddress"></div>
+  <h2 id="postTitle"></h2>
+  <p id="postLine"></p>
+  <button class="sunButton" id="postNext"></button>
+ </div>
+ <div id="postGuide">Follow the gold &nbsp; · &nbsp; Steer with ← → or drag</div>
+ <button id="postSkip">Skip opening</button>
 </dialog>
 <header>
  <button class="tool" id="how" title="How to fly" aria-label="How to fly"><svg><use href="#help"/></svg></button>

@@ -215,7 +215,7 @@ function finishLight(T,renderer,U,stageScene){
     }
     if(focusTea>.5){
      float depth=clipRange.x/(1.-z*(1.-clipRange.x/clipRange.y));
-     float blur=smoothstep(1.68,3.26,depth);
+     float blur=smoothstep(1.68,3.26,depth/focusTea);
      vec3 softFocus=textureLod(film,st,3.4).rgb;
      c=mix(c,softFocus,.86*blur);
      c*=1.-.32*smoothstep(.19,.71,length(st-.5));

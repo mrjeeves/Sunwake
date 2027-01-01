@@ -1,0 +1,64 @@
+/* The first post is set like an open book. The plate and the text exchange
+   places vertically on a phone so the reader never covers Tansy's paw. */
+#firstPost{
+ position:fixed;inset:0;margin:auto;width:100vw;height:100dvh;max-width:none;max-height:none;
+ border:0;padding:0;overflow:auto;background:#120f22;color:#fff1d5;touch-action:pan-y;
+ --gold:#ffda87;--pad:max(4vw,env(safe-area-inset-left));font-family:Georgia,serif;
+}
+#firstPost[open]{display:grid;grid-template-columns: minmax(0,1.53fr) minmax(330px,1fr);align-items:stretch}
+#firstPost::backdrop{background:#120f22}
+#firstPost .postArt{position:relative;min-height:0;overflow:hidden}
+#firstPost .postArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#postVellum{object-position:68% center}
+#postFig{object-position:76% center}
+#postTansy{object-position:32% center}
+#firstPost .postArt:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 68%,#120f22),linear-gradient(#130e213a,transparent 18%,transparent 81%,#130e2140)}
+.postText{display:flex;flex-direction:column;align-items:start;justify-content:center;padding:clamp(66px,9vh,120px) 5vw 45px 2vw;text-align:left;max-width:660px}
+#postAddress{color:var(--gold);font-size:clamp(13px,1.33vw,20px);font-style:italic;line-height:1.4}
+#postAddress:before{content:"✦";font-style:normal;padding-right:.55em}
+#postTitle{font:normal clamp(32px,3.75vw,74px)/1.09 Georgia,serif;letter-spacing:-.032em;text-align:left;margin:.53em 0 .44em;text-wrap:balance;color:#fff0cf}
+#postLine{font:normal clamp(18px,1.56vw,31px)/1.5 Georgia,serif;color:#f4e8e1;margin:0 0 1.7em;text-wrap:pretty;text-align:left}
+#postNext{display:inline-flex;align-items:center;justify-content:center;gap:.8em;font:700 clamp(16px,1.35vw,24px)/1.25 Georgia,serif;min-height:49px;padding:.84em 1.43em;pointer-events:auto}
+#postNext:after{content:"→";font-family:system-ui}
+#postSkip,#postReplay,#teaAddress,#postGuide{
+ position:absolute;z-index:4;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));color:#ffe7ae;
+ font:600 clamp(14px,1.13vw,18px)/1.3 Georgia,serif;padding:11px 17px;border:1px solid #e5b96669;
+ background:#15142ed9;border-radius:50px;pointer-events:auto
+}
+#postSkip:hover,#postReplay:hover{color:white;border-color:#ffdc87}
+#teaAddress,#postGuide{top:auto;bottom:max(80px,env(safe-area-inset-bottom));right:50%;transform:translateX(50%);width:max-content;max-width:95vw;pointer-events:none;text-align:center}
+#teaAddress{font-weight:400;bottom:auto;top:16px}
+#postGuide{display:none;bottom:max(25px,env(safe-area-inset-bottom))}
+#firstPost.gliding,#firstPost.gliding::backdrop{background:transparent;touch-action:none}
+#firstPost.gliding :is(.postArt,.postText){display:none}
+#firstPost.gliding #postGuide{display:block}
+#firstPost.atWindow,#firstPost.atWindow::backdrop{background:transparent}
+#firstPost.atWindow[open]{display:flex;align-items:flex-end}
+#firstPost.atWindow .postArt{display:none}
+#firstPost.atWindow .postText{box-sizing:border-box;max-width:none;width:100%;align-items:center;margin:0;padding:8vh 16px 4vh;background:linear-gradient(transparent,#110e23de 39%,#100c22)}
+#firstPost.atWindow #postTitle{margin:.2em 0;font-size:clamp(25px,4.6vh,48px)}
+#firstPost.atWindow #postLine{text-align:center;line-height:1.3;margin-bottom:1em;font-size:clamp(16px,2.4vh,22px)}
+body:has(#firstPost[open]) #sunwakeApp > :not(#world,#view,#firstPost){visibility:hidden!important}
+@media(max-aspect-ratio:1/1){
+ #firstPost[open]{grid-template-columns:1fr;grid-template-rows:minmax(36dvh,1fr) auto}
+ #firstPost .postArt:after{background:linear-gradient(transparent 75%,#120f22)}
+ .postText{padding:5px max(7vw,env(safe-area-inset-left)) max(5vh,env(safe-area-inset-bottom));margin:auto;align-items:center}
+ #postTitle,#postAddress,#postLine{text-align:center}
+ #postTitle{font-size:clamp(28px,7.4vw,52px);margin:.4em 0}
+ #postLine{font-size:clamp(17px,4.7vw,23px);margin-bottom:1.15em;line-height:1.4}
+ #postAddress{font-size:clamp(14px,3.3vw,18px)}
+ #teaAddress{top:72px}
+}
+@media(max-height:540px) and (min-aspect-ratio:1/1){
+ #firstPost[open]{grid-template-columns:1fr minmax(310px,1fr)}
+ .postText{padding:18px 3vw 18px 1vw}
+ #postAddress{font-size:14px}
+ #postTitle{font-size:clamp(22px,7.2vh,34px);margin:.34em 0}
+ #postLine{font-size:clamp(15px,4.2vh,19px);line-height:1.31;margin:0 0 .8em}
+ #postNext{padding:.6em 1em;min-height:42px}
+ #postSkip{left:var(--pad);right:auto}
+ #firstPost.atWindow .postText{padding-top:3vh}
+ #firstPost.atWindow #postAddress{display:none}
+ #firstPost.atWindow #postLine{margin-bottom:.55em}
+ #teaAddress{display:none}
+}

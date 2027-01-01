@@ -75,7 +75,7 @@ function bayJournal(id=region.id){
 }
 function storeBay(departing=false){
  const v=g?.bay,e=g?.coast;
- if(!v||!e)return;
+ if(!v||!e||v.firstPost)return;
  v.log.phase=v.phase;
  v.log.skyHeld=v.skyHeld;
  syncQuest(v);
@@ -162,7 +162,7 @@ function bayPoint(v,site){
  const e=g.coast,d=p=>hypot(p.x-e.x,p.s-e.s);
  return list.reduce((a,b)=>d(a)<d(b)?a:b);
 }
-function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null){
+function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPost=null){
  if(world===undefined)openSky();
  const continuing=!g?.bay&&!pass&&!returnToDock;
  const phase=arrival?.phase??g?.bay?.phase;
@@ -171,15 +171,15 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null){
  if(g?.bay)storeBay(!!pass);
  if(!pass){controls.reset();listen();world.draw.prime()}
  g=fresh();useSea(id);
- const log=bayJournal(),story=legends[id];
- const v=g.bay={log,region,story,pin:null,when:0,seen:{},bump:0,turn:0,grassTime:0,phase:phase??log.phase??region.phase};
+ const log=firstPost?{found:{},spark:0,chartScale:2,phase:123}:bayJournal(),story=legends[id];
+ const v=g.bay={firstPost,log,region,story,pin:null,when:0,seen:{},bump:0,turn:0,grassTime:0,phase:phase??log.phase??region.phase};
  v.skyHeld=held??(log.skyHeld===true);
  const drop=roomFlight.drop;
  if(drop?.visiting)v.bookmark=drop.bookmark(log);
  const back=arrival?.back;
  const p=pass?{x:pass.x,s:pass.s,y:pass.y,heading:pass.heading}:back?back.position:returnToDock||v.bookmark?null:log.position;
  v.course=pass?pass.course:back?back.course??null:returnToDock||v.bookmark?null:log.course??null;
- v.start=p&&[p.x,p.s,p.y,p.heading].every(Number.isFinite)?p:region.dock;
+ v.start=firstPost?firstPost.start:p&&[p.x,p.s,p.y,p.heading].every(Number.isFinite)?p:region.dock;
  g.id='bay';g.level={b:region.book.index,hero:region.who,biome:region.book.day,name:region.name,night:0};
  g.blend=1;g.shimmer=0;
  g.score=log.spark;g.speed=0;g.N=seaDusk(v);g.fuel=1;g.back=0;g.charge=0;
@@ -228,6 +228,7 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null){
  g.owl=!!log.owl||!id&&questDone(v,v.byId.kites);
  g.turtle=!!log.turtle||!id&&questDone(v,v.byId.moon);
  v.ready=!!bayReady(v);
+ if(firstPost){v.launched=true;return}
  score();tip();if(!pass)unfreeze();updateLights(v);
  receivePost(v);
  const allMail=seas.every(r=>bayJournal(r.id).delivery);

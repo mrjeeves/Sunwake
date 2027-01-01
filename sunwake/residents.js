@@ -7,7 +7,7 @@ function wardrobe(n,k){
  const species=n%5,[fur,bib]=furs[species];
  return {species,fur,bib,coat:livery[k]};
 }
-const postalQueue=[],windowSeats=[];
+const postalQueue=[];
 let teaVisit=null;
 function postalFigure(who,site,p,size,yaw){
  const dress=postalSpecies[who];
@@ -144,6 +144,7 @@ function townLife(T,sky,scene,camera){
   return rounds.get(seed)(railClock);
  }
  function attendant(site,staff){
+  if(staff.id===vellumPost)return;
   const f=staff.figure,dialog=g.bay.talking?.a===site;
   const q=dialog?null:staff.rounds(railClock);
   if(q){f.x=q.x;f.s=q.s;f.y=q.y}
@@ -244,7 +245,7 @@ function townLife(T,sky,scene,camera){
    q=railFrame(last,-1.46,-.46,-.832);
    person(q.x,q.s,q.y,.852,atan2(last.sn,last.c)+PI,69,2,0,true,true);
    // The ticket collector crosses both lowered gangway sills on each stop,
-   // checking Vellum's compartment before returning to the rear saloon.
+   // checking tickets before returning to the rear saloon.
    const age=first.stop?.age??0,remaining=first.stop?.remaining??0;
    const progress=ramp(.91,4.06,age)*ramp(.91,4.06,remaining);
    const x=mix(1.084,express.pitch-1.033,progress),a=x>express.pitch*.5?first:last;
@@ -308,7 +309,11 @@ function townLife(T,sky,scene,camera){
   root.set(-1.54,1.024,.363).applyMatrix4(mx);
   axis.set(.2588,0,.9659).transformDirection(mx);
   const yaw=atan2(axis.x,axis.z);
-  if(person(root.x,-root.z,root.y,.993,yaw,5,5,0,false,false,5,bow)&&!quiet&&sill.distanceToSquared(eye)<6.5**2){
+  const scale=unit.scale.x;
+  if(!person(root.x,-root.z,root.y,.993*scale,yaw,5,5,0,false,false,5,bow))return;
+  const post=g.bay?.byId?.[vellumPost];
+  if(post)talkModels.set(post,post.shop.figure);
+  if(!quiet&&sill.distanceToSquared(eye)<(6.5*scale)**2){
    const lift=(.5+.5*sin(sky.U.clock.value*1.83))*.31+sky.U.salute.value*1.65;
    vapor.position.set(-1.254-.195*bow,1.655+.078*lift,.682+.036*lift-.102*bow).applyMatrix4(mx);
    vapor.visible=true;vapor.updateMatrixWorld(true);
@@ -320,7 +325,7 @@ function townLife(T,sky,scene,camera){
   visible.setFromProjectionMatrix(matrix.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
   t=quiet?0:time;eye.setFromMatrixPosition(lens.matrixWorld);
   e={x:eye.x,y:eye.y,s:-eye.z};
-  for(const unit of windowSeats)if(unit.visible)serve(unit);
+  if(sky.writingDesk)serve(sky.writingDesk);
   if(g.bay){
    e=g.coast;
    const guest=g.bay.ferryGuest;

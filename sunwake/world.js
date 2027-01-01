@@ -429,10 +429,8 @@ function makeWorld(){
   family.place(road,!!g.coast);
   if(family.bay){visibleCoast(family,f);family.outer.update(f.x,f.s)}
   const viaduct=family.crossings[0];
-  windowSeats.length=0;
   const previewTrain=expressLine(family,f);
   if(!g.bay&&!previewTrain){
-   windowSeats.push(viaduct.userData.train.children[1]);
    viaduct.userData.driveTrain(time,viaduct.userData.station-road);
   }
   if(time-lastSpray>.1){lastSpray=time;fallsSound(family.falls,f,offCourse()?0:g.x)}
@@ -592,10 +590,10 @@ function makeWorld(){
     titleTargets.train.push(project3(p.set(0,1.54,0).applyMatrix4(car.matrixWorld)));
    }
   }
-  const lens=teaVisit?teaLens(windowSeats[0]):camera;
+  const lens=teaVisit?teaLens(sky.writingDesk):camera;
   const toast=teaVisit?time-teaVisit.toast:10;
   U.salute.value=ramp(0,.56,toast)*ramp(2,1.1,toast);
-  U.focusTea.value=teaVisit?1:0;
+  U.focusTea.value=teaVisit?sky.writingDesk.scale.x:0;
   U.clipRange.value.x=lens.near;
   // In free flight use actual movement since the last page. Crossing
   // the story camera's fixed grid mustn't interrupt a blend mid-flight.

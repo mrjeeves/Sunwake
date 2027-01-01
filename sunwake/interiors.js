@@ -1,6 +1,6 @@
 // A shop's local +Z points to the entrance. The stock, keeper and aisle
 // share this survey even in angled houses and the narrow rear of Suncrown.
-function shopInterior(shop,id,lot,slot,family){
+function shopInterior(shop,id,lot,slot,family,preview=false){
  const {area,heading,A,B,p,deck}=shop;
  const town=area>=0,country=area===-2,narrow=B<4;
  const seed=addressSeed(id,town?832746+id*425+area*4359:country?830:512,slot);
@@ -27,10 +27,13 @@ function shopInterior(shop,id,lot,slot,family){
   stop(aisle+(r()-.5)*.21,shift,side*.13,false),
   stop(aisle,shift-half*(.68+.11*r())*hand,across*PI*.5,true)
  ];
+ // Scale the tea service from Vellum’s feet to the tabletop.
+ const desk=shop.id===vellumPost?{aisle:x+1.29,scale:(h+.014)/(1.47-1.024)}:null;
+ if(desk)stops[1]=stop(desk.aisle,shift,-PI/2,false);
  // Only the solid cabinet stops a wing. Trays, handles and flowers
  // need no collision tests. Survey it once, independently of draw range.
- flightShell(id,'counter:'+shop.id,p.x,p.s,ground,heading)?.block(side*x,shift,width,2*half,0,h);
- return {seed,side,hand,ground,h,ceiling,half,shift,x,width,narrow,town,country,stops,id,family};
+ if(!preview)flightShell(id,'counter:'+shop.id,p.x,p.s,ground,heading)?.block(side*x,shift,width,2*half,0,h);
+ return {seed,side,hand,ground,h,ceiling,half,shift,x,width,narrow,town,country,stops,id,family,desk};
 }
 
 // A small collection of joinery and stock. Use the hand-painted plates
@@ -205,6 +208,34 @@ function shopPieces(b,seed,accent){
 
 // Lay a counter in three bays. Mirror the packing end, vary the heights
 // and reserve the space across from the till for a customer or a letter.
+// The cup and the keeper share a local frame, including the lift to his lips.
+function teaService(b){
+ const cream='#ffecd0',gold='#efac4c';
+ const face=(x,y,z)=>[-1.54+.9659*x+.2588*z,y,.363+.9659*z-.2588*x];
+ // Turn the foot, bowl, rolled lip and tea as one continuous profile.
+ const goldBand='#ffc24c',blue='#28508e',white='#ffefd0';
+ const profile=[
+  [0,1.517,cream],[.051,1.517,cream],[.054,1.51,gold],[.063,1.512,gold],
+  [.065,1.518,white],[.123,1.526,white],[.157,1.54,blue],[.161,1.548,goldBand],
+  [.157,1.552,goldBand],[.151,1.55,blue],[.138,1.546,blue],[.136,1.545,gold],
+  [.086,1.533,white],[.051,1.532,white],[.049,1.539,white],[.047,1.54,gold],
+  [.04,1.545,white],[.052,1.554,white],[.063,1.575,white],[.069,1.602,white],
+  [.07,1.609,goldBand],[.071,1.638,blue],[.072,1.641,goldBand],[.074,1.65,white],
+  [.075,1.654,goldBand],[.072,1.655,goldBand],[.068,1.645,white],
+  [.067,1.644,'#94321e'],[0,1.644,'#94321e']
+ ];
+ b.masonry(48);
+ const ring=(i,j)=>face(.194+profile[j][0]*sin(i*TAU/44),profile[j][1],.382+profile[j][0]*cos(i*TAU/44));
+ for(let j=1;j<profile.length;j++)for(let i=0;i<44;i++)
+  b.quad(ring(i,j-1),ring(i+1,j-1),ring(i+1,j),ring(i,j),profile[j][2]);
+ const handle=(i,j)=>{
+  const a=i*PI/19-.12,r=.031+.006*cos(j*TAU/9);
+  return face(.25+r*1.29*sin(a),1.6+r*cos(a),.382+.006*sin(j*TAU/9));
+ };
+ for(let i=0;i<21;i++)for(let j=0;j<9;j++)
+  b.quad(handle(i,j),handle(i+1,j),handle(i+1,j+1),handle(i,j+1),j===0?goldBand:cream);
+ b.masonry(0);
+}
 function furnishShop(T,sky,shop){
  const {room,trade,A,B}=shop;
  const {seed,side,hand,shift,half,width,h,town,country,narrow,ceiling,id,family}=room;
@@ -291,7 +322,8 @@ function furnishShop(T,sky,shop){
  }else if(trade===0){
   goods(b,b,X,work,far,k,0,-side);
   parcel(X,work,near,k);
-  letter(X,work,shift,k);inkstand(X,work,shift+.49*k);
+  const writing=shop.id===vellumPost;
+  letter(X,work,shift-(writing?.23:0),k);inkstand(X,work,shift+(writing?-1.13:.49)*k);
  }else if(trade===1){
   goods(b,b,X,work,shift,k,1,-side);
   if(family==='stars')reading(X,work,far,k);
@@ -388,10 +420,38 @@ function furnishShop(T,sky,shop){
    else books(x,1.122,-z,.774,.921,4);
   }
  }
+ // A wall of pigeonholes behind the writing desk. Keep the clock above it.
+ if(shop.id===vellumPost){
+  const x=side*(B-.54);
+  box(x,0,0,.16,4.72,2*A-.32,ink,19);
+  for(let j=-5;j<=5;j++){
+   box(x-side*.14,0,j*.92,.33,4.65,.066,wood);
+   if(j===5)break;
+   for(let row=0;row<6;row++){
+    const y=row*.75,z=(j+.5)*.92;
+    box(x-side*.14,y,z,.39,.065,.94,wood);
+    box(x-side*.344,y+.044,z,.034,.076,.86,brass);
+    if(r()<.18)continue;
+    const count=1+floor(r()*4);
+    for(let n=0;n<count;n++)box(x-side*.224,y+.1+n*.083,z+.085*(r()-.5),.298,.074,.55+.19*r(),n%3===2?jade:cream);
+    box(x-side*.39,y+.098,z,.025,.083*count,.088,accent);
+   }
+  }
+ }
  const mesh=b.mesh(sky.rock);
  mesh.name='Shop · '+shop.name;
  mesh.position.set(shop.p.x,room.ground,-shop.p.s);
  mesh.rotation.y=-shop.heading;
+ if(shop.id===vellumPost){
+  const tray=facets(T);teaService(tray);
+  const desk=tray.mesh(sky.enamel);
+  desk.name='Bergamot service';
+  desk.scale.setScalar(room.desk.scale);
+  desk.rotation.y=-side*PI/2-PI/12;
+  const pivot=new T.Vector3(-1.54,1.024,.363).multiplyScalar(desk.scale.x).applyQuaternion(desk.quaternion);
+  desk.position.set(side*room.desk.aisle,0,shift).sub(pivot);
+  mesh.add(desk);mesh.userData.desk=desk;
+ }
  return mesh;
 }
 
@@ -399,9 +459,24 @@ function furnishShop(T,sky,shop){
 // Assemble the nearest first. Keep a margin behind the pilot on a turn.
 function shopFurnishings(T,sky,scene){
  const live=new Map();
- let active;
+ let active,post;
+ // Title visits use the same room without registering a second collision
+ // volume or touching the player's position, journal or train clock.
+ function visitPost(){
+  if(post)return post;
+  const lot=crownLots()[0];
+  const shop={...crownAddress(lot),id:vellumPost,name:lot.name,area:-1,trade:0,A:lot.w/2,B:lot.depth/2};
+  shop.room=shopInterior(shop,0,lot,0,null,true);
+  post=furnishShop(T,sky,shop);scene.add(post);
+  return post;
+ }
  const distance=(a,e)=>(a.p.x-e.x)**2+(a.p.s-e.s)**2+(a.p.y-e.y)**2;
  return (v,e)=>{
+  const address=v?.byId?.[vellumPost]?.shop;
+  const atPost=teaVisit||address&&e&&distance(address,e)<52*52;
+  if(atPost)visitPost();
+  if(post)post.visible=!!atPost;
+  sky.writingDesk=atPost?post.userData.desk:null;
   for(const [a,mesh] of live)if(active!==v||!e||distance(a,e)>52*52){
    scene.remove(mesh);mesh.geometry.dispose();live.delete(a);
   }
@@ -409,7 +484,7 @@ function shopFurnishings(T,sky,scene){
   if(!v?.stores||!e)return;
   let closest,range=40*40;
   for(const a of v.stores){
-   if(abs(a.p.x-e.x)>40||abs(a.p.s-e.s)>40||live.has(a))continue;
+   if(a===address||abs(a.p.x-e.x)>40||abs(a.p.s-e.s)>40||live.has(a))continue;
    const d=distance(a,e);
    if(d<range){range=d;closest=a}
   }

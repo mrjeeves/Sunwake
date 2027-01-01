@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname,name),'utf8');
 const sheets=['salon','harbor','clouds','neighbours','tailors','portraits','hillsides','harborcraft'].map(s=>fs.readFileSync(path.join(__dirname,s+'.webp')).toString('base64'));
-const js = 'const pigmentData='+JSON.stringify(sheets)+';\n'+['brush','pigments','landscape','cast','books','route','currents','paths','storybook','tempest','sound','controls','wildlife','post','weather','story','letters','atlas','courier','soundings','country','districts','gazette','boroughs','lamplight','passages','joinery','wayside','tideglass','signals','backwaters','postroads','footpaths','lanes','streets','provinces','headwaters','roadside','terrain','lofts','interiors','guilds','towns','expeditions','squalls','finery','millwright','bayart','woodland','bellsong','frontier','oceanflight','flotilla','ledger','markers','nearby','quests','seachart','worldmap','relief','ocean','grove','village','rail','railway','wonders','ranges','cataracts','isles','airframe','sculpt','whales','pearl','storydye','plumage','companions','skyways','air','wisp','migration','handoff','channel','coast','navigation','explore','light','city','lotus','marvels','postcards','meadows','leafwork','sward','botany','errands','fitting','walks','residents','world','riverlights','gardens','voices','keepsakes','visits','flightdeck','airways','firefly','trailgames','trailart','ridebook','ridecraft','trailmagic','trailflight','dropin','wingmates','title','flight'].map(n=>read(n+'.js')).join('\n');
+const js = 'const pigmentData='+JSON.stringify(sheets)+';\n'+['brush','pigments','landscape','cast','books','route','currents','paths','storybook','tempest','sound','controls','wildlife','post','weather','story','letters','atlas','courier','soundings','country','districts','gazette','boroughs','lamplight','passages','joinery','wayside','tideglass','signals','backwaters','postroads','footpaths','lanes','streets','provinces','headwaters','roadside','terrain','lofts','interiors','guilds','towns','expeditions','squalls','finery','millwright','bayart','woodland','bellsong','frontier','oceanflight','flotilla','ledger','markers','nearby','quests','seachart','worldmap','relief','ocean','grove','village','rail','railway','wonders','ranges','cataracts','isles','airframe','sculpt','whales','pearl','storydye','plumage','companions','skyways','air','wisp','migration','handoff','channel','coast','navigation','explore','light','city','lotus','marvels','postcards','meadows','leafwork','sward','botany','errands','fitting','walks','residents','world','riverlights','gardens','voices','keepsakes','visits','flightdeck','airways','firefly','trailgames','trailart','ridebook','ridecraft','trailmagic','trailflight','dropin','wingmates','title','guardian','flight'].map(n=>read(n+'.js')).join('\n');
 // This pinned Three build eagerly queries shader logs and uniform
 // locations inside compile(), serialising all link jobs. Allow one
 // opt-in submit pass. Keep normal error reporting on first use and fail
@@ -25,7 +25,8 @@ function parallelThree(){
 let page = read('page.html.in');
 for (const [slot,content] of [
  ['DAWN',read('daybreak.css')],
- ['STYLE',read('game.css')+'\n'+read('flightdeck.css')+'\n'+read('ridebook.css')+'\n'+read('title.css')],
+ ['STYLE',read('game.css')+'\n'+read('flightdeck.css')+'\n'+read('ridebook.css')+'\n'+read('title.css')+'\n'+read('guardian.css')],
+ ...['vellum','window','tansy'].map(name=>[name.toUpperCase(),fs.readFileSync(path.join(__dirname,name+'.webp')).toString('base64')]),
  ['SCRIPT',read('daybreak.js')+'\n'+js],
  ['THREE','/*'+read('vendor/THREE-LICENSE.txt')+'*/\n'+parallelThree()]
 ]) {

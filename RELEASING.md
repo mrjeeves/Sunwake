@@ -32,6 +32,7 @@ node qa/canopy.cjs review phone
 node qa/canopy.cjs review portrait
 node qa/canopy.cjs review tablet
 node qa/bay-title.cjs
+node qa/first-post.cjs
 node qa/tunnels.cjs
 node qa/fleet-resume.cjs
 ```

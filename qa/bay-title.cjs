@@ -14,7 +14,7 @@ function rig(){
    if(o.userData.approach)sides.add(o.userData.approach);
   });
   return {train:titleTargets.train,plane:{x:a.x,y:a.y},lamps:n,gl:renderer.getContext().getError(),
-   sides:sides.size,clock:railClock,seat:windowSeats[0]?.position.x,original:family.crossings[0].userData.train.visible};
+   sides:sides.size,clock:railClock,seat:window.previewSeat,original:family.crossings[0].userData.train.visible};
  };
  window.enterAndReturn=()=>{
   bayStart(true,0);draw();
@@ -29,6 +29,7 @@ function rig(){
  const url='https://sunwake-flight.sappysouffle33.chatgpt.site/',errors=[];
  const src=process.env.BASE?fs.readFileSync('Sunwake.html','utf8'):require('../sunwake/build.cjs');
  const body=src.replace('return {resize,draw,locate};','return {resize,draw,locate,inspect:()=>({renderer,scene,family})};')
+  .replace('if(preview)return trains[0];','if(preview){window.previewSeat=trains[0].children[1].position.x;return trains[0]}')
   .replace('tunnels.cap(m);','tunnels.cap(m);m.userData.approach=chunk.mid.distance<railway.length/2?1:-1;')
   .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
  p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
@@ -60,7 +61,10 @@ function rig(){
   assert(poses[4].seat<poses[2].seat-25&&poses[5].seat>poses[2].seat+25,'Train should run on both approaches');
  }
  const car=poses.at(-1).train[0];assert(car);
- await p.mouse.click(car.x,car.y);await p.waitForSelector('#teaWindow[open]',{timeout:3500});
+ await p.click('#tea');await p.waitForSelector('#teaWindow[open]',{timeout:3500});
+ await p.evaluate(()=>postcard(41));
+ if(process.argv.includes('--shots'))await p.screenshot({path:'output/Sunwake-review/tea.jpg',quality:94});
+ await p.click('#teaGreet');
  await p.click('#teaBack');await p.waitForSelector('#teaWindow[open]',{state:'hidden'});
  if(!process.env.BASE){
   const {during,after}=await p.evaluate(()=>enterAndReturn());

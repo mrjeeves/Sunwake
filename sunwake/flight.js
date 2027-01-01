@@ -92,6 +92,7 @@ function draw(){
  if(world===undefined)openSky();
  const coast=prepareCoast(),away=offCourse();
  const a=stage();
+ if(g.bay?.firstPost){firstDelivery.draw(a);return}
  if(g.bay){bayDraw(a,coast);if(daybreak.active)daybreak.finish();return}
  if(world){
   c.clearRect(0,0,w,h);
@@ -156,8 +157,9 @@ function tick(ts){
  const elapsed=prev?max(0,(ts-prev)*.001):0,dt=min(elapsed,.05);prev=ts;
  if(mode==='fly')world?.draw.pace?.(elapsed);
  time+=dt;
- if(mode!=='home')step(dt,elapsed);
- draw();
+ if(g.bay?.firstPost)firstDelivery.step(dt);
+ else if(mode!=='home')step(dt,elapsed);
+ if(!firstDelivery.open||firstDelivery.flying)draw();
  if(bayDialog.open||windMap.open)liveChart(ts);
  if(!paused)frame=requestAnimationFrame(tick);
 }
@@ -728,7 +730,11 @@ function unfreeze(){
  canvas.focus({preventScroll:true});
  controls.resumeTalk();
 }
-function playSunwake(){if(world)bayStart();else start()}
+function playSunwake(){
+ if(!world)start();
+ else if(roomFlight.drop?.current||bayJournal(lastSea()).position)bayStart();
+ else firstDelivery.begin();
+}
 function start(from=checkpoint,replay=false){
  if(g?.bay)storeBay();
  if(replay&&!from?.visitTrail&&from!==g.retry)visitHistory=[];
@@ -881,7 +887,7 @@ $('#tea').onclick=()=>{
  teaWindow.classList.remove('toasting');teaWindow.showModal();
  $('#teaGreet').focus({preventScroll:true});
 };
-teaWindow.onclose=()=>{teaVisit=null;$('#tea').focus({preventScroll:true})};
+teaWindow.onclose=()=>{teaVisit=null;if(!firstDelivery.open&&mode==='home')$('#tea').focus({preventScroll:true})};
 $('#teaBack').onclick=()=>teaWindow.close();
 $('#teaGreet').onpointermove=e=>{
  if(teaVisit)teaVisit.aim=clamp(2*e.clientX/w-1,-1,1);
@@ -925,6 +931,7 @@ panel.addEventListener('cancel',e=>{
  e.preventDefault();if(mode==='over'||mode==='won')home();else resume();
 });
 window.addEventListener('blur',()=>{
+ if(firstDelivery.open){firstDelivery.release();return}
  controls.reset(!!g.bay);
  // Play together lives outside the iframe. Opening it must leave the
  // current flight in place, even before the first session event.
@@ -932,6 +939,7 @@ window.addEventListener('blur',()=>{
  if(canSteer()||inScene())pause();
 });
 function checkpointFlight(strict=false){
+ if(firstDelivery.open){if(strict)localStorage.setItem('sunwake-handoff','home');return}
  stashRide();
  if(g.bay&&storeBay()===false&&strict)throw Error('Sunwake could not save this flight.');
  if(strict){

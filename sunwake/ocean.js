@@ -652,9 +652,9 @@ function seaLight(T,camera){
      vec3 norm=normal;
      if(masonry==48.){
       // Duck courteously out of the actual flight envelope. Evaluate
-      // distance once per vertex from the same carriage-local pivot.
+      // distance once per vertex from the writing desk's local pivot.
       vec3 sill=(modelMatrix*vec4(-1.45,1.88,.81,1.)).xyz;
-      float bow=(1.-focusTea)*(1.-smoothstep(.48,1.29,distance(cameraPosition,sill)));
+      float bow=(1.-step(.5,focusTea))*(1.-smoothstep(.48,1.29,distance(cameraPosition,sill)));
       float time=${quiet?'0.':'clock'};
       float hello=.5+.5*sin(1.83*time);
       hello=hello*.31+salute*1.65;

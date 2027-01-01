@@ -213,7 +213,7 @@ function trainStatus(e){
  const seat=e.coach,v=g.bay;
  if(seat){
   const {station,delay,remaining}=rideTime(seat.index);
-  return (seat.index===vellumExpress?'Vellum · ':'')+station.name+' · '+(delay>0?railDuration(delay):'Leaves in '+railDuration(remaining));
+  return station.name+' · '+(delay>0?railDuration(delay):'Leaves in '+railDuration(remaining));
  }
  if(!v.trainView){
   // Let a free-flying visitor read the time without opening the map.
@@ -296,40 +296,10 @@ function stationBoard(site){
   btn.textContent=town==null?station.name:'Meet train at '+station.name;
   const eta=document.createElement('small');
   eta.textContent=delay>0?'In '+railDuration(delay):'Board · '+railDuration(remaining);
-  if(index===vellumExpress)eta.textContent='Vellum · '+eta.textContent;
   if(delay<=0)btn.classList.add('boarding');
   btn.append(eta);
   btn.onclick=()=>interceptTrain(station);el.append(btn);
  }
-}
-// The tea stays in carriage coordinates. Vellum, made in the same rig as
-// the other residents, shares this pivot and tray motion with the enamel.
-function teaService(b){
- const cream='#ffecd0',gold='#efac4c';
- const face=(x,y,z)=>[-1.54+.9659*x+.2588*z,y,.363+.9659*z-.2588*x];
- // Turn the foot, bowl, rolled lip and tea as one continuous profile.
- const goldBand='#ffc24c',blue='#28508e',white='#ffefd0';
- const profile=[
-  [0,1.517,cream],[.051,1.517,cream],[.054,1.51,gold],[.063,1.512,gold],
-  [.065,1.518,white],[.123,1.526,white],[.157,1.54,blue],[.161,1.548,goldBand],
-  [.157,1.552,goldBand],[.151,1.55,blue],[.138,1.546,blue],[.136,1.545,gold],
-  [.086,1.533,white],[.051,1.532,white],[.049,1.539,white],[.047,1.54,gold],
-  [.04,1.545,white],[.052,1.554,white],[.063,1.575,white],[.069,1.602,white],
-  [.07,1.609,goldBand],[.071,1.638,blue],[.072,1.641,goldBand],[.074,1.65,white],
-  [.075,1.654,goldBand],[.072,1.655,goldBand],[.068,1.645,white],
-  [.067,1.644,'#94321e'],[0,1.644,'#94321e']
- ];
- b.masonry(48);
- const ring=(i,j)=>face(.194+profile[j][0]*sin(i*TAU/44),profile[j][1],.382+profile[j][0]*cos(i*TAU/44));
- for(let j=1;j<profile.length;j++)for(let i=0;i<44;i++)
-  b.quad(ring(i,j-1),ring(i+1,j-1),ring(i+1,j),ring(i,j),profile[j][2]);
- const handle=(i,j)=>{
-  const a=i*PI/19-.12,r=.031+.006*cos(j*TAU/9);
-  return face(.25+r*1.29*sin(a),1.6+r*cos(a),.382+.006*sin(j*TAU/9));
- };
- for(let i=0;i<21;i++)for(let j=0;j<9;j++)
-  b.quad(handle(i,j),handle(i+1,j),handle(i+1,j+1),handle(i,j+1),j===0?goldBand:cream);
- b.masonry(0);
 }
 // The glass is an actual aperture. A single leaf slides on the outside
 // of each coach, clearing the inboard curtain rails and the side mouldings.
@@ -913,12 +883,6 @@ function* coastLine(T,light,g,b,grove,r,station){
    unit.add(rods);
   }else passengerCoach(car,j);
   unit.add(car.mesh(light.enamel));
-  if(j===1){
-   const tray=facets(T);
-   teaService(tray);
-   const tea=tray.mesh(light.enamel);
-   tea.name='Bergamot service';unit.add(tea);
-  }
   if(j)coachDoors(T,light,unit,j);
   train.add(unit);
   // Derive the removal point from the real extremities of this vehicle.
@@ -931,7 +895,7 @@ function* coastLine(T,light,g,b,grove,r,station){
  g.userData.driveTrain=(clock,gap)=>{
   // A common phase keeps the express rolling through Start and the
   // prologue. A small distance component times its passage with the flight.
-  const distance=teaVisit?pitch+1.5+(quiet?0:9.1*sin(.31*(clock-teaVisit.at))):quiet?5.729-.369*(gap-30):((clock*3.171+.06*(67-gap)+16)%60)-25;
+  const distance=quiet?5.729-.369*(gap-30):((clock*3.171+.06*(67-gap)+16)%60)-25;
   train.position.x=distance;
   train.visible=false;
   for(const {unit,wheels,lo,hi} of vehicles){

@@ -1563,7 +1563,9 @@ function rig(){
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,450))});
   p.on('console',m=>{if(m.type()==='error'||m.text().includes('GL_INVALID')){errors.push(m.text().slice(-900));console.log(errors.at(-1))}});
   await p.route('https://canopy.test/',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('https://canopy.test/');
-  await p.click('#go');await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
+  await p.click('#go');
+  if(await p.locator('#firstPost[open]').count())await p.click('#postSkip');
+  await p.addStyleTag({content:'#sunwakeApp > :not(#world):not(#view){visibility:hidden!important}#world{visibility:visible!important}#chart{display:none!important}'});
   console.log(await p.evaluate(()=>device()));
   if(process.env.BASE)await p.evaluate(()=>window.baseline=true);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>plantProfile()),[phone,touch]);

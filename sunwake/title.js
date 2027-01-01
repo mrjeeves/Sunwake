@@ -26,7 +26,7 @@ function coverTarget(x,y){
  const a=titleTargets.plane;
  if(!a||teaVisit)return;
  if(hypot((x-a.x)/1.32,y-a.y)<a.s*.88)return 'go';
- for(const car of titleTargets.train)if(hypot(x-car.x,y-car.y)<max(17,h*.024))return 'tea';
+ for(const car of titleTargets.train)if(hypot(x-car.x,y-car.y)<max(17,h*.024))return 'go';
 }
 function canGreet(x,y){return !!coverTarget(x,y)}
 function greet(x,y){
