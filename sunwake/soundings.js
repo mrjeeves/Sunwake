@@ -171,7 +171,7 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPo
  if(g?.bay)storeBay(!!pass);
  if(!pass){controls.reset();listen();world.draw.prime()}
  g=fresh();useSea(id);
- const log=firstPost?{found:{},spark:0,chartScale:2,phase:123}:bayJournal(),story=legends[id];
+ const log=firstPost?{found:{},spark:0,chartScale:2,phase:182.75}:bayJournal(),story=legends[id];
  const v=g.bay={firstPost,log,region,story,pin:null,when:0,seen:{},bump:0,turn:0,grassTime:0,phase:phase??log.phase??region.phase};
  v.skyHeld=held??(log.skyHeld===true);
  const drop=roomFlight.drop;
@@ -179,14 +179,18 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPo
  const back=arrival?.back;
  const p=pass?{x:pass.x,s:pass.s,y:pass.y,heading:pass.heading}:back?back.position:returnToDock||v.bookmark?null:log.position;
  v.course=pass?pass.course:back?back.course??null:returnToDock||v.bookmark?null:log.course??null;
- v.start=firstPost?firstPost.start:p&&[p.x,p.s,p.y,p.heading].every(Number.isFinite)?p:region.dock;
+ v.start=arrival?.nursery?nurseryApproach():firstPost?firstPost.start:p&&[p.x,p.s,p.y,p.heading].every(Number.isFinite)?p:region.dock;
  g.id='bay';g.level={b:region.book.index,hero:region.who,biome:region.book.day,name:region.name,night:0};
  g.blend=1;g.shimmer=0;
  g.score=log.spark;g.speed=0;g.N=seaDusk(v);g.fuel=1;g.back=0;g.charge=0;
  if(pass){v.approach=pass.from;v.pilot=pass.pilot}
  else setMode('fly');
  const e=prepareCoast();
- if(arrival){
+ if(arrival?.nursery){
+  e.viewpoint={...v.start,tilt:.06};
+  e.soaring=true; // The cloud discovery is earned on the pilot's first climb.
+ }
+ else if(arrival){
   if(!back)Object.assign(e,joinAnchor(e,arrival.anchor,drop.seat));
   v.launched=true;
  }
@@ -239,6 +243,7 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPo
   g.joy=2;g.shimmer=1;
  }else if(v.letter)baySay(region.who,'✉  '+v.letter,3.3,v.host);
  else if(pass)baySay(region.who,region.name+' ahead',2.54);
+ else if(arrival?.nursery)baySay('star','Tansy’s Window  ·  The old fig tree',4,v.byId.nursery);
  else if(!p&&!g.friend)baySay(region.who,story[0],4,v.host);
  else if(v.pin)baySay(patron(v,v.pin),siteHint(v,v.pin),3.5,v.pin);
  else if(v.ready&&!reunited(v))baySay(region.who,siteHint(v,v.byId.home),3.5,v.byId.home);

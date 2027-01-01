@@ -264,6 +264,10 @@ const signs=['Swallow','Marigold','Kingfisher','Foxglove','Thimble','Golden Pear
 const vellumPost='crownDoor0';
 // Local to Suncrown. The nursery looks north, back up Royal Road.
 const oldFig={x:-10,z:155,y:22,r:3.6};
+function nurseryApproach(){
+ const sill=nurserySill();
+ return {...sill,s:sill.s+6.8};
+}
 function nurserySill(){
  const [x,s]=wonderSurvey[0][0],a=oldFig;
  return {x:x+a.x,s:s-a.z+a.r+1.2,y:crownBase+a.y,heading:PI};
@@ -322,8 +326,8 @@ function gazetteer(r,stops,add){
    if(alley)stops.at(-1).bothFaces=true;
   }
   const sill=nurserySill();
-  site('nursery','Tansy’s Window','The old fig tree',sill,'The round window above the fork. This is where you first met Tansy.',
-   {...sill,s:sill.s+13},'district');
+  site('nursery','Tansy’s Window','The old fig tree',sill,'Your first delivery. A little flying squirrel sleeps behind the round window above the fork.',
+   nurseryApproach(),'nursery');
   site('crownFork','Royal Road Fork','Suncrown',{x:374,s:354,y:17},'Follow the river to Plover Point, or take the inn road west to Saltglass Quay.',
    {x:374,s:379,y:18.7,heading:PI},'district');
   for(const [i,[title,X,Z,Y]] of [['Royal Road',0,60,5],['Lion Gate',0,6,16],['Sun Court',0,-22,15],['Throne Room',0,-58,15],['Bell Lane',crownPlan.bells,crownPlan.parade-11,5],['Rose Gate',-57,0,12]].entries()){

@@ -237,7 +237,10 @@ function paintBay(){
    const p=bayPoint(v,a),x=X(p.x),y=Y(p.s);
    v.landmarks.push({x,y,a});
    place(x,y,1,1);
-   if(a.way){
+   if(a.way==='nursery'){
+    circle(0,0,20,'#53263d','#ffe19a',3);
+    star(0,0,14,'#ffd576');
+   }else if(a.way){
     circle(0,0,8,'#75445a','#ffe08b',2);
    }else if(a.folio!=null){
     circle(0,0,25,'#49284c','#ffdc85',3);
@@ -356,9 +359,10 @@ function passageLabels(v,e,px,py){
   c.fillStyle='#e4fffa';c.fillText(label,x+14,y);
   v.exits.push({x,y,r,id});occupied.push({x,y,r});
  }
- if(layers.names)for(const a of v.sights){
+ // Reserve a label for the nursery before the surrounding shops fill the ward.
+ if(layers.names)for(const a of v.byId.nursery?[v.byId.nursery,...v.sights.filter(s=>s!==v.byId.nursery)]:v.sights){
   if(a.roost!=null&&a!==v.pin&&a!==v.choice&&!shownOnChart(v,a))continue;
-  if(!shownOnChart(v,a)||a.layer!=='villages'&&a.folio==null&&localScale<=1&&a!==v.choice&&a!==v.pin)continue;
+  if(!shownOnChart(v,a)||a.way!=='nursery'&&a.layer!=='villages'&&a.folio==null&&localScale<=1&&a!==v.choice&&a!==v.pin)continue;
   const p=a.points[0],X=chartX(p.x),Y=chartY(p.s);
   if(X<-12||X>1012||Y<-12||Y>1012)continue;
   const r=c.measureText(a.name).width*.5+(a.town!=null&&v.log.postmarks&1<<a.town?33:15);

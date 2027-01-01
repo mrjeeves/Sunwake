@@ -318,17 +318,19 @@ function makeWorld(){
   U.rasterHeight.value=max(1,height);
   lightPass.resize(width,height,!sky.quality&&!edgeRest);
  }
+ let story;
  function resize(){
+  const width=g.bay?.firstPost?el.clientWidth:w,height=g.bay?.firstPost?el.clientHeight:h;
   // Resolve subpixel bridge cables and brass in the opaque pass. Native
   // retina phones already have this coverage, so keep their pixel cap.
   const retina=matchMedia('(pointer: coarse)').matches;
-  const ratio=min(retina?dpr:max(dpr,1.24),1.75,sqrt((retina?2030000:2300000)/(w*h)))*[1,.88,.76][sky.quality];
-  renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
+  const ratio=min(retina?dpr:max(dpr,1.24),1.75,sqrt((retina?2030000:2300000)/(width*height)))*[1,.88,.76][sky.quality];
+  renderer.setPixelRatio(ratio);renderer.setSize(width,height,false);
   fitScenery();
   const scale=ratio*[.49,.4,.32][sky.quality];
-  reflection.setSize(max(1,round(w*scale)),max(1,round(h*scale)));
-  U.ratio.value=w/h;
-  camera.aspect=mirror.aspect=w/h;camera.updateProjectionMatrix();mirror.updateProjectionMatrix();
+  reflection.setSize(max(1,round(width*scale)),max(1,round(height*scale)));
+  U.ratio.value=width/height;
+  camera.aspect=mirror.aspect=width/height;camera.updateProjectionMatrix();mirror.updateProjectionMatrix();
  }
  const p=new T.Vector3();
  function project3(p){
@@ -350,6 +352,11 @@ function makeWorld(){
   return seatCamera;
  }
  function draw(a){
+  const post=g.bay?.firstPost;
+  if(post){
+   story??=storybook(T,sky);
+   if(post.page===1){story.nursery(renderer,post,camera.aspect);return}
+  }else if(story){story.dispose();story=null}
   if(daybreak.active)prepareWardrobe();
   if(!idleQueued&&window.requestIdleCallback){
    idleQueued=true;window.requestIdleCallback(idleEffect);
@@ -590,10 +597,11 @@ function makeWorld(){
     titleTargets.train.push(project3(p.set(0,1.54,0).applyMatrix4(car.matrixWorld)));
    }
   }
-  const lens=teaVisit?teaLens(sky.writingDesk):camera;
+  const lens=post?story.frame(post,camera,plane):teaVisit?teaLens(sky.writingDesk):camera;
   const toast=teaVisit?time-teaVisit.toast:10;
   U.salute.value=ramp(0,.56,toast)*ramp(2,1.1,toast);
-  U.focusTea.value=teaVisit?sky.writingDesk.scale.x:0;
+  const atDesk=teaVisit||post&&post.page>=2&&post.page<=5;
+  U.focusTea.value=atDesk&&sky.writingDesk?sky.writingDesk.scale.x:0;
   U.clipRange.value.x=lens.near;
   // In free flight use actual movement since the last page. Crossing
   // the story camera's fixed grid mustn't interrupt a blend mid-flight.
@@ -623,7 +631,7 @@ function makeWorld(){
   }
   else if(family.bay)lightPass.render(scene,lens);
   else{renderer.setRenderTarget(null);renderer.render(scene,camera)}
-  if(plane.visible){
+  if(plane.visible&&!post){
    if(attitude&&g.slip>0&&!quiet){
     const cp=cos(attitude.pitch);
     p.set(sin(attitude.heading)*cp,sin(attitude.pitch),-cos(attitude.heading)*cp);

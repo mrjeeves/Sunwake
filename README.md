@@ -24,7 +24,8 @@ node prepare.mjs --check
 Open `Sunwake.html` in a WebGL 2 browser to play offline. The build also writes the same page to `sunwake/index.html`. Both files are generated. No package install or AMS account is needed to build or play solo.
 
 * [Game source](sunwake/) includes the page template, styles, gameplay, renderers and shaders. [build.cjs](sunwake/build.cjs) lists the script order and embeds the artwork and pinned Three.js runtime.
-* [pigments.js](sunwake/pigments.js) maps eight painted WebP sheets to materials. [guardian.js](sunwake/guardian.js) uses three additional story illustrations. [leafwork.js](sunwake/leafwork.js) and [sward.js](sunwake/sward.js) generate leaves, flowers and bent grass blades at runtime.
+* [pigments.js](sunwake/pigments.js) maps eight painted WebP sheets to materials. [leafwork.js](sunwake/leafwork.js) and [sward.js](sunwake/sward.js) generate leaves, flowers and bent grass blades at runtime.
+* [First Post](sunwake/guardian.js) follows an embedded reading, highlighting each word alongside [live scenes](sunwake/first-post.js). New pilots start outside Tansy’s Window after the story. To replay it from an existing save, choose **Tea with Vellum → First delivery** on the title screen.
 * [sunwake-ams.json](sunwake-ams.json) and [icon.png](icon.png) define the AMS app. [prepare.mjs](prepare.mjs) checks the packaged page byte for byte against a fresh build, including embedded art, and verifies the manifest, icon and download metadata.
 
 See [testing and release instructions](RELEASING.md) for the browser checks and package workflow. The hosted browser game and fleet installations update separately.

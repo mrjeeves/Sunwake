@@ -65,7 +65,7 @@ function fresh(){
   scene:'',charge:0,boost:0,slip:0,joy:0,sky:0,scarf:0,turn:0,flash:0};
 }
 g=fresh();
-function canSteer(){return mode==='fly'||mode==='landing'}
+function canSteer(){return !firstDelivery.open&&(mode==='fly'||mode==='landing')}
 function inScene(){return mode==='meet'||mode==='story'}
 function homeAmount(){return mode==='home'?1:g.launch?1-ramp(0,quiet?.34:1.5,g.t):0}
 function meeting(){return mode==='meet'?ramp(0,1.44,g.visit)*ramp(5.92,4.36,g.visit):0}
@@ -159,7 +159,7 @@ function tick(ts){
  time+=dt;
  if(g.bay?.firstPost)firstDelivery.step(dt);
  else if(mode!=='home')step(dt,elapsed);
- if(!firstDelivery.open||firstDelivery.flying)draw();
+ if(!firstDelivery.open||firstDelivery.playing)draw();
  if(bayDialog.open||windMap.open)liveChart(ts);
  if(!paused)frame=requestAnimationFrame(tick);
 }
@@ -931,7 +931,7 @@ panel.addEventListener('cancel',e=>{
  e.preventDefault();if(mode==='over'||mode==='won')home();else resume();
 });
 window.addEventListener('blur',()=>{
- if(firstDelivery.open){firstDelivery.release();return}
+ if(firstDelivery.open)return;
  controls.reset(!!g.bay);
  // Play together lives outside the iframe. Opening it must leave the
  // current flight in place, even before the first session event.

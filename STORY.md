@@ -21,12 +21,23 @@ Your first delivery is yourself. Your longer job is to be the best guardian and 
 
 **Tansy and Mum** live at the round window in the old fig tree above the bay. The nursery is the emotional centre of the game. Mum can ask a question without knowing the answer. Tansy makes choices before she has words. Give her time to respond. Keep the window, lamp, green embroidered quilt, acorn clasp and tiny paw on the gold star recognisable.
 
-## Play the opening
+## The opening book
 
-1. A light comes on in the model kingdom beside Vellum's inkpot. For the first time, you can feel the pen. He says hello when your corner moves. Let the player try a crease before explaining the magic.
-2. Vellum sends you to one warm window. Your first shape is the plane. Let a gentle current help on this first trip. Missing a light must never make a baby wait for a retry.
-3. A very small sneeze. Someone whispers “Bless you.” Land on the sill. **Tansy is eleven minutes old.** Mum tucks in the quilt. A paw slips out and comes to rest on your star. Let the player stay as long as they like.
-4. Across the water, Pip calls three times. Tansy's ear lifts three times. Mum has seen it too. She asks you to find out who is calling. Hand the player into **Pip’s way home** in Whalesong Bay. Save the message under the fold.
+At eleven minutes past midnight, open a book. A gentle older British voice reads it aloud. Light the words as he says them. Each spread has a moving window into the game. Leave the pauses in the reading so there is time to watch.
+
+1. **Whalesong Bay.** Drift over the sleeping roofs towards Suncrown. “Well, nearly the whole of it.”
+2. **Tansy.** A newborn flying squirrel takes a breath under the embroidered quilt. A very small sneeze. Then we learn her name.
+3. **A letter for every newborn.** A little bell moves at Vellum’s Post. Vellum sends a special kind of letter, one that will look after her as she grows.
+4. **Vellum’s Post.** Follow his gaze down to the desk. Every last letter already has somebody. He needs a fresh sheet.
+5. **A tickle of gold.** The quill draws a star. It tickles. That is how you wake up.
+6. **The first fold.** Trying to rub the tickle off, you fold a corner. Then another. And suddenly you have wings.
+7. **The old fig tree.** Follow the plane down Royal Road to the glowing window. “And what were you to deliver? Yourself.”
+
+Give the player control outside the **closed** window, facing it. Keep **Tansy’s Window** labelled on the Whalesong map so a pilot can always find the way home. Skipping the book leads to the same place.
+
+### The next visit
+
+Save the greeting for a visit to the sill. Someone whispers “Bless you.” Mum tucks in the quilt. A paw slips out and comes to rest on your star. Let the player stay as long as they like. Across the water Pip calls three times. Tansy's ear lifts three times. Mum has seen it too. She asks you to find out who is calling. Save the message under the fold.
 
 ## The story beyond the opening
 
@@ -69,6 +80,6 @@ A letter opening flat, a larger wing and carrying a parcel are actions. The old 
 
 ## What you can play
 
-[The opening](sunwake/guardian.js) uses three plates from the original *First Post* boards, a short steerable flight over Suncrown, and the existing Whalesong introduction to Pip. Start runs it for new pilots. **Tea with Vellum → First delivery** replays it independently of a saved flight. The counter is a real shop in Suncrown. The later nursery visits, interactive keepsakes, unfolding reveal, other guardians and additional forms above are story plans.
+**Start** opens the book on a new flight. Pip is the first active quest after the book closes. **Tea with Vellum → First delivery** replays the book and returns to the title without moving the saved plane. Vellum also has a permanent counter in Suncrown. The greeting at the sill, later nursery visits, keepsakes, unfolding reveal, other guardians and further folds are story plans.
 
-The original boards were *First Post*, panels 91 (the star), 61 (the window) and 62 (the paw). The in-game plates live in [vellum.webp](sunwake/vellum.webp), [window.webp](sunwake/window.webp) and [tansy.webp](sunwake/tansy.webp). Keep new story decisions here so the next chapter can be written from the repository alone.
+[The reading](sunwake/first-post.mp3) is embedded for offline play. [The book](sunwake/guardian.js) keeps the transcript, page starts and word cues together, all in hundredths of a second. When editing the narration, retime the corresponding words and [camera and character cues](sunwake/first-post.js) together. Use the game renderer for every scene. Keep new story decisions here so the next chapter can be written from the repository alone.

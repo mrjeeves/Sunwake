@@ -468,7 +468,7 @@ function paperAttitude(e,dt,prev){
 // Look along the nose even in a hover. Keep a little space above the
 // crease on climbs, so a window at the current pitch stays in sight.
 function flightDip(a,e){
- if(g.bay?.firstPost)return mix(.14,-.074,ramp(48,84,g.bay.firstPost.progress));
+ if(g.bay?.firstPost)return -.06;
  // Frame the skyline on arrival. Blend back to the usual chase camera
  // over the first few wingspans, without changing flight pitch or speed.
  const v=e.viewpoint;

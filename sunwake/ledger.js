@@ -42,6 +42,7 @@ function shownOnChart(v,a){
  if(a===v.pin||a===v.choice)return true;
  if(a.way){
   if(!layers.addresses||!layers.names)return false;
+  if(a.way==='nursery')return true;
   if(a.way==='station')return layers.rail&&localScale>=2;
   return localScale>=(a.way==='shop'?8:a.way==='district'?4:2);
  }
