@@ -1,27 +1,21 @@
 function makeGlider(T,light){
  const fuselage=new T.Group(),sails=[],tips=[],hinges=[];
- const hull=facets(T),nose=[0,.115,-1.52],keel=[0,-.293,.972];
- const pivot=new T.Vector3(...nose),ridge=[0,.068,.771];
- const red='#f74732',cream='#fffadd',gold='#ffc558';
+ // The folded sheet on Vellum's desk, with a dropped centre fold,
+ // two broad ivory wings and a second layer of paper at each shoulder.
+ const hull=facets(T),nose=[0,.115,-1.52],keel=[0,-.264,.946];
+ const pivot=new T.Vector3(...nose),ridge=[0,.033,.914];
  for(let d of [-1,1]){
-  const b=facets(T),tip=[d*1.081,.093,.606],crease=[.136*d,.013,.818],edge=[d*.409,.031,.785];
-  // Cut the stripes into the paper. No overlapping decals on the wing.
-  const point=(p,q,t)=>p.map((v,i)=>mix(v,q[i],t)),base=d>0?'#fff0cd':'#ffffef';
-  b.tri(nose,edge,crease,d>0?'#ffd2a3':'#ffeac2');
-  // Both sides of the fold share a single stationary seam. The moving
-  // paper ends there, even when the two wings bend by different amounts.
+  const b=facets(T),tip=[d*1.002,.175,.836],crease=[d*.096,.088,.943];
+  const shoulder=tip.map((v,i)=>mix(nose[i],v,.556));
+  b.tri(nose,shoulder,crease,d>0?'#ffd7ae':'#ffe0bd');
+  b.tri(shoulder,tip,crease,d>0?'#fff1cc':'#fff9e1');
   hinges.push(new T.Vector3(...crease).sub(pivot).normalize());
-  hull.tri(nose,crease,ridge,d>0?'#ab3434':'#ed5636');
-  hull.tri(nose,keel,crease,d>0?'#a0383c':'#e05742');
-  hull.tri(crease,keel,ridge,d>0?'#8a2230':'#c53a2e');
-  b.tri(tip,point(tip,nose,.188*.654),point(tip,edge,.188),red);
-  for(let [start,end,color] of [[.188,.248,cream],[.248,.285,red],[.285,.325,base],[.325,.346,gold]])
-   b.quad(point(tip,edge,start),point(tip,nose,start*.654),point(tip,nose,end*.654),point(tip,edge,end),color);
-  b.quad(point(tip,edge,.346),point(tip,nose,.346*.654),nose,edge,base);
+  hull.tri(nose,crease,ridge,d>0?'#ca936b':'#e7bb8b');
+  hull.tri(nose,keel,crease,d>0?'#dfaf80':'#ffe0b4');
+  hull.tri(crease,keel,ridge,d>0?'#ac7757':'#d59d74');
   // A turned-under hem along the trailing edge, visible on a hard bank.
   const down=p=>[p[0],p[1]-.022,p[2]-.006];
-  b.quad(crease,edge,down(edge),down(crease),'#cf904e');
-  b.quad(edge,tip,down(tip),down(edge),'#eeba73');
+  b.quad(crease,tip,down(tip),down(crease),'#dca870');
   const sail=b.mesh(light.bright);
   const ink=sail.geometry.attributes.color,pos=sail.geometry.attributes.position;
   for(let k=0;k<pos.count;k++){
@@ -29,22 +23,22 @@ function makeGlider(T,light){
    const crease=aft*ramp(.39,.11,across);
    ink.setXYZ(k,ink.getX(k)*(1-.11*crease),ink.getY(k)*(1-.18*crease-.05*aft),ink.getZ(k)*(1-.16*aft));
   }
-  sail.geometry.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(pos.count).fill(-1),1));
+  sail.geometry.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(pos.count).fill(d<0?-2:-1),1));
   sails.push(sail);fuselage.add(sail);
   tips.push(new T.Vector3(...tip));
  }
  const spine=hull.mesh(light.bright);
  const count=spine.geometry.attributes.position.count;
  spine.geometry.setAttribute('masonry',new T.Float32BufferAttribute(
-  Float32Array.from({length:count},(_,k)=>k%9<3?-2:0),1));
+  new Float32Array(count).fill(-1),1));
  fuselage.add(spine);
  // The postmasters gild the tips after the last letter.
  const paper=sails.map(s=>s.geometry);
  const gilded=paper.map(geo=>{
   const out=geo.clone(),colors=out.attributes.color;
   for(let i=0;i<colors.count;i++){
-   const r=colors.getX(i),b=colors.getZ(i);
-   const tint=new T.Color(b<.25?0xffc544:r<.88?0x204577:b>.91?0xbafffc:0x58cddf);
+   const x=abs(geo.attributes.position.getX(i));
+   const tint=new T.Color(x>.89?0xffc544:x>.5?0x58cddf:x>.05?0x204577:0xbafffc);
    colors.setXYZ(i,tint.r,tint.g,tint.b);
   }
   return out;

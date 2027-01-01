@@ -1005,7 +1005,7 @@ function seaLight(T,camera){
        col+=solar()*(.244*gleam+.028*fleck);
        // The stationer's foil is printed on the sheet, so it bends with
        // the wing. Reveal the finer engraving only when the eye is near.
-       if(masonryCoord.z> -1.5&&d<.149){
+       if(d<.149){
         vec2 sheet=vec2(abs(masonryCoord.x),masonryCoord.y+1.52);
         float along=sheet.y;
         float pen=sheet.x-.222*along;
@@ -1022,14 +1022,13 @@ function seaLight(T,camera){
         vec3 bronze=mix(vec3(.68,.29,.097),vec3(1.,.81,.32),sideLight);
         col=mix(col,bronze+solar()*(.3*gleam+.084*fleck),ink*show*.92);
        }
-       // Printed gold leaf follows both facets of the spine. Filtering the
-       // ink in screen pixels keeps the points legible at phone size.
+       // Vellum's four-point star travels on the left wing, even in a bank.
        if(masonryCoord.z< -1.5){
-        vec2 p=(masonryCoord.xy-vec2(0.,.098))/vec2(.086,.159);
-        float a=abs(mod(atan(p.x,-p.y)+.62831853,1.25663706)-.62831853);
-        float sdf=length(p)*(cos(a)+2.21*sin(a))-1.;
+        vec2 p=abs((masonryCoord.xy-vec2(-.49,.45))/vec2(.198,.259));
+        float sdf=max(p.x,p.y)+2.34*min(p.x,p.y)-1.;
         float aa=clamp(fwidth(sdf)*.59,.012,.76);
-        col=mix(col,vec3(1.,.783,.269)+.137*gleam,1.-smoothstep(-aa,aa,sdf));
+        col=mix(col,vec3(.69,.315,.073),1.-smoothstep(-aa,aa,sdf-.122));
+        col=mix(col,vec3(1.,.677,.129)+.137*gleam,1.-smoothstep(-aa,aa,sdf+.044));
        }
       }
      }else if(abs(paintKind-9.)<.5){

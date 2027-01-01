@@ -398,7 +398,7 @@ function nurseryTree({b,lit,trees,beam,shell,brass,lamp}){
    trees.spray(X,H+2,Z,9,6,j%3?'#88a847':'#61984e',1,true);
   }
  }
- // A deep brass-lined reveal, mullions, a little star and two sill lamps.
+ // A deep brass-lined reveal, a pendant star and two sill lamps.
  const pt=(i,r,d)=>[x+r*cos(i*TAU/36),y+r*sin(i*TAU/36),edge-d];
  lit.masonry(17);
  for(let i=0;i<36;i++){
@@ -414,13 +414,13 @@ function nurseryTree({b,lit,trees,beam,shell,brass,lamp}){
   b.quad(pt(i,2.54,.25),pt(i+1,2.54,.25),pt(i+1,2.59,.25),pt(i,2.59,.25),brass);
  }
  lit.masonry(0);b.masonry(19);
- for(const d of [-1,1])beam([x+d*.98,y-1.86,edge-.31],[x+d*.98,y+1.86,edge-.31],.125,dark);
- beam([x-2.14,y+.69,edge-.31],[x+2.14,y+.69,edge-.31],.13,dark);
+ beam([x,y+1.55,edge-.31],[x,y+1.95,edge-.31],.034,brass);
+ const rosette=(i,r,d)=>[x+r*cos(i*PI/4),y+1.47+r*sin(i*PI/4),edge-d];
  for(let i=0;i<8;i++){
-  const p=j=>pt(4.5*j,j%2?.26:.85,.39);
-  b.tri(pt(0,0,.39),p(i+1),p(i),dark);
-  const q=j=>pt(4.5*j,j%2?.191:.672,.414);
-  b.tri(pt(0,0,.48),q(i+1),q(i),i%2?brass:'#bb6c30');
+  const p=j=>rosette(j,j%2?.097:.294,.39);
+  b.tri(rosette(0,0,.39),p(i+1),p(i),dark);
+  const q=j=>rosette(j,j%2?.069:.242,.47);
+  b.tri(rosette(0,0,.51),q(i+1),q(i),i%2?brass:'#bb6c30');
  }
  // Blossoming fig boughs repeat the garland inside. Fold each petal
  // on its midrib and include it in the existing city mesh.

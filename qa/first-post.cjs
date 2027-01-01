@@ -12,7 +12,18 @@ function rig(){
    firstDelivery.step(.025);
    if(firstDelivery.playing)$('#postPause').click();
   }
-  draw();draw();
+  draw();
+  // The first frame that updates the room behind the glass still needs
+  // the street camera. A second draw can conceal a stale camera switch.
+  if(g.bay?.firstPost?.page===6&&seconds===79){
+   const test=document.createElement('canvas').getContext('2d');
+   test.drawImage($('#world'),0,0,48,48);
+   const data=test.getImageData(0,0,48,48).data;
+   let warm=0;
+   for(let j=0;j<data.length;j+=4)if(data[j]>140&&data[j]>data[j+2]*1.3)warm++;
+   if(warm<20)throw Error('Lost sight of the lit window on approach');
+  }
+  draw();
   for(const a of $('#firstPost').getAnimations({subtree:true}))a.finish();
   const v=g.bay,e=g.coast;
   return {mode,quest:v?.quest?.id,open:firstDelivery.open,x:e?.x,y:e?.y,s:e?.s,sea:v?.region.id,
@@ -115,6 +126,11 @@ function rig(){
    const f=await frame(at);
    assert.equal(f.inset,true);assert.equal(f.word,word);assert.equal(f.page,i);
    await fits();await shot('page'+(i+1));
+   if(i===1||i>=7){
+    const movie=await p.locator('#postMovie').boundingBox();
+    assert(Math.abs(movie.width-movie.height)<1,'round nursery aperture stretched');
+   }
+   if(i===1)assert.equal((await frame(18.2)).word,'Tansy!');
    if(i===2){
     await size(844,390);await frame();await fits();await shot('landscape');
     await size(390,844);await frame();await fits();await shot('phone');

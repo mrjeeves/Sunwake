@@ -9,8 +9,8 @@ const firstDelivery=(()=>{
    'At eleven minutes past midnight, the whole of Whalesong Bay was asleep. Well, nearly the whole of it.',
    [67,80,118,151,190,283,292,335,348,416,445,467,612,731,775,790,822,834],857],
   [940,'Tansy',
-   'In the old fig tree, a baby flying squirrel sneezed. Her name was Tansy.',
-   [92,106,116,145,176,269,281,330,389,443,714,734,847,878],978],
+   'In the old fig tree, a baby flying squirrel sneezed. Her name was Tansy!',
+   [92,106,116,145,176,269,281,330,389,443,716,743,814,842],916],
   [2020,'A letter for every newborn',
    'And Mr Vellum sent a letter. A very special sort of letter. One that would welcome the little one, and look after her as she grew.',
    [140,223,258,360,389,398,603,616,665,790,825,836,975,1010,1025,1041,1093,1103,1131,1278,1299,1318,1351,1369,1470,1508],1570],
@@ -103,6 +103,11 @@ const firstDelivery=(()=>{
   const [,,text]=pages[i],old=shot.page;
   if(old>=0&&!quiet)turnSheet(i>old);
   shot.page=i;
+  const bezel=movie.parentElement,round=i===1||i>=7;
+  if(bezel.classList.contains('roundWindow')!==round){
+   bezel.classList.toggle('roundWindow',round);
+   if(old>=0)world.resize();
+  }
   $('#postCaption').textContent=pages[i][1];
   $('#postNumber').textContent=['I','II','III','IV','V','VI','VII','VIII','IX','X'][i];
   back.disabled=!i;

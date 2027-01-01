@@ -356,7 +356,7 @@ function makeWorld(){
   if(post){
    story??=storybook(T,sky);
    if(post.page===1||post.page>=7){story.nursery(renderer,post,camera.aspect);return}
-  }else if(story){story.dispose();story=null}
+  }
   if(daybreak.active)prepareWardrobe();
   if(!idleQueued&&window.requestIdleCallback){
    idleQueued=true;window.requestIdleCallback(idleEffect);
@@ -598,6 +598,15 @@ function makeWorld(){
    }
   }
   const lens=post?story.frame(post,camera,plane):teaVisit?teaLens(sky.writingDesk):camera;
+  if(!post||post.page===6){
+   const sill=family.bay&&region.id===0&&g.coast?nurserySill():null;
+   const viewer=lens.matrixWorld.elements;
+   const dist=sill?hypot(viewer[12]-sill.x,viewer[13]-sill.y,viewer[14]+sill.s):Infinity;
+   if(dist<(story?72:60)){
+    story??=storybook(T,sky);
+    story.windowView(renderer,scene,sill,viewer,dist,post);
+   }else if(story&&!post){story.dispose();story=null}
+  }
   const toast=teaVisit?time-teaVisit.toast:10;
   U.salute.value=ramp(0,.56,toast)*ramp(2,1.1,toast);
   const atDesk=teaVisit||post&&post.page>=2&&post.page<=5;

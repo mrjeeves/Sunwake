@@ -32,11 +32,11 @@ At eleven minutes past midnight, open a book. A gentle older British voice reads
 3. **A letter for every newborn.** A little bell moves at Vellum’s Post. Vellum sends a special kind of letter, one that will look after her as she grows.
 4. **Vellum’s Post.** Follow his gaze down to the desk. Every last letter already has somebody. He needs a fresh sheet. Keep the tea for a visit to the shop so his hands are free throughout the book.
 5. **A tickle of gold.** The quill draws a star. It tickles. That is how you wake up.
-6. **The first fold.** Trying to rub the tickle off, you fold a corner. Then another. And suddenly you have wings.
+6. **The first fold.** Trying to rub the tickle off, you fold a corner. Then another. And suddenly you have wings. Stay with the same sheet as it folds into a paper aeroplane, the star still on its left wing. Carry that cream paper and the gold star through the cut to Royal Road and into playable flight.
 7. **The old fig tree.** Follow the plane down Royal Road to the glowing window. Let the narrator smile as he asks, “And what were you to deliver? Yourself!”
-8. **A soft landing.** Mum opens the round window. Tansy reaches out of the quilt and rests one tiny paw on your gold star. Give them a moment together. Much later, that paw should fit the print inside the crease.
+8. **A soft landing.** Mum opens the round window. Tansy reaches out of a fold in the quilt and rests one tiny paw on your gold star. Let the letter rise and fall with her breathing for a moment before she lets go. Much later, that paw should fit the print inside the crease.
 9. **Three little notes.** Pip calls from the bay. Let us hear him. Tansy opens her eyes and one ear twitches three times. Mum notices.
-10. **Mum’s errand.** Mum recognises the little whale. She asks you to fly down to the shallows and see if he is all right. You lift away and she closes the window.
+10. **Mum’s errand.** Mum recognises the little whale. She asks you to fly down to the shallows and see if he is all right. You lift away and she closes the round window. Keep Mum and Tansy there in the lamplight, visible through the glass whenever you fly home.
 
 Give the player control outside the **closed** window. The plane is already facing out towards Royal Road, nose towards the viewer. Hold the window behind the plane for a beat, then sweep the camera around a wingtip to settle behind the plane. The heading stays the same throughout. With reduced motion, start in the settled view. Keep **Tansy’s Window** labelled on the Whalesong map so a pilot can always find the way home. Skipping the book leads to the same place with the same errand.
 

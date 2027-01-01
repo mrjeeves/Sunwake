@@ -103,4 +103,8 @@ body:has(#firstPost[open]) #sunwakeApp > :not(#firstPost){visibility:hidden!impo
  #firstPost .postBook{width:min(94vw,130dvh)}
  #firstPost .postControls{margin:4px 0 0}
 }
+.postBezel.roundWindow{height:auto;aspect-ratio:1;border-radius:50%;flex:none}
+@media(max-aspect-ratio:1/1){
+ .postBezel.roundWindow{width:69%}
+}
 @media(prefers-reduced-motion:reduce){.postLine span{transition:none}}

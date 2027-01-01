@@ -10,26 +10,17 @@ function plane(x,y,s,bank,t,starred,home=0){
   const end=a+tip*.025,b=.33*a;
   const top=linear(0,-nose,b,.22,e?'#fffddd':'#fff9cd',e?'#fffdf5':'#ffe6ba',e?'#ffefdd':'#fdbd91');
   poly([tip,-nose,end,wingTip,b,.28,0,.15],top,'#fff5cf',.012);
-  // Vermilion tips, parallel pinstripe and a pale reflected edge.
-  for(const [lower,upper] of [[0,.22],[.269,.307]]){
-   const j=lower,k=upper;
-   poly([mix(end,b,j),mix(wingTip,.28,j),mix(end,tip,j*.72),mix(wingTip,-nose,j*.72),
-    mix(end,tip,k*.72),mix(wingTip,-nose,k*.72),mix(end,b,k),mix(wingTip,.28,k)],
-    e?'#ff6a4c':'#ef5043');
-  }
-  poly([tip,-nose,b,.28,a*.119,.17],linear(tip,-nose,0,.26,'#ffe4c4',e?'#d79fbc':'#fa945a'));
-  poly([tip,-nose,a*.119,.17,0,tail],linear(0,-.6,0,tail,e?'#e4907e':'#a14464',e?'#ff6048':'#662345'));
+  poly([tip,-nose,b,.28,a*.119,.17],linear(tip,-nose,0,.26,'#ffe4c4',e?'#ffe2af':'#f8be8d'));
+  poly([tip,-nose,a*.119,.17,0,tail],linear(0,-.6,0,tail,e?'#fff1ca':'#dfb887',e?'#ddab78':'#a16a4c'));
   line(tip,-nose,end,wingTip,'#fffbdc',.014);
   line(tip,-nose,b,.28,'#fffae4',.009);
   star(end,wingTip,.035+.013*sin(4*t),'#fffef8');
   glow(end,wingTip,.113,'#fff4a7b0');
  }
- if(starred){
-  const sy=-nose*.07;
-  glow(tip*.37,sy,.32,'#ffdf5ee6');
-  star(tip*.37,sy,.113,'#ffb02e',0,.44,5);
-  star(tip*.37,sy,.08,'#fffdd5',0,.38,5);
- }
+ const seal=tip*.29-.495;
+ if(starred)glow(seal,0,.32,'#ffdf5ee6');
+ star(seal,0,.163,'#bb7129',0,.31);
+ star(seal,0,.135,'#ffbe36',0,.31);
  c.restore();
 }
 function wingTrail(x,y,s,bank,t,turn,home,N){
