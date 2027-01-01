@@ -20,6 +20,13 @@ function rig(){
    questName:v?.quest&&questName(v,v.quest),
    inset:!!$('#postMovie #world'),sill:nurseryApproach(),names:v?.names?.map(n=>n.a.name)};
  };
+ window.windowView=seconds=>{
+  const e=g.coast;
+  for(let j=0;j<300&&e.age<seconds;j++){time+=.016;step(.016,.016)}
+  draw();
+  const {frame,boom}=roamStage().path;
+  return {heading:e.heading,view:frame.angle,eye:e.s-frame.c*boom,s:e.s,sill:nurserySill().s};
+ };
  window.turnAt=ms=>{
   const spread=document.querySelector('.postBook');
   if(ms===0)$('#postNext').click();
@@ -35,13 +42,13 @@ function rig(){
  };
  window.meetPip=()=>{
   const v=g.bay,a=v.byId.pip,p=reporter(v,a);
-  Object.assign(g.coast,{x:p.x,s:p.s,y:p.y,heading:0});
+  Object.assign(g.coast,{x:p.x,s:p.s,y:p.y,heading:0,attitude:null});
   g.coast.chart.update(g.coast);draw();
   talk(a);
  };
  window.inspectPost=()=>{
   const v=g.bay,a=v.byId[vellumPost],shop=a.shop,p=shop.p;
-  Object.assign(g.coast,{x:p.x-2.6,s:p.s+1.65,y:p.y,heading:2.45});
+  Object.assign(g.coast,{x:p.x-2.6,s:p.s+1.65,y:p.y,heading:2.45,attitude:null});
   g.coast.chart.update(g.coast);draw();draw();
   const here=shopAt(v,g.coast),keeper=talkModels.get(a);
   return {name:a.name,label:a.label,id:here?.id,keeper:here?.keeper,drawn:keeper===shop.figure,
@@ -103,7 +110,7 @@ function rig(){
   assert.deepEqual(await turn(210),{prior:'Tansy',picture:255,moving:false,framed:true,visible:false});
   assert.equal((await turn(410)).visible,true);
   assert.equal((await frame()).page,0);
-  const cues=[[3,'whole'],[14.2,'sneezed.'],[26.6,'very'],[46,'sheet'],[51.5,'star.'],[67.6,'wings.'],[79,'Yourself.'],[89.3,'star.'],[101.7,'Twice.'],[115,'shallows,']];
+  const cues=[[3,'whole'],[14.2,'sneezed.'],[26.6,'very'],[46,'sheet'],[51.5,'star.'],[67.6,'wings.'],[79,'Yourself!'],[89.3,'star.'],[101.7,'Twice.'],[115,'shallows,']];
   for(const [i,[at,word]] of cues.entries()){
    const f=await frame(at);
    assert.equal(f.inset,true);assert.equal(f.word,word);assert.equal(f.page,i);
@@ -120,7 +127,18 @@ function rig(){
   assert.equal(bay.quest,'pip');assert.equal(bay.open,false);assert.equal(bay.inset,false);
   assert.equal(bay.playing,false);
   for(const k of ['x','s','y'])assert.equal(bay[k],bay.sill[k]);
-  await shot('window');await click('chart');await shot('map');
+  const view=seconds=>p.evaluate(seconds=>windowView(seconds),seconds);
+  const front=await view(0);await shot('window');
+  const side=await view(2.09);await shot('orbit');
+  const chase=await view(4);await shot('departure');
+  for(const camera of [front,side,chase]){
+   assert.equal(camera.heading,0);assert.equal(camera.s,front.s);
+   assert(camera.eye>camera.sill,'camera crossed the nursery sill');
+  }
+  assert.equal(front.view,Math.PI);assert(front.eye>front.s);
+  assert(Math.abs(side.view-Math.PI/2)<.06);
+  assert.equal(chase.view,0);assert(chase.eye<chase.s);
+  await click('chart');await shot('map');
   assert((await frame()).names.includes('Tansy’s Window'));
   await p.keyboard.press('Escape');
   assert.equal(bay.pin,'pip');assert.equal(bay.questName,'Mum’s first errand');

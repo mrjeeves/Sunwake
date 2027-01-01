@@ -21,6 +21,8 @@ Your first delivery is yourself. Your longer job is to be the best guardian and 
 
 **Tansy and Mum** live at the round window in the old fig tree above the bay. The nursery is the emotional centre of the game. Mum can ask a question without knowing the answer. Tansy makes choices before she has words. Give her time to respond. Keep the window, lamp, green embroidered quilt, acorn clasp and tiny paw on the gold star recognisable.
 
+Keep returning to the same room. The little brass mobile holds three acorns. The scalloped lamp lights a shelf of books, the pressed sprig and Mum’s jug of flowers. The garland of fig leaves and cream blossoms is visible from both sides of the window. Let seasons and souvenirs change the room as Tansy grows.
+
 ## The opening book
 
 At eleven minutes past midnight, open a book. A gentle older British voice reads it aloud. Light the words as he says them. Each spread has a moving window into the game. Leave the pauses in the reading so there is time to watch.
@@ -28,15 +30,15 @@ At eleven minutes past midnight, open a book. A gentle older British voice reads
 1. **Whalesong Bay.** Drift over the sleeping roofs towards Suncrown. “Well, nearly the whole of it.”
 2. **Tansy.** A newborn flying squirrel takes a breath under the embroidered quilt. A very small sneeze. Then we learn her name.
 3. **A letter for every newborn.** A little bell moves at Vellum’s Post. Vellum sends a special kind of letter, one that will look after her as she grows.
-4. **Vellum’s Post.** Follow his gaze down to the desk. Every last letter already has somebody. He needs a fresh sheet.
+4. **Vellum’s Post.** Follow his gaze down to the desk. Every last letter already has somebody. He needs a fresh sheet. Keep the tea for a visit to the shop so his hands are free throughout the book.
 5. **A tickle of gold.** The quill draws a star. It tickles. That is how you wake up.
 6. **The first fold.** Trying to rub the tickle off, you fold a corner. Then another. And suddenly you have wings.
-7. **The old fig tree.** Follow the plane down Royal Road to the glowing window. “And what were you to deliver? Yourself.”
+7. **The old fig tree.** Follow the plane down Royal Road to the glowing window. Let the narrator smile as he asks, “And what were you to deliver? Yourself!”
 8. **A soft landing.** Mum opens the round window. Tansy reaches out of the quilt and rests one tiny paw on your gold star. Give them a moment together. Much later, that paw should fit the print inside the crease.
 9. **Three little notes.** Pip calls from the bay. Let us hear him. Tansy opens her eyes and one ear twitches three times. Mum notices.
 10. **Mum’s errand.** Mum recognises the little whale. She asks you to fly down to the shallows and see if he is all right. You lift away and she closes the window.
 
-Give the player control outside the **closed** window, facing it. Keep **Tansy’s Window** labelled on the Whalesong map so a pilot can always find the way home. Skipping the book leads to the same place with the same errand.
+Give the player control outside the **closed** window. The plane is already facing out towards Royal Road, nose towards the viewer. Hold the window behind the plane for a beat, then sweep the camera around a wingtip to settle behind the plane. The heading stays the same throughout. With reduced motion, start in the settled view. Keep **Tansy’s Window** labelled on the Whalesong map so a pilot can always find the way home. Skipping the book leads to the same place with the same errand.
 
 ### From the window to the shallows
 

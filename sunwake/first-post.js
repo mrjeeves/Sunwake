@@ -35,13 +35,165 @@ function storybook(T,sky){
   return lens;
  }
  // The family and the desk exist only while the book is open.
- let cradle,nap;
+ let cradle,nap,walnut,lampGlow;
+ // One draw per moving piece for the tiny petals, beads and stitches.
+ function beadwork(parent){
+  const beads=[],matrix=new T.Object3D();
+  function dot(x,y,z,w,h,d,tilt,col){
+   matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.rotation.z=tilt;
+   matrix.updateMatrix();beads.push([matrix.matrix.clone(),new T.Color(col)]);
+  }
+  function finish(){
+   const batch=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:1}),beads.length);
+   beads.forEach(([mat,color],i)=>{batch.setMatrixAt(i,mat);batch.setColorAt(i,color)});
+   parent.add(batch);
+  }
+  return {dot,finish,stitch:(x,y,z,w,h,col,tilt)=>dot(x,y,z,w,h,w*.81,tilt,col)};
+ }
+ // The room stays built between nursery visits in a reading.
+ function furnishNursery(){
+  const trim=group(room),{dot:bud,finish}=beadwork(trim);
+  function bloom(x,y,z,r,angle){
+   for(let j=0;j<5;j++){
+    const a=angle+j*TAU/5;
+    bud(x+r*.54*sin(a),y+r*.54*cos(a),z,r*.339,r*.535,r*.174,-a,j%2?0xffeac6:0xfff3db);
+   }
+   bud(x,y,z+r*.157,r*.3,r*.285,r*.156,0,0xf6a132);
+  }
+  const wood=document.createElement('canvas'),c=wood.getContext('2d');
+  wood.width=256;wood.height=512;
+  const grain=random(3157);
+  c.fillStyle='#ae6c44';c.fillRect(0,0,256,512);
+  for(let i=0;i<805;i++){
+   const x=grain()*256,y=grain()*590-78;
+   c.lineWidth=grain()*3+.35;c.strokeStyle=i%3?'#4223352b':'#ffc87044';
+   c.beginPath();
+   for(let j=0;j<=14;j++){
+    const t=j*9+y;
+    c.lineTo(x+6*sin(.014*t)+3*sin(.041*t+x*.071)+grain(),t);
+   }
+   c.stroke();
+  }
+  walnut=new T.CanvasTexture(wood);
+  function block(x,y,z,w,h,d,col,map){
+   const m=mesh(trim,cube,0,x,y,z,new T.MeshStandardMaterial({color:col,map:map||null,roughness:.78}));
+   m.scale.set(w,h,d);return m;
+  }
+  for(let j=-5;j<=5;j++)block(j*.59,.1,-2,.582,6,.16,j%2?0x945b46:0x7d493d,walnut);
+  // A framed pressed sprig and a little shelf of worn clothbound books.
+  block(-.72,.86,-1.858,.69,.95,.1,0x542734);
+  block(-.72,.86,-1.794,.604,.864,.047,0xd4994d);
+  block(-.72,.86,-1.76,.547,.809,.032,0xbc9463,nap);
+  curve(trim,[[-.84,.55,-1.727],[-.72,.83,-1.727],[-.651,1.07,-1.727]],.011,0x574535);
+  for(let j=0;j<5;j++)bud(-.83+.036*j+.049*(j%2?1:-1),.674+j*.071,-1.714,.032,.084,.011,j%2?-.89:1.02,0x57623b);
+  bloom(-.643,1.064,-1.71,.102,.21);
+  block(-1.51,-.579,-1.54,2.54,.096,.789,0xce844c,walnut);
+  block(-1.51,-.616,-1.15,2.55,.032,.041,0xb9763d);
+  for(let j=0;j<5;j++){
+   const x=-2.065+j*.187,h=.511+.164*sin(j*3.6);
+   block(x,h*.5-.53,-1.47,.179,h,.497,[0x792936,0x134555,0xa35728,0x59405a,0x7a3031][j],nap);
+   for(const y of [-.456,h-.606])block(x,y,-1.215,.175,.02,.035,0xf8b661);
+   starlet(trim,x,h*.5-.53,-1.21,.047);
+  }
+  function turned(parent,path,col){
+   const lathe=new T.LatheGeometry(path.map(([w,y])=>new T.Vector2(w,y)),24);
+   return mesh(parent,lathe,0,0,0,0,new T.MeshStandardMaterial({color:col,roughness:.41,side:T.DoubleSide}));
+  }
+  const jug=group(trim,-.893,-.534,-1.5);
+  turned(jug,[[.133,0],[.177,.034],[.221,.232],[.107,.341],[.112,.394],[.143,.414]],0x548c86);
+  for(const y of [.047,.4])oval(jug,0,y,0,y<.1?.183:.139,.022,y<.1?.183:.139,brass);
+  starlet(jug,0,.211,.224,.078,0xffd688);
+  for(let j=0;j<7;j++){
+   const x=-.913+.254*sin(2.45*j),y=.214+.351*grain(),z=-1.28+.212*grain();
+   curve(trim,[[-.884,-.127,-1.5],[(x-.93)/2,.122,z-.1],[x,y,z]],.009,0x7f8b42);
+   bud(x-.044,y-.145,z,.044,.11,.033,.936,0x799045);
+   bloom(x,y,z,.058+.039*grain(),j);
+  }
+  // A scalloped silk shade with soft light caught between its ribs.
+  const shade=group(trim,-1.354,.688,-.825);
+  turned(shade,[[.27,-1.925],[.264,-1.873],[.187,-1.84],[.131,-1.797],[.044,-1.654],
+   [.035,-.771],[.092,-.703],[.056,-.655],[.042,-.45],[.132,-.345],[.041,-.26],[.034,.349]],0xbc7334);
+  for(const y of [-1.829,-.678,-.473,-.384,.27])oval(shade,0,y,0,.101,.018,.101,brass);
+  oval(shade,0,.292,0,.071,.091,.07,0xe3a44e,true);
+  const silk=new T.CylinderGeometry(.211,.435,.568,100,16,true),points=silk.attributes.position;
+  const tints=[],gold=new T.Color(0xce6325),core=new T.Color(0xfff3af);
+  for(let i=0;i<points.count;i++){
+   const x=points.getX(i),y=points.getY(i),z=points.getZ(i),a=atan2(x,z),t=.5-y/.568;
+   const panel=.5-.5*cos(10*a),fold=1+.063*panel-.058*sin(PI*t*1.6);
+   points.setXYZ(i,x*fold,y-.075*panel*t**3,z*fold);
+   const color=gold.clone().lerp(core,(.33+.62*sin(.84*PI*t))*(.52+.48*panel**.39)*(t>.97?.62:1));
+   tints.push(color.r,color.g,color.b);
+  }
+  silk.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+  mesh(shade,silk,0,0,0,0,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:nap}));
+  for(let j=0;j<10;j++){
+   const a=j*TAU/10;
+   curve(shade,[[.21*sin(a),.286,.21*cos(a)],[.314*sin(a),0,.314*cos(a)],[.468*sin(a),-.296,.468*cos(a)]],.006,0xb45b2a);
+   for(let k=0;k<5;k++){
+    const v=a+k*TAU/50;
+    bud(-1.354+.461*sin(v),.354+.041*cos(10*v),-.825+.461*cos(v),.021,.038,.021,0,0xffd37c);
+   }
+  }
+  const haze=document.createElement('canvas'),ctx=haze.getContext('2d');
+  haze.width=haze.height=128;
+  const radial=ctx.createRadialGradient(64,64,0,64,64,64);
+  radial.addColorStop(0,'#ffde84a6');radial.addColorStop(.48,'#ff9a3e42');radial.addColorStop(1,'#ff6c2000');
+  ctx.fillStyle=radial;ctx.fillRect(0,0,128,128);
+  lampGlow=new T.CanvasTexture(haze);
+  const halo=mesh(shade,new T.PlaneGeometry(1.74,1.74),0,0,-.049,.48,
+   new T.MeshBasicMaterial({map:lampGlow,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  // Three little acorns sway independently above the lamp.
+  const mobile=group(trim,-.76,1.746,-.69);
+  curve(mobile,[[0,.38,0],[0,.68,0],[0,1.62,0]],.009,0xdd9a54);
+  mesh(mobile,new T.TorusGeometry(.355,.013,6,36),brass,0,0,0).rotation.x=PI/2;
+  const acorns=[];
+  for(let j=0;j<3;j++){
+   const a=j*TAU/3+.42,x=.355*sin(a),z=.355*cos(a),length=.22+j*.084;
+   curve(mobile,[[x,0,z],[x*.51,.216,z*.51],[0,.38,0]],.006,brass);
+   const nut=group(mobile,x,0,z);acorns.push(nut);
+   curve(nut,[[0,0,0],[0,-length/2,0],[0,-length,0]],.006,0xffd072);
+   oval(nut,0,-length-.095,0,.083,.138,.083,0xe99a36,true);
+   oval(nut,0,-length-.012,0,.1,.071,.1,0x8b4020,true);
+   oval(nut,0,-length-.039,0,.101,.014,.101,brass);
+   starlet(nut,0,-length-.113,.087,.038,0xffeda8);
+  }
+  // Figs, ivory flowers and paired leaves follow the round reveal.
+  for(const d of [-1,1]){
+   const vine=[];
+   for(let j=0;j<18;j++){
+    const a=-1.18+.145*j;
+    vine.push([d*1.78*cos(a),.204-1.78*sin(a),1.643]);
+   }
+   curve(trim,vine,.023,0x705434);
+  }
+  for(const d of [-1,1])for(let j=0;j<18;j++){
+   const a=-1.18+.145*j,r=1.786+.083*sin(j*1.9+d);
+   const x=d*r*cos(a),y=.204-r*sin(a);
+   bud(x,y,1.654,.079,.193,.051,d*(.72*(j%2?1:-1)-a),j%3?0x768447:0x416948);
+   if(j%4===1)bloom(x*.973,y,1.727,.102+.041*grain(),j);
+   else if(j===3||j===12)bud(x,y-.124,1.724,.098,.149,.071,-.24*d,0x874767);
+  }
+  // Scallops along the front of the linen cloth.
+  for(let j=0;j<=16;j++){
+   const a=.13+(PI-.26)*j/16;
+   bud(.188+1.16*cos(a),-1.237,.353+.849*sin(a),.148,.019,.097,0,0xffe9be);
+  }
+  finish();
+  return t=>{
+   halo.material.opacity=.91+.039*sin(t*3.1);
+   mobile.rotation.y=.26*sin(.69*t);mobile.rotation.x=.16;
+   acorns.forEach((n,i)=>n.rotation.z=.106*sin(t*2.15+i));
+  };
+ }
+
  function makeCradle(){
   room.background=new T.Color(0x42212d);
-  const lamp=new T.PointLight(0xffcf96,1.08,8);
-  lamp.position.set(-1.72,1.22,1.96);room.add(lamp);
-  const moon=new T.DirectionalLight(0xffe0b5,1.07);moon.position.set(-1,1,-.84);room.add(moon);
-  room.add(new T.HemisphereLight(0xf4edff,0xffc8b2,.859));
+  const lamp=new T.PointLight(0xffbc68,.95,4);
+  lamp.position.set(-1.42,.68,-.455);room.add(lamp);
+  const moon=new T.DirectionalLight(0xffda9d,.823);moon.position.set(-1,1,-.84);room.add(moon);
+  room.add(new T.HemisphereLight(0xfff0f8,0xfbb99a,.804));
+  const fill=new T.DirectionalLight(0xffddb7,.291);
+  fill.position.set(-1.2,.68,2.15);room.add(fill);
   // Combed fibres, shared by the coats and blanket. No portrait textures.
   const fibre=document.createElement('canvas'),k=fibre.getContext('2d');
   fibre.width=1024;fibre.height=512;
@@ -66,7 +218,7 @@ function storybook(T,sky){
    const head=group(room),ears=[],eyes=[];
    const chestnut=adult?0xa36140:0xe4a26a;
    const geo=new T.SphereGeometry(1,112,80),pos=geo.attributes.position;
-   const coat=new T.Color(chestnut),bib=new T.Color(0xffdfb8),rose=new T.Color(0xf89579);
+   const coat=new T.Color(chestnut),bib=new T.Color(0xf4d2a2),rose=new T.Color(0xf89579);
    const tint=new T.Color(),colors=[];
    const bell=x=>exp(-x*x);
    for(let i=0;i<pos.count;i++){
@@ -107,7 +259,7 @@ function storybook(T,sky){
     }
    }
    const z=adult?.819:.745;
-   const nose=soft(head,0,-.173,z,.061,.04,.032,adult?0x683333:0xda7166);
+   const nose=soft(head,0,-.173,z,.061,.04,.032,adult?0x643136:0xcc685b);
    oval(nose,-.28,.35,.85,.19,.128,.09,0xffcba9);
    curve(head,[[0,-.198,z],[0,-.217,z-.004],[0,-.231,z-.01]],.005,0x713637);
    for(const d of [-1,1])
@@ -120,6 +272,7 @@ function storybook(T,sky){
     }
    }};
   }
+  const animateRoom=furnishNursery();
   const baby=squirrel(false),mum=squirrel(true);
   mum.head.scale.setScalar(1.39);
   const shawl=group(room,.73,-.309,-.62);
@@ -133,11 +286,27 @@ function storybook(T,sky){
   oval(clasp,0,.029,0,.12,.016,.109,brass);
   oval(clasp,0,.164,0,.013,.048,.022,brass);
   starlet(clasp,-.02,-.042,.09,.033,0xffdf82);
+  // Leaf-shaped gold stitches curve upwards from Mum's acorn clasp.
+  const seam=[],embroidery=beadwork(shawl);
+  for(let j=0;j<9;j++){
+   const v=j/8;
+   const x=.41+.36*v,y=.418+.31*v-.03*sin(PI*v),z=.81-.131*v;
+   seam.push([x,y,z]);const d=j%2?1:-1;
+   embroidery.stitch(x-.018*d,y+.028*d,z,.012,.036,0xd69949,d>0?.12:-1.28);
+  }
+  embroidery.finish();
+  curve(shawl,seam,.006,0xffcf72);
   soft(room,.249,-.57,.04,.59,.545,.384,0xffe0b3);
   const quilt=group(room,.116,-.766,.234);
   quilt.rotation.z=.18;
-  soft(quilt,0,-.234,0,1.065,.748,.584,0x749b75);
+  soft(quilt,0,-.234,0,1.065,.748,.584,0x739476);
+  const ribbon=beadwork(quilt);
   const edge=x=>.133+.15*cos(x*2.28);
+  // A second arc of running stitches sits below the flower stems.
+  for(let j=-8;j<=8;j++){
+   const x=.094*j;
+   ribbon.stitch(x,edge(x)-.375,.61-.28*x*x,.008,.029,0xd6c089,1.56-x*.42);
+  }
   const border=[],thread=[];
   for(let j=-10;j<=10;j++){
    const x=.094*j;
@@ -150,46 +319,27 @@ function storybook(T,sky){
   for(let j=-4;j<=4;j++){
    const [x,y,z]=thread[10+j*2];
    if(j%2){
-    for(let v=0;v<5;v++)tuft(quilt,x+.043*sin(v*TAU/5),y+.043*cos(v*TAU/5),z,.021,.043,0xfff4d1,-v*TAU/5);
+    for(let v=0;v<5;v++)ribbon.stitch(x+.043*sin(v*TAU/5),y+.043*cos(v*TAU/5),z,.021,.043,0xfff4d1,-v*TAU/5);
     oval(quilt,x,y,z+.027,.026,.026,.02,0xf9b040);
-   }else for(const d of [-1,1])tuft(quilt,x+d*.032,y+d*.047,z,.023,.061,0x476d51,-.65);
+   }else for(const d of [-1,1])ribbon.stitch(x+d*.032,y+d*.047,z,.023,.061,0x476d51,-.65);
   }
+  ribbon.finish();
   soft(room,.667,-1.26,-.459,1.16,.83,.81,0xb8764d);
   tuft(room,.811,-.912,.708,.27,.782,0xb56b47,-1.16);
   for(let j=0;j<3;j++)tuft(room,.18+.023*j,-1.079-.072*j,.749,.068,.16,0xd09467,-1.61+j*.18);
-  mesh(room,cube,0x723f36,0,-1.362,.159).scale.set(7,.239,2.55);
+  mesh(room,cube,0,0,-1.362,.159,new T.MeshStandardMaterial({color:0xac8163,map:walnut})).scale.set(7,.239,2.55);
+  // A linen cloth with a scalloped edge beneath Mum's arm.
+  soft(room,.188,-1.252,.353,1.243,.031,.896,0xe5c194);
   mesh(room,cube,0xaa663c,0,-1.253,1.387).scale.set(7,.033,.161);
   const paw=group(room),arm=soft(room,0,0,0,.216,.082,.078,0xe29652);
   soft(paw,0,0,0,.137,.083,.079,0xf3af79);
   for(let j=0;j<3;j++)tuft(paw,-.085-.018*sin(PI*j/2),.039*(j-1),.039,.024,.078,0xffca9d,1.29+.1*j);
-  // A shaded reading lamp, walnut panelling and the two hinged casements.
-  for(let j=-5;j<=5;j++){
-   const board=mesh(room,cube,0,0,0,0,new T.MeshStandardMaterial({color:j%2?0x673127:0x783e30,map:nap}));
-   board.position.set(j*.6,.1,-2);board.scale.set(.593,6,.16);
-  }
-  const shade=group(room,-1.31,.708,-.827);
-  mesh(shade,new T.CylinderGeometry(.195,.411,.496,24),0xffce7a,0,0,0);
-  for(let j=0;j<14;j++){
-   const a=j*TAU/14;
-   oval(shade,.379*cos(a),-.232,.379*sin(a),.087,.051,.084,0xffed9d);
-   curve(shade,[[.202*cos(a),.248,.202*sin(a)],[.31*cos(a),0,.31*sin(a)],[.41*cos(a),-.216,.41*sin(a)]],.006,0xe79146);
-  }
-  for(const y of [-.76,-.411,.248])soft(shade,0,y,0,.095,.133,.094,brass);
-  mesh(shade,new T.CylinderGeometry(.029,.054,1.84,12),0xb7682c,0,-1.15,0);
-  soft(shade,0,-1.903,0,.257,.139,.237,0xb66723);
   const panes=[];
   // The round window has a shallow wood reveal and a brass lip.
   mesh(room,new T.RingGeometry(1.73,6,80),0x30202d,0,.204,1.512);
   mesh(room,new T.TorusGeometry(1.827,.212,14,80),0,0,.204,1.42,
    new T.MeshStandardMaterial({color:0x853e30,map:nap,roughness:.85}));
   for(const r of [1.672,1.939])mesh(room,new T.TorusGeometry(r,.018,8,80),0xcd844e,0,.204,1.592);
-  for(const d of [-1,1]){
-   for(let j=0;j<9;j++){
-    const a=.32+.116*j,r=1.79+.041*cos(j*PI);
-    tuft(room,d*r*cos(a),.204-r*sin(a),1.633,.05,.138,j%2?0x869361:0x526447,d*(.6*(j%2?1:-1)-a));
-    if(j%3===1)starlet(room,d*1.83*cos(a),.204-1.83*sin(a),1.694,.067,0xffcc80);
-   }
-  }
   for(const d of [-1,1]){
    const pane=group(room,d*1.64,0,1.433);
    const glass=mesh(pane,cube,0,-d*.82,0,0,new T.MeshBasicMaterial({transparent:true,opacity:.156,color:0xfcd388,depthWrite:false}));
@@ -253,7 +403,8 @@ function storybook(T,sky){
     pane.visible=swing<.999;
     pane.rotation.y=(j===0?-1:1)*swing*PI*.52;
    }
-   lamp.intensity=.47+.033*sin(t*4)+.027*sin(t*7);
+   animateRoom(t+(listening?9.5:errand?23.76:0));
+   lamp.intensity=.732+.033*sin(t*4)+.027*sin(t*7);
    dust.forEach((m,j)=>{m.position.y=1.5*sin(j*113+t*.16);m.scale.setScalar(.62+.5*sin(j+t*2.31))});
    if(early)return look(.25-.616*u,.25-.19*u,4.82-.439*u,.138,.161,.423,37);
    if(landing)return look(-.12-.014*u,.328,5.92-.886*u,-.025,.36-.043*u,.53,42);
@@ -265,8 +416,7 @@ function storybook(T,sky){
   lens.aspect=ratio;lens.near=.1;cradle??=makeCradle();cradle(shot);
   renderer.setRenderTarget(null);renderer.render(room,lens);
  }
- // The miniature is parented to Vellum's desk. Distances here are in the
- // tea service's local units. Use the same axes as the saucer.
+ // The miniature is parented to Vellum’s desk, aligned with his hands.
  props.position.set(-1.54,1.47,.363);props.rotation.y=PI/12;
  const bell=group(props,-.343,.555,.363);
  curve(bell,[[0,.47,0],[0,.24,0],[0,0,0]],.003,brass);
@@ -370,10 +520,11 @@ function storybook(T,sky){
   return desk(-.035+.199*u,.644-.173*u,.842+.299*u,-.057,.081+.122*rise+.151*lift,.516,46);
  }
  function dispose(){
-  nap?.dispose();
+  nap?.dispose();walnut?.dispose();lampGlow?.dispose();
   props.parent?.remove(props);
   for(const obj of [props,room])obj.traverse(o=>{
    if(!o.isMesh)return;
+   if(o.isInstancedMesh)o.dispose();
    o.geometry.dispose();
    if(o.material!==sky.bright)o.material.dispose();
   });

@@ -152,7 +152,7 @@ function bayDraw(a,e){
   }
   c.restore();
  }
- if(!v.launched&&!v.pilot&&!e.speed&&!body.classList.contains('twin')&&(!v.receipt||e.age-v.receipt.at>1.9)){
+ if(!v.launched&&!e.windowOrbit&&!v.pilot&&!e.speed&&!body.classList.contains('twin')&&(!v.receipt||e.age-v.receipt.at>1.9)){
   const msg=desktopFlightHint;
   c.save();c.globalAlpha=ramp(.08,.39,e.age);
   c.font='bold '+clamp(.024*u,14,18)+'px system-ui';
@@ -566,7 +566,7 @@ $('#nearby').onclick=()=>{
 function startApproach(site,entry){
  const v=g.bay,e=g.coast,vista=site.kind==='vista';
  controls.reset();
- Object.assign(e,entry,{heldPitch:0,viewpoint:site.folio!=null||site.inn||site.layer==='falls'?{...entry,tilt:site.inn?.237:site.layer==='falls'?.19:.026}:null,coach:null,missed:null,target:entry.y,attitude:null,vertical:0,aimPitch:0,turn:0,lift:0,dy:0,bank:0,yaw:0,look:0,speed:0,push:0,
+ Object.assign(e,entry,{heldPitch:0,windowOrbit:0,viewpoint:site.folio!=null||site.inn||site.layer==='falls'?{...entry,tilt:site.inn?.237:site.layer==='falls'?.19:.026}:null,coach:null,missed:null,target:entry.y,attitude:null,vertical:0,aimPitch:0,turn:0,lift:0,dy:0,bank:0,yaw:0,look:0,speed:0,push:0,
   burst:0,swoopView:0,slow:prefersSlowFlight(),dodge:null,previous:null,course:entry.heading,pals:{},alongside:0,miles:0});
  e.chart.update(e);escortStep(e,0);flightTools();
  syncWilds(e);v.trainView=null;v.pilot=null;v.course=null;markQuest(v,vista&&!site.way&&site.folio==null&&site.roost==null&&!visitTarget(v,site)?null:site);v.bump=0;v.seen[site.id]=true;storeBay();closeBayMap();

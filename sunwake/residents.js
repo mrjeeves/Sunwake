@@ -313,7 +313,7 @@ function townLife(T,sky,scene,camera){
   if(!person(root.x,-root.z,root.y,.993*scale,yaw,5,5,0,false,false,5,bow))return;
   const post=g.bay?.byId?.[vellumPost];
   if(post)talkModels.set(post,post.shop.figure);
-  if(!quiet&&sill.distanceToSquared(eye)<(6.5*scale)**2){
+  if(unit.userData.service.visible&&!quiet&&sill.distanceToSquared(eye)<(6.5*scale)**2){
    const lift=(.5+.5*sin(sky.U.clock.value*1.83))*.31+sky.U.salute.value*1.65;
    vapor.position.set(-1.254-.195*bow,1.655+.078*lift,.682+.036*lift-.102*bow).applyMatrix4(mx);
    vapor.visible=true;vapor.updateMatrixWorld(true);

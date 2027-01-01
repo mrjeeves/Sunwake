@@ -444,8 +444,9 @@ function furnishShop(T,sky,shop){
  mesh.rotation.y=-shop.heading;
  if(shop.id===vellumPost){
   const tray=facets(T);teaService(tray);
-  const desk=tray.mesh(sky.enamel);
-  desk.name='Bergamot service';
+  const desk=new T.Group(),service=tray.mesh(sky.enamel);
+  desk.name='Vellum’s desk';service.name='Bergamot service';
+  desk.add(service);desk.userData.service=service;
   desk.scale.setScalar(room.desk.scale);
   desk.rotation.y=-side*PI/2-PI/12;
   const pivot=new T.Vector3(-1.54,1.024,.363).multiplyScalar(desk.scale.x).applyQuaternion(desk.quaternion);
@@ -477,6 +478,7 @@ function shopFurnishings(T,sky,scene){
   if(atPost)visitPost();
   if(post)post.visible=!!atPost;
   sky.writingDesk=atPost?post.userData.desk:null;
+  if(atPost)sky.writingDesk.userData.service.visible=!v?.firstPost;
   for(const [a,mesh] of live)if(active!==v||!e||distance(a,e)>52*52){
    scene.remove(mesh);mesh.geometry.dispose();live.delete(a);
   }

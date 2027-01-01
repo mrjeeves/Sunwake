@@ -407,7 +407,11 @@ function nurseryTree({b,lit,trees,beam,shell,brass,lamp}){
   b.quad(pt(i,2.66,.23),pt(i+1,2.66,.23),pt(i+1,2.17,.28),pt(i,2.17,.28),wood);
   b.masonry(89);
   b.quad(pt(i,2.17,.28),pt(i+1,2.17,.28),pt(i+1,2.08,.27),pt(i,2.08,.27),brass);
-  lit.tri(pt(0,0,.14),pt(i+1,2.11,.14),pt(i,2.11,.14),'#ffd084');
+  // Amber bull's-eye panes and a warmer border where the glass meets wood.
+  lit.tri(pt(0,0,.14),pt(i+1,1.88,.14),pt(i,1.88,.14),'#ffbf70');
+  lit.quad(pt(i,1.88,.14),pt(i+1,1.88,.14),pt(i+1,2.11,.14),pt(i,2.11,.14),'#dc7847');
+  b.quad(pt(i,1.86,.17),pt(i+1,1.86,.17),pt(i+1,1.89,.17),pt(i,1.89,.17),brass);
+  b.quad(pt(i,2.54,.25),pt(i+1,2.54,.25),pt(i+1,2.59,.25),pt(i,2.59,.25),brass);
  }
  lit.masonry(0);b.masonry(19);
  for(const d of [-1,1])beam([x+d*.98,y-1.86,edge-.31],[x+d*.98,y+1.86,edge-.31],.125,dark);
@@ -415,6 +419,30 @@ function nurseryTree({b,lit,trees,beam,shell,brass,lamp}){
  for(let i=0;i<8;i++){
   const p=j=>pt(4.5*j,j%2?.26:.85,.39);
   b.tri(pt(0,0,.39),p(i+1),p(i),dark);
+  const q=j=>pt(4.5*j,j%2?.191:.672,.414);
+  b.tri(pt(0,0,.48),q(i+1),q(i),i%2?brass:'#bb6c30');
+ }
+ // Blossoming fig boughs repeat the garland inside. Fold each petal
+ // on its midrib and include it in the existing city mesh.
+ function petal(X,Y,Z,a,l,w,col){
+  const u=cos(a),v=sin(a),root=[X,Y,Z],tip=[X+u*l,Y+v*l,Z-.04];
+  const mid=[X+u*l*.54,Y+v*l*.54,Z-.057];
+  const side=(d,t,r)=>[X+u*l*t+d*v*w*r,Y+v*l*t-d*u*w*r,Z+.027];
+  const rim=[root,side(-1,.42,1),side(-1,.8,.77),tip,side(1,.8,.77),side(1,.42,1)];
+  for(let i=0;i<6;i++)b.tri(mid,rim[i],rim[(i+1)%6],col,i<3?1:.84);
+ }
+ for(const d of [-1,1]){
+  for(let j=0;j<24;j++){
+   const a=-1.27+.115*j+.046*d,r=2.36+.097*sin(j*4+d);
+   const X=x+d*r*cos(a),Y=y+r*sin(a),Z=edge-.36;
+   const k=j%2?1:-1;
+   petal(X,Y,Z,d*(a+1.46+k*.74)+(d<0?PI:0),.426+.105*cos(j),.112,j%3?'#55834c':'#9ca045');
+   if((j+d)%4===0){
+    const size=.193+.049*sin(j);
+    for(let n=0;n<5;n++)petal(X,Y,Z-.136,n*TAU/5+j,size,size*.41,'#ffe2c3');
+    b.stone(X,Y-.042,Z-.17,.062,.1,brass,6);
+   }else if((j+d)%7===1)b.stone(X,Y-.199,Z-.117,.12,.29,'#874576',8);
+  }
  }
  b.box(x,y-2.43,edge+.16,6.35,.34,2.48,wood);
  for(const d of [-1,1]){

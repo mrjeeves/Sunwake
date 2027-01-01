@@ -208,6 +208,12 @@ function roamStep(dt){
  const drive=g.bay?controls.throttle||(e.push>0?1:0):1;
  if(g.bay){
   if(drive||g.bay.pilot||e.heave||e.strafe||e.turn||e.lift)g.bay.launched=true;
+  if(e.windowOrbit){
+   // Settle sooner if the pilot takes over. Use the flight clock so
+   // pausing at the sill also pauses the sweep.
+   if(g.bay.launched||controls.look.active)e.orbitLead=(e.orbitLead||0)+2.4*dt;
+   e.windowOrbit=quiet?0:1-ramp(.42,3.76,e.age+(e.orbitLead||0));
+  }
   e.push=max(0,e.push-dt);
  }
  // Ease the camera and wind streaks independently of the actual gear.
@@ -556,12 +562,13 @@ function roamStage(){
  // even, while the framing follows the change in *projected* wingspan.
  // Leave the horizon level through a roll and preserve the pilot's zoom.
  const ride=paper&&!quiet?smooth(e.swoopView||0):0;
- const yaw=(paper?mix(paper.view,e.heading,ride):e.heading)+(g.bay?controls.look.orbit:0);
+ const orbit=e.windowOrbit||0;
+ const yaw=(paper?mix(paper.view,e.heading,ride):e.heading)+(g.bay?controls.look.orbit:0)+PI*orbit;
  const chase=g.bay?max(16.3-1.05*(e.detail||0),9.7*h/w)*controls.look.zoom:0;
  const seat=mix(1.34,1.94,ramp(1.2,.53,w/h));
  const reach=ride?chase*pow(seat/chase,ride):chase;
  const close=ride?(chase/reach-1)/(chase/seat-1):0;
- const distance=g.bay?paperScale*reach:6.35+g.slip*.65;
+ const distance=g.bay?paperScale*reach*(1-.46*orbit):6.35+g.slip*.65;
  const bank=g.bay?0:e.bank*(quiet?.012:.107);
  const climb=e.look*(quiet?.49:1),high=e.y;
  const horizon=h*(g.bay?mix(.412+.033*climb,.468,ride):.399+.066*climb);
@@ -578,7 +585,7 @@ function roamStage(){
  // When looking up at water level, retract the boom just enough
  // to keep the eye above the waves without moving the plane.
  const focal=.866025404*h;
- const desired=shot?.dip??pitch;
+ const desired=shot?.dip??(orbit?mix(pitch,.098,orbit)+.128*sin(PI*orbit):pitch);
  const {D,dip}=g.bay?clearChase(e,frame,distance,desired,(y-horizon)/focal,flightCharts.get(region.id)?.cells.gardens):
   {D:distance,dip:desired};
  const sx=focal/D,offset=(y-horizon)/sx;

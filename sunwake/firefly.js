@@ -74,7 +74,7 @@ function updateFirefly(v,e){
    hue:guideHues[kind]||guideHues.spark,wait:!!v.handoff};
  }
  const cue=v.firefly;
- const suppressed=!questRows.hidden||hasPrize(v,e)||v.reunion&&e.age-v.reunion<4||v.handoff;
+ const suppressed=e.windowOrbit||!questRows.hidden||hasPrize(v,e)||v.reunion&&e.age-v.reunion<4||v.handoff;
  if(cue.wait&&!suppressed){cue.wait=false;cue.at=e.age}
  const stop=bayPoint(v,site);
  const p=cue.p=cue.berth||(cue.kind==='ticket'?windowLight(cue,e,stop):stop);

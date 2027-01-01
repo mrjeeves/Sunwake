@@ -179,7 +179,7 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPo
  const back=arrival?.back;
  const p=pass?{x:pass.x,s:pass.s,y:pass.y,heading:pass.heading}:back?back.position:returnToDock||v.bookmark?null:log.position;
  v.course=pass?pass.course:back?back.course??null:returnToDock||v.bookmark?null:log.course??null;
- v.start=arrival?.nursery?nurseryApproach():firstPost?firstPost.start:p&&[p.x,p.s,p.y,p.heading].every(Number.isFinite)?p:region.dock;
+ v.start=arrival?.nursery?{...nurseryApproach(),heading:0}:firstPost?firstPost.start:p&&[p.x,p.s,p.y,p.heading].every(Number.isFinite)?p:region.dock;
  g.id='bay';g.level={b:region.book.index,hero:region.who,biome:region.book.day,name:region.name,night:0};
  g.blend=1;g.shimmer=0;
  g.score=log.spark;g.speed=0;g.N=seaDusk(v);g.fuel=1;g.back=0;g.charge=0;
@@ -187,7 +187,9 @@ function bayStart(returnToDock=false,id=lastSea(),pass=null,arrival=null,firstPo
  else setMode('fly');
  const e=prepareCoast();
  if(arrival?.nursery){
-  e.viewpoint={...v.start,tilt:.06};
+  // The window faces north. Start nose out, with space for the chase
+  // camera to pass between the plane and the sill. Only the eye turns.
+  if(!quiet)e.windowOrbit=1;
   e.soaring=true; // The cloud discovery is earned on the pilot's first climb.
  }
  else if(arrival){
