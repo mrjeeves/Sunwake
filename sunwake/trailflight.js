@@ -210,13 +210,15 @@ const ridePins=[],rideEnds=[{},{}],rideWorld={},rideBolt={};
 function ridePin(v,e,strip,old){
  const {path,first,end,reveal,tip}=strip;
  const {way}=path;
+ const fade=min(1.2,.16*(strip.span.y-strip.span.x));
+ const from=strip.span.x+fade,to=min(reveal+1,strip.span.y-fade);
  let cx=old?.px??w*.5,cy=old?.py??h*.413;
  function project(i,b){
   const pt=way[i],k=path.length==null?0:ramp(9,0,path.length-pt.d);
   b.wx=rideWorld.x=pt.x+tip.x*k;b.wy=rideWorld.y=pt.y+tip.y*k;b.ws=rideWorld.s=pt.s-tip.z*k;
   world.locate(rideWorld,b);
  }
- const attached=old?.path===path&&old.index>first&&old.index<=end&&old.arc<=reveal+1;
+ const attached=old?.path===path&&old.index>first&&old.index<=end&&old.arc>=from&&old.arc<=to;
  if(attached){
   const i=old.index,a=rideEnds[0],b=rideEnds[1],pin=rideBolt;
   project(i-1,a);project(i,b);
@@ -263,8 +265,10 @@ function ridePin(v,e,strip,old){
   b.x*=b.depth;b.y*=b.depth;
   if(i===first)continue;
   const arc=way[i-1].arc,span=pt.arc-arc;
-  if(arc>reveal+1)break;
-  lo=0;hi=min(1,(reveal+1-arc)/max(.0001,span));
+  if(arc>to)break;
+  if(pt.arc<from)continue;
+  lo=max(0,(from-arc)/max(.0001,span));hi=min(1,(to-arc)/max(.0001,span));
+  if(lo>hi)continue;
   const u=a.depth,z=b.depth;
   if(!clip(u-1.32,z-1.32)||!clip(85-u,85-z)||
      !clip(a.x-pad*u,b.x-pad*z)||!clip((w-pad)*u-a.x,(w-pad)*z-b.x)||

@@ -19,6 +19,7 @@ function workshop(b,side){
  walls.masonry(11+trade);
  bar(0,.018,.036,2*A-.24,H-.02,.13,plaster,walls);
  walls.masonry(0);
+ trim.masonry(19);
  bar(0,.1,-.057,2*A,.62,.13,wood);
  bar(0,H-.56,-.069,2*A,.14,.16,wood);
  for(const side of [-1,1]){
@@ -26,6 +27,7 @@ function workshop(b,side){
   bar(x,.08,-.057,.14,H-.14,.16,wood);
   rod([x,H-1.48,-.08],[x-side*.92,H-.51,-.08],.104,wood);
  }
+ trim.masonry(0);
  // The flue tapers up the outer wall, over an arched brick bread oven.
  if(trade===2){
   trim.masonry(38);
@@ -127,6 +129,7 @@ function gardenBay(b,side,panel){
  panel?.(p(-R,high,0),p(R,high,0),p(0,H,0)[1]);
  panel?.(p(-R,0,-.127),p(R,0,-.127),p(0,low,0)[1],.547);
  walls.masonry(0);
+ trim.masonry(19);
  box(0,.094,side*(B-.127),2*R,low-.094,.547,wood);
  box(0,low-.13,side*(B-.18),2*R+.09,.157,.648,accent);
  const rim=[[-R,0],[-.65*R,.43],[.65*R,.43],[R,0]];
@@ -142,8 +145,10 @@ function gardenBay(b,side,panel){
   panel?.(left(.33),right(.33),left(low+.0645)[1]);
   panel?.(left(2.733),right(2.733),left(2.787)[1],.054);
   panel?.(left(high-.0645),right(high-.0645),left(high+.0645)[1]);
+  trim.masonry(89);
   trim.quad(left(high),right(high),right(cap,1),left(cap,1),tile);
   rod([x,high+.05,z+.037],[x*.73,cap,-.03],.051,glaze);
+  trim.masonry(19);
  }
  for(const y of [.31,low,2.76,high])moulding(trim,rim.map(([x,z])=>p(x,y,z)),1,y===2.76?.054:.129,wood);
  for(const d of [-1,1]){
@@ -153,6 +158,7 @@ function gardenBay(b,side,panel){
   panel?.(p(x-.038,low,.43),p(x+.038,low,.43),p(x,high,.43)[1],.076);
   grove.flowers(...p(x,1.059,.405),.39);
  }
+ trim.masonry(0);
 }
 
 const hallHeight=4.52,hallCeiling=hallHeight-.07;
@@ -185,13 +191,20 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
  trim.inlay(at(-run,.131,-.974),at(run,.131,-.974),at(run,.131,.974),at(-run,.131,.974),6);
  // The solid part below the upper room starts at H-.07. Give the
  // visible lining its own underside, clear of the slab at H.
+ walls.masonry(19);
  walls.quad(at(-A,hallCeiling,-B),at(-A,hallCeiling,B),at(A,hallCeiling,B),at(A,hallCeiling,-B),'#994f3d');
+ walls.masonry(0);
+ trim.masonry(19);
  for(let i=-2;i<=2;i++)box(i*depth*.22,H-.175,0,.15,.187,width+.07,wood);
+ trim.masonry(0);
  const b={A,B,H,trim,walls,lights,plaster,wood,oak,accent,awning,tile,glaze,paper,at,box,plan,grove};
  for(const side of [-1,1]){
   for(const end of [-1,1]){
    const insetX=.46,insetZ=.49,x=side*(A-insetX),z=end*(B-insetZ);
+   walls.masonry(11+plan.trade);
    box(side*(A-.118),0,end*(B-.118),.224,H,.224,plaster,walls);
+   walls.masonry(0);
+   trim.masonry(19);
    box(side*(A-.095),0,end*(B-.09),.224,H,.22,wood);
    shell?.block(d*side*(A-.11),end*(B-.11),.24,.24,base,base+H);
    box(x,.1,z,1.04,.46,1.07,wood);
@@ -199,13 +212,12 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
    // The bay plaster stands .06 outside the wall. Wrap it with a
    // projecting timber capital, including the ledge visible from below.
    const lip=.14;
-   trim.masonry(19);
    trim.box(...at(x,H-.62,z),2*(insetX+lip),.61,2*(insetZ+lip),wood,'both');
-   trim.masonry(0);
-   if(end===plan.working)continue;
+   if(end===plan.working){trim.masonry(0);continue}
    box(side*(A-.64),.13,end*(B-.82),.16,H-.17,.16,wood);
    const lx=side*(A-.57),lz=end*(B-1.19);
    beam([lx,2.72,lz],[lx,hallCeiling+.025,lz],.035);
+   trim.masonry(0);
    lights.ember(...at(lx,2.51,lz),3.49,.89,-1,end===side?1:0);
    lights.glass(...at(lx,2.33,lz),.161,.22,.37,glaze,8);
    trim.hood(...at(lx,2.7,lz),.23,.147,.12,awning,8);
@@ -233,9 +245,11 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
      plan.trade===1?awning:null,panel,11+plan.trade);
     if(plan.cloth)grove.flowers(...pane(0,1.04,.23),.49);
    }
+   trim.masonry(19);
    box(A,.08,divide,.28,H-.18,.16,wood);
    box(A+.08,.71,0,.69,.127,width-.15,wood);
    for(const k of [-1,1])beam([A,.25,k*.61*B],[A+.38,.76,k*.61*B],.09);
+   trim.masonry(0);
    continue;
   }
   {
@@ -245,6 +259,7 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
     const p=edge*(span+leaf*.5);
     const pane=(u,h,z)=>at(side*(A+z),h,p+u);
     casement(walls,trim,lights,pane,leaf,H,plaster,wood,accent,(variant+1)%3,false,null,panel,11+plan.trade);
+    trim.masonry(19);
     box(side*(A-.092),.02,p,.34,.62,leaf+.029,wood);
     const half=leaf*.441;
     trim.inlay(pane(-half,.59,.09),pane(half,.59,.09),pane(half,.087,.09),pane(-half,.087,.09),plan.trade===3?3:13,0,0,1,.47);
@@ -272,7 +287,9 @@ function makeArcade(lot,base,materials,palette,variant,frontage,seed,shell){
    }
    panel?.arch(frame,base+H,.0725);
    moulding(trim,frame,0,.145,wood);
+   trim.masonry(89);
    moulding(trim,edging,0,.048,glaze);
+   trim.masonry(0);
    for(const s of [-1,1]){
     const p=at(side*A,0,s*span);
     shell?.block(d*side*A,s*span,.212,.212,base,base+H-1.01);

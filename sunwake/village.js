@@ -75,6 +75,7 @@ function chimney(T,light,x,y,z,portal=0){
 }
 function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
  const {drum,box,tri,quad,stone}=b,r=random(seed);
+ const regionId=seas.findIndex(s=>s.chapters.includes(book.index));
  const tile='#d64540',gold='#ffda6e',wood='#603645',cream='#ffebc9',iron='#273251',jade='#22737b',sky='#ffe891';
  const beam=(a,c,w,col,h)=>timber(b,a,c,w,col,h);
  function pennant(x,y,z,s,c=tile){
@@ -86,6 +87,7 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
   b.pennant(q,k,[x+1.13*s,y+.72*s,z-.091*s],c,bolt);
  }
  function house(x,z,y,s,smoke=false,keeper=false){
+  b.expose(siteWear(regionId,seed+round(17*x)+round(43*z),true),y);
   const tiles=book.landmark==='ice'?'#cadde9':r()<.19?jade:r()<.54?tile:'#ef7446';
   const p=(u,v,w)=>[x+s*u,y+s*v,z+s*w],part=(u,v,w,a,c,d,C)=>box(...p(u,v,w),a*s,c*s,d*s,C);
   // Wall cuts, sills and collision spans all use the same cottage units.
@@ -299,7 +301,8 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
   b.masonry(38);part(.447,1.13,-.259,.191,.66,.218,'#a44943');b.masonry(0);
   b.ember(...p(0,.716,.69),s*.92,.68);
   b.ember(...p(0,1.174,.656),s*.82,1.12);
-  part(.447,1.751,-.259,.252,.092,.279,wood);
+  b.coping(...p(.447,1.751,-.259),.252*s,.092*s,.279*s,wood);
+  b.expose(0);
   if(smoke)group.add(chimney(T,light,...p(.447,1.839,-.259)));
  }
  function garden(y,R,occupied=()=>false,walk=true){
@@ -372,6 +375,7 @@ function hamlet(T,b,light,group,spin,grove,book,side,seed,survey=null){
   // Reuse the larger working mill at village scale. Face the sails
   // out to sea on a tight island, away from the nearest cottage.
   const frame=new T.Group(),wall=facets(T,true),wheel=facets(T,false,true);
+  wall.expose(siteWear(regionId,seed,true));
   const scale=.395;
   windHouse(wall,8.8,true);
   windSails(wheel,6.08,tile,true);

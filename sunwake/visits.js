@@ -15,6 +15,99 @@ function visitTarget(v,a){
  if(v.log.parcel!=null&&parcelRoute(v)?.to===a&&!returning(v,a))return null;
  return reporter(v,a);
 }
+const swimmer=who=>['pip','seal','squid','turtle'].includes(who);
+const onFoot=who=>['fox','rabbit','otter','cat','panda'].includes(who);
+// Draw addresses from the same plans that build the scenery. Reserve the
+// postmasters' spots before assigning the other errands in journal order.
+function meetingPlaces(v,chart){
+ const r=v.region,id=r.id,land=[],sea=[],air=[],posts=[];
+ for(const t of r.towns){
+  if(!t.ground){
+   // Use the lateral piers. The long, narrow quay carries foot traffic
+   // and sometimes runs right along the doors of the stilt houses.
+   for(const side of [-1,1])for(const z of [25,-25]){
+    const u=side*(quayLine(t,side,z)+4);
+    const spot={...townWorld(t,u,z,townScale*.985),angle:t.angle+side*PI/2,place:t.name+' pier'};
+    if(z===25&&side===-1)posts.push(spot);
+    else land.push(spot);
+   }
+   for(const z of [-42,-12,9,29,45])sea.push({...townWorld(t,0,z),place:t.name+' canal'});
+  }else for(const side of [-1,1])for(const z of [7,-7,18,-18,29,-34,39,44,-44]){
+   const u=streetBend(t,z)+side*(streetHalf(z)-.32);
+   const spot={...townWorld(t,u,z,t.ground+townScale*.041),angle:t.angle+(z>0?PI:0),place:t.name+' high street'};
+   if(z===7&&side===-1)posts.push(spot);
+   else land.push(spot);
+  }
+ }
+ for(const [i,[X,S,,a,kind]] of postRoads[id].lots.entries()){
+  const w=kind==='estate'?12:9.8;
+  const x=X+sin(a)*w+1.4*cos(a),s=S-cos(a)*w+1.4*sin(a);
+  const y=localGround(id,x,s);
+  if(y<.2||chart.floorAt(x,s,true,true,true)>y+.35)continue;
+  if([0,1,2,3].some(k=>abs(localGround(id,x+.65*sin(k*PI/2),s+.65*cos(k*PI/2))-y)>.2))continue;
+  land.push({x,s,y,angle:-a,place:roadsideName(id,i),house:true});
+ }
+ const call=railStops[id];
+ const platform={...railFrame(localPositionOnTrack(call),(call.offset||0)+2.8*call.side,
+  call.side*2.18,.307-express.centre),angle:atan2(call.c*call.side,call.sn*call.side),place:'the Express platform'};
+ for(const [i,[x,s,a]] of r.spans.entries()){
+  for(const d of [-19,19])sea.push({x:x+d*sin(a),s:s+d*cos(a),place:'bridge '+(i+1)});
+ }
+ for(const site of v.sights){
+  if(site.town!=null||site.roost!=null||site.way||site.id==='express')continue;
+  const p=site.points[0],a=p.angle||0;
+  for(const d of [-1,1]){
+   const x=p.x+d*13*cos(a),s=p.s-d*13*sin(a);
+   if(!shopAt(v,{x,s,y:p.y+2.25}))air.push({x,s,y:p.y,place:site.name});
+   if(site.layer==='falls')sea.push({x,s,place:site.name});
+  }
+ }
+ for(const d of [19,36,54])for(let j=0;j<8;j++)
+  sea.push({x:r.dock.x+d*sin(j*PI/4),s:r.dock.s+d*cos(j*PI/4),place:'the harbour'});
+ const distance=(a,b)=>hypot(a.x-b.x,a.s-b.s);
+ const flying=air.concat(land),spots=flying.concat(sea);
+ function reserve(p){
+  for(const q of spots)q.gap=min(q.gap??Infinity,distance(q,p));
+ }
+ for(const p of [...posts,platform,v.host.points[0]])reserve(p);
+ function choose(a,p,who){
+  if(a===v.host)return {x:p.x,s:p.s,y:.48,place:'the mail dock',landing:onFoot(who)};
+  if(a.town!=null)return posts[a.town];
+  if(a.id==='express')return platform;
+  if(a.roost!=null){
+   const d=a.inn?34:18;
+   return {x:p.x-d*sin(p.angle),s:p.s-d*cos(p.angle),y:p.y,place:a.name};
+  }
+  const swimming=swimmer(who),walking=onFoot(who);
+  const candidates=swimming?sea:walking?land:flying;
+  let best,cost=Infinity;
+  for(const spot of candidates){
+   const d=distance(spot,p),gap=spot.gap;
+   const score=d+max(0,14-d)*5+max(0,17-gap)*120+(walking&&spot.house?-75:0);
+   if(score>=cost||gap<1)continue;
+   const {x,s}=spot;
+   if(swimming){
+    spot.safe??=localGround(id,x,s)<-.35&&seaRoom(chart,x,s,1.85);
+    if(!spot.safe)continue;
+   }
+   best=spot;cost=score;
+  }
+  if(!best)throw Error('Missing meeting place for '+a.id);
+  reserve(best);
+  return best;
+ }
+ return (a,p,who)=>{
+  const {x,s,y,place,landing,angle}=choose(a,p,who);
+  const q={x,s,place,angle:angle??p.angle??0,who,site:a,index:0};
+  if(onFoot(who)){
+   q.landing=landing;q.floor=y;
+   q.y=y+(postalSpecies[who] ? .685*2.41 : .976)*(a===v.host?1.1:.92);
+  }else if(swimmer(who)){
+   q.water=true;q.y=who==='pip'?p.y:.34;
+  }else q.y=a===v.host?p.y:max(0,y,chart.floorAt(x,s,true,true,true))+2.25;
+  return q;
+ };
+}
 function arrangeVisits(v){
  const list=v.chains.flatMap(c=>c.steps);
  // Use permanent footprints. Render streaming and visit order must not
@@ -25,6 +118,7 @@ function arrangeVisits(v){
  }
  v.desks=new Map();
  v.contractList=list;
+ const meet=meetingPlaces(v,g.coast.chart);
  const before=v.log.jobs==null;
  v.log.jobs??={};
  for(const a of list){
@@ -34,20 +128,9 @@ function arrangeVisits(v){
   }
   const p=a.points[0],who=a.town!=null?['rabbit','otter','fox','cat'][a.town%4]:
     a!==v.host&&a.who==='pip'?'puffin':a.who;
-  const q={x:p.x,s:p.s,y:p.y,angle:p.angle||0,who,site:a,index:0};
-  // Postmasters wait beside the landing, apart from the central stamp.
-  if(a.town!=null){
-   q.x+=11*sin(q.angle)+4.3*cos(q.angle);
-   q.s+=11*cos(q.angle)-4.3*sin(q.angle);
-   q.y-=1.45;
-  }
-  if(a!==v.host&&a.town==null&&!a.inn){
-   const hub=a.kind==='flock'?{x:46,s:43,y:12}:p;
-   Object.assign(q,questLanding(v,a,hub,false,roofs));
-  }
-  if(a.inn)Object.assign(q,{x:p.x-34*sin(p.angle)-3.19*cos(p.angle),s:p.s-34*cos(p.angle)+3.19*sin(p.angle),angle:p.angle,y:p.y});
+  const q=meet(a,p,who);
   v.desks.set(a,q);
-  if(a===v.host)v.firstLight={...questLanding(v,a,p,true,roofs),site:a,index:0};
+  if(a===v.host)v.firstLight={...firstLightLanding(v,a,p,roofs),site:a,index:0};
  }
 }
 function updateJobs(v){
@@ -68,8 +151,8 @@ function visitHint(v,a){
  if(!visitTarget(v,a))return '';
  const name=giverName(v,a);
  if(v===g.bay&&atGiver(v,g.coast,a))return 'Talk to '+name+(returning(v,a)?' to finish “'+questName(v,a)+'”.':' to hear the request.');
- return returning(v,a)?'Return to '+name+' to finish “'+questName(v,a)+'”.':
-  'Meet '+name+' to hear the request.'+(a===v.host?' Look for the gold !':'');
+ const where=reporter(v,a).place;
+ return (returning(v,a)?'Return to ':'Meet ')+name+' at '+where+'.'+(a===v.host?' Look for the gold !':'');
 }
 function errandHint(v,a){
  if(a===v.host)return keepsakes[v.region.id][4];
@@ -238,7 +321,7 @@ function talk(chosen=null){
    if(a.town!=null){v.log.parcel=a.town;v.pin=parcelRoute(v).to}
    const p=reporter(v,a),to=bayPoint(v,questTarget(v));
    const az=atan2(to.x-e.x,to.s-e.s),side=(p.x-e.x)*cos(az)-(p.s-e.s)*sin(az)<0?-1:1;
-   v.farewell={a,at:e.age,x:side*cos(az),s:-side*sin(az)};
+   v.farewell=p.floor!=null||p.water?null:{a,at:e.age,x:side*cos(az),s:-side*sin(az)};
    bell(4);baySay(who,questHint(v,a),3.4,a);
   }
   storeBay();updateLights(v);

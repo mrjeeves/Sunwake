@@ -30,12 +30,18 @@ function seaLight(T,camera){
  const U={...pigmentLibrary(T),openingsWorld:{value:Array.from({length:5},()=>new T.Vector3())},clearing:{value:0},understory:{value:0},sunDir:{value:new T.Vector3()},pilotView:{value:new T.Vector3()},cars:{value:[0,1,2].map(()=>new T.Vector4(1e5,0,1,0))},ivyPage:{value:ivyAtlas(T)},banks:{value:banks},chartOffset:{value:new T.Vector2()},planeHigh:{value:0},reefs:{value:reefs},lagoon:{value:new T.Color()},bay:{value:0},roaming:{value:0},clipRange:{value:new T.Vector2(camera.near,camera.far)},reflectedDepth:{value:null},skimmer:{value:new T.Vector4()},skim:{value:0},shadowMap0:{value:null},shadowVP:{value:new T.Matrix4()},grain:{value:noise},reflection:{value:null},night:{value:0},clock:{value:0},mile:{value:0},
    salute:{value:0},focusTea:{value:0},ratio:{value:1},haze:{value:0},palette:{value:new T.Color(0xff896f)},skySun:{value:new T.Vector4()},skyMoon:{value:new T.Vector4()},shadowFade:{value:1},
    skies:{value:0},gust:{value:0},chill:{value:0},storm:{value:0},shelf:{value:new T.Vector4()},glitter:{value:0},whiten:{value:0}};
+ U.canopyWeight={value:1};
+ U.windFront={value:new T.Vector4()};
+ U.windTrain={value:new T.Vector4()};
  U.wish={value:new T.Vector4(0,0,0,-1)};
  U.rasterHeight={value:1};
  U.wishInk={value:new T.Vector3()};
  U.shadowMap1={value:null};
  U.previousSun={value:new T.Matrix4()};
  U.shadowMix={value:1};
+ U.wideMap={value:null};U.oldWideMap={value:null};
+ U.wideVP={value:new T.Matrix4()};U.oldWideVP={value:new T.Matrix4()};
+ U.wideMix={value:1};
  U.paperDistance={value:1};
  U.forestPage={value:null};
  U.forestGrid={value:new T.Vector3()};
@@ -69,6 +75,9 @@ function seaLight(T,camera){
   vec2 separation=v.xy/v.z-pilotView.xy/pilotView.z;
   float radius=length(separation*vec2(.88,1.));
   float cover=smoothstep(.079,.172,radius);
+  // Let the hillside fill the foreground without pulling giant blades
+  // and petals into the lens as the ground clearance tightens.
+  cover*=smoothstep(.53,.8,v.z/pilotView.z);
   float edge=fract(52.982*fract(dot(pixel,vec2(.06711056,.00583715))));
   return cover<edge;
  }
@@ -79,25 +88,40 @@ function seaLight(T,camera){
  uniform sampler2D shadowMap0,shadowMap1;
  uniform mat4 shadowVP,previousSun;
  uniform float shadowMix;
+ uniform sampler2D wideMap,oldWideMap;
+ uniform mat4 wideVP,oldWideVP;
+ uniform float wideMix;
  // Filter visibility in each light's own grid. Mixing depths instead
  // would sweep the shadow of a high branch through everything below it.
- float sunCover(sampler2D page,vec3 clip){
+ // Return premultiplied shade and coverage. Include light-space depth so
+ // looking along the sun cannot snap from a full shadow to open sky.
+ vec2 sunCover(sampler2D page,vec3 clip,bool wide){
+  vec3 a=abs(clip);
+  float extent=max(max(a.x,a.y),a.z*(wide?1.72:3.));
+  float edge=1.-smoothstep(wide?.64:.63,.99,extent);
+  if(edge<.001)return vec2(0.);
   vec3 v=clip*.5+.5;
-  if(v.z>=1.||v.z<=0.)return 0.;
-  float edge=1.-smoothstep(.37,.496,max(abs(v.x-.5),abs(v.y-.5)));
-  if(edge<.001)return 0.;
-  vec2 p=v.xy*vec2(textureSize(page,0))-.5,f=fract(p);
+  vec2 size=vec2(textureSize(page,0));
+  vec2 p=v.xy*size-.5,f=fract(p);
   ivec2 i=ivec2(floor(p));
   vec4 z=vec4(texelFetch(page,i,0).r,texelFetch(page,i+ivec2(1,0),0).r,
               texelFetch(page,i+ivec2(0,1),0).r,texelFetch(page,i+ivec2(1),0).r);
-  vec4 samples=smoothstep(.00037,.00164,v.z-z);
-  return edge*mix(mix(samples.x,samples.y,f.x),mix(samples.z,samples.w,f.x),f.y);
+  // Scale the coarse tap bias with the texel footprint on a sunlit road.
+  float bias=wide?(.579/size.x)/max(.18,sunDir.y):1.;
+  vec2 limits=wide?vec2(.58,1.85)*bias:vec2(.000185,.00082);
+  vec4 samples=smoothstep(limits.x,limits.y,v.z-z);
+  return edge*vec2(mix(mix(samples.x,samples.y,f.x),mix(samples.z,samples.w,f.x),f.y),1.);
  }
  float occlusion(vec3 wp){
   vec4 p=vec4(wp,1.);
-  float shade=sunCover(shadowMap0,(shadowVP*p).xyz);
-  if(shadowMix<1.)shade=mix(sunCover(shadowMap1,(previousSun*p).xyz),shade,shadowMix);
-  return shadowFade*shade;
+  vec2 fine=sunCover(shadowMap0,(shadowVP*p).xyz,false);
+  if(shadowMix<1.)fine=mix(sunCover(shadowMap1,(previousSun*p).xyz,false),fine,shadowMix);
+  if(fine.y<.999){
+   float distant=sunCover(wideMap,(wideVP*p).xyz,true).x;
+   if(wideMix<1.)distant=mix(sunCover(oldWideMap,(oldWideVP*p).xyz,true).x,distant,wideMix);
+   fine.x+=(1.-fine.y)*distant;
+  }
+  return shadowFade*fine.x;
  }
  float n(vec2 p){return texture2D(grain,p/256.).r;}
  float fb(vec2 p){return .52*n(p)+.27*n(p*2.08)+.14*n(p*4.11)+.07*n(p*8.14);}
@@ -762,9 +786,11 @@ function seaLight(T,camera){
    ${unlit?'uniform float paperDistance;':''}
    attribute float masonry;varying vec3 masonryCoord;
    attribute vec4 bevel;varying vec4 roundover;
+   attribute vec2 site;varying vec2 siteData;
    varying vec3 colour,positionW,normalW;varying float paintKind;
    void main(){
     vec3 local=position;
+    siteData=site;
     ${!unlit&&!alpine?`if(masonry==69.){
      float reach=bevel.x;
      float ripple=clock*3.57-7.28*reach+position.y*.67;
@@ -799,6 +825,7 @@ function seaLight(T,camera){
       masonryCoord.xy=masonry==19.?vec2(-position.y,u/.53):vec2(u/.224,-position.y);
      }
     }
+    if(masonry==30.||masonry==34.)masonryCoord.xy=position.xz;
     if(masonry==9.)masonryCoord=position;
     vec3 toSun=sunDir;
     float sunlit=max(0.,dot(norm,toSun));
@@ -828,8 +855,9 @@ function seaLight(T,camera){
      paintKind=19.;
     }`:''}
     gl_Position=projectionMatrix*view;
-   }`,fragmentShader:common+paintGLSL+finishGLSL+barkGLSL+`
+   }`,fragmentShader:common+paintGLSL+finishGLSL+barkGLSL+roofWearGLSL+`
     uniform vec4 cars[3];
+    uniform float canopyWeight;
     varying vec3 colour,positionW,normalW,masonryCoord;varying float paintKind;
     varying vec4 roundover;
     // Coverage of a painted stripe inside one pixel. Integrate both
@@ -843,7 +871,8 @@ function seaLight(T,camera){
      bool flag=kind==97.,roof=kind==96.;
      vec2 uv=st*vec2(.76,roof?2.7:flag?.91:.34)+cut.w*vec2(5.2,3.7);
      vec3 print=texture(paintBook,vec3(uv,28.)).rgb;
-     float age=cut.z;
+     float key=floor(siteData.x+.5),zone=floor(key/32.);
+     float age=key>0.?mix(cut.z,years(key),.38):cut.z;
      float wash=n(uv*4.7)+.21*n(uv*13.1)-.56;
      vec2 px=clamp(fwidth(st),.001,.45);
      float fine=1.-smoothstep(.021,.128,max(px.x,px.y));
@@ -852,13 +881,14 @@ function seaLight(T,camera){
      float fw=clamp(fwidth(seam),.001,.35);
      float pleat=st.x+.038*sin(8.*st.y+6.*cut.w);
      float folds=.065*cos(12.566*pleat)+.041*sin(25.13*pleat+.52*st.y);
-     float stain=print.g*(.075+.49*age);
+     float stain=print.g*(.075+.49*age)*(zone==1.?1.58:zone==3.?.48:1.);
      float fibre=(print.r-.59)*.58;
      float gathering=1.-smoothstep(.0,.085+fw,edge);
      float fade=age*smoothstep(.04,.49,wash+.23*st.y);
      vec3 linen=dye*(.96+folds-.24*gathering+paintLoaded*(fibre-.42*stain)+.19*wash);
      // Chalky sun bleaching, darker water spots and occasional broken thread.
-     linen=mix(linen,vec3(.92,.76,.58)*(.3+inkValue(linen)),fade*.37);
+     vec3 bleach=zone==2.||zone==4.?vec3(.83,.87,.92):vec3(.92,.76,.58);
+     linen=mix(linen,bleach*(.3+inkValue(linen)),fade*(zone==3.?.55:.37));
      float piping=strokeCoverage(seam-.045,roof?.007:.012,fw);
      float stitch=strokeCoverage(seam-.079,.005,fw)*smoothstep(.1,.38,fract(22.*st.y))*fine;
      float fineGold=piping+stitch;
@@ -885,42 +915,70 @@ function seaLight(T,camera){
     }
     return mix(dye,linen,1.-smoothstep(40.,94.,d));
     }
-    // Local projections follow the structure when the chart origin changes.
-    // Streaks pool along worn edges. The material determines what shows through.
-    vec3 weathered(vec3 base,float kind,vec2 plane,vec4 bevel,float d){
-     bool metal=kind==89.||kind==87.;
-     bool timber=kind==19.||kind==4.||kind==94.;
+    // Rain runs down the grain. Use the same two noise reads and filtered
+    // crack plate to break up both the paint and the rounded edge normal.
+    vec3 weathered(vec3 base,float kind,vec2 plane,inout vec4 bevel,float d){
+     bool metal=kind==89.||kind==87.||kind==84.;
+     bool timber=kind==19.||kind==4.||kind==94.||kind==46.||kind==47.||kind==90.||kind==66.||kind==67.;
      bool stone=kind==1.||kind==38.||kind==39.;
      bool plaster=kind>=11.&&kind<=14.;
      if(!(metal||timber||stone||plaster||kind==88.))return base;
-    vec2 p=(kind==87.||kind==88.)?vec2(bevel.x/max(.001,bevel.z)*2.,bevel.y):plane*(metal?.87:timber?.49:.182);
-     float age=smoothstep(.22,.78,n(p*.46+kind));
-     vec3 print=texture(paintBook,vec3(p,28.)).rgb;
-     float pooled=smoothstep(.3,.76,n(p*vec2(6.,1.5)+age));
-     float water=age*(.38*pooled+.82*print.g);
-     float chip=0.;
-     if(!metal&&kind!=88.&&min(bevel.z,bevel.w)>0.){
+     float key=floor(siteData.x+.5),zone=floor(key/32.),age=years(key);
+     bool damp=zone==1.||zone==2.;
+     bool turned=kind==87.||kind==88.;
+     vec2 p=turned?vec2(bevel.x/max(.001,bevel.z)*2.,bevel.y):plane*(metal?.87:timber?.49:.182);
+     p+=vec2(.629,.37)*key;
+     vec3 wash=texture2D(grain,(p*1.36+kind)/256.).rgb;
+     vec3 run=texture2D(grain,p*vec2(17.,2.8)/256.).rgb;
+     vec3 print=pigmentAt(28.,p+.035*wash.rg);
+     float near=1.-smoothstep(29.,91.,d);
+     float erode=.43*wash.r+.37*run.g+.2*run.r+.28*print.g;
+     float patchiness=smoothstep(.36,.74,erode);
+     float ground=key>0.?(1.-smoothstep(.15,1.76,(siteData.y-16.)*.125+.93*(erode-.5)))*(1.-abs(normalW.y)):0.;
+     // A fixed afternoon aspect keeps the sun-bleaching in place at night.
+     float sunny=clamp(.5+dot(normalW,vec3(.34,.46,.33)),0.,1.);
+     float water=(damp?.95:zone==3.?.21:.57)*(.24+.76*age)*(.52*patchiness+.58*print.g+.64*ground);
+     float chip=0.,lip=0.;
+     if(!turned&&min(bevel.z,bevel.w)>0.){
+      bevel.zw*=1.+near*age*(1.76*patchiness-.33);
       vec2 edge=min(bevel.xy,1.-bevel.xy)/bevel.zw;
-      chip=(1.-smoothstep(.13,1.62,min(edge.x,edge.y)))*smoothstep(.46,.91,pooled+.84*print.g)*age;
+      float q=min(edge.x,edge.y);
+      float cut=q-age*(.43+1.68*patchiness);
+      chip=(1.-smoothstep(-.26,.23,cut))*smoothstep(.25,.81,erode)*(.28+.72*age);
+      lip=1.-smoothstep(.01,.36,abs(cut-.34));
      }
-     vec3 worn=base*(1.-.19*water);
-     float light=.32+.8*inkValue(base);
+     float light=.13+.88*inkValue(base);
+     float chalk=age*(.16+.84*sunny)*smoothstep(.28,.81,wash.b);
+     vec3 worn=base*(1.-.24*water-.12*lip*age);
      if(metal){
-      vec3 verdigris=vec3(.21,.566,.471)*light;
-      worn=mix(worn,verdigris,.73*smoothstep(.18,.87,water));
+      worn=mix(worn,vec3(.19,.63,.52)*light,.8*smoothstep(.16,.67,water));
+      worn+=vec3(.43,.31,.16)*light*chip;
      }else if(timber){
-      worn=mix(worn,vec3(.864,.539,.269)*light,.61*chip+.31*age*print.b);
-      worn=mix(worn,vec3(.85,.766,.693)*light,.22*water);
+      float scuff=chip+.48*age*print.b+.37*age*smoothstep(.73,.87,erode);
+      worn=mix(worn,vec3(1.32,.84,.52)*light,min(.91,scuff));
+      worn=mix(worn,vec3(1.02,.91,.83)*light,.41*chalk+.18*water);
      }else{
-      worn*=1.-(.025+.44*age*age)*print.b;
-      worn=mix(worn,vec3(.641,.411,.29)*light,.5*chip);
-      if(stone)worn=mix(worn,vec3(.38,.485,.287)*light,.54*smoothstep(.26,.86,water));
+      float loss=erode+.28*age+.13*ground+.13*print.b;
+      float flake=smoothstep(.94,1.01,loss);
+      float rim=smoothstep(.89,.94,loss)-flake;
+      worn*=1.-(.08+.55*age)*print.b-.14*ground;
+      worn+=light*vec3(1.,.89,.71)*(.19*rim+.15*chalk);
+      worn=mix(worn,(plaster?vec3(.81,.498,.34):vec3(.63,.51,.45))*light,.79*max(chip,flake));
+      if(zone<2.)worn=mix(worn,vec3(.47,.64,.32)*light,.68*smoothstep(.36,.86,water+.16*run.b-.1*sunny));
+      if(zone==2.)worn+=vec3(.22,.25,.24)*light*ground*smoothstep(.2,.6,erode);
      }
-     return mix(base,worn,1.-smoothstep(28.,73.,d));
+     if(zone==3.)worn=mix(worn,light*vec3(1.26,.91,.57),.37*ground+.24*chalk);
+     if(zone==4.)worn+=light*vec3(.27,.35,.46)*patchiness*(.13+.55*ground+.38*chip);
+     return mix(base,worn,near);
     }
     void main(){
      if(cameraPosition.y<0.&&positionW.y<-.025)discard;
-     if(paintKind>8.5&&paintKind<9.5&&hidesPilot(positionW,gl_FragCoord.xy))discard;
+     if(paintKind>8.5&&paintKind<9.5){
+      if(hidesPilot(positionW,gl_FragCoord.xy))discard;
+      // Opaque bark shares a batch with stone and lanterns. Thin only
+      // the wood, under its own crown, with a fixed screen-space pattern.
+      if(canopyWeight<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=canopyWeight)discard;
+     }
      vec3 col=colour;
      float d=distance(positionW,cameraPosition);
      if(${unlit?'true':'false'}){
@@ -977,7 +1035,7 @@ function seaLight(T,camera){
      }else if(abs(paintKind-9.)<.5){
       vec3 N=normalize(normalW);
       float light=.49+.51*dot(sunDir,N);
-      float shade=d<80.?occlusion(positionW+.042*N)*(1.-smoothstep(61.,80.,d)):0.;
+      float shade=occlusion(positionW+.042*N);
       float sun=(1.-shade)*smoothstep(.17,.91,light);
       col=barkPaint(col,masonryCoord,N,light,.43,d);
       col=col*mix(vec3(.56,.6,.62),vec3(1.19,.95,.76),sun)+vec3(.043,.052,.094);
@@ -1009,7 +1067,7 @@ function seaLight(T,camera){
       col+=masonryCoord.z*(1.-paintLoaded)*smoothstep(.85,.968,fract(wall.y))*vec3(.078,.044,.032);
       // Plaster is worn in patches. A running bond peeks through on the
       // bakehouses, long grain on the tea houses and reading rooms.
-      if(paintKind>10.5 && paintKind<14.5 && abs(normalW.y)<.55 && d<92.){
+      if(paintLoaded<.5&&paintKind>10.5 && paintKind<14.5 && abs(normalW.y)<.55 && d<92.){
        vec2 board=vec2(dot(positionW.xz,normalize(vec2(normalW.z,-normalW.x)+vec2(.0001))),positionW.y);
        float closeUp=1.-smoothstep(36.,92.,d);
        float rain=n(board*vec2(3.8,.47)+.09*grains);
@@ -1029,7 +1087,7 @@ function seaLight(T,camera){
         float seam=smoothstep(.428,.498,abs(fract(plank)-.5));
         aged*=1.-.21*seam+.129*(rain-.5);
        }
-       col=mix(col,aged,closeUp*(1.-.63*paintLoaded));
+       col=mix(col,aged,closeUp);
       }
       if(paintLoaded>.5&&(d<151.||(paintKind>19.5&&paintKind<37.5))){
        float finishId=floor(paintKind+.5);
@@ -1037,6 +1095,8 @@ function seaLight(T,camera){
        vec2 uv=masonryCoord.xy;
        if((finishId>19.5&&finishId<37.5)||finishId==46.||finishId==47.){
         vec3 printColor=pigmentAt(finishId==30.?23.:finishId-20.,roundover.xy);
+        if(finishId==30.||finishId==34.)
+         printColor=seasonTiles(printColor,uv*.56,roundover.y,inkValue(printColor),d);
         col=printColor*(.27+.98*col);
        }else if(finishId==81.){
         // Keep deck joints continuous at grazing angles. A seam narrower
@@ -1067,11 +1127,12 @@ function seaLight(T,camera){
         wash*=1.-.35*eave-.19*(1.-smoothstep(.13,.29,roundover.x));
         col=mix(col,wash,gate);
        }else if(finishId>10.5&&finishId<14.5){
-        vec2 wallUV=uv*vec2(.226,.212);
+        float key=floor(siteData.x+.5);
+        vec2 wallUV=uv*vec2(.226,.212)+vec2(.371,.739)*key;
         vec3 plaster=pigmentAt(11.,wallUV);
-        float age=smoothstep(.27,.72,n(uv*.572+11.61));
+        float age=smoothstep(.19,.87,.38*n(uv*.572+key)+.62*years(key));
         vec3 chalk=pigmentAt(22.,wallUV*.873+vec2(.15,.37));
-        vec3 paper=mix(chalk,plaster,.09+.61*age);
+        vec3 paper=mix(chalk,plaster,.036+.93*age);
         vec3 lime=patina(col,paper,.80-.06*age,1.41);
         // Apricot on the sunlit plaster, a cool wash in the recesses.
         lime+=.25*(paper-vec3(inkValue(paper)))*min(1.,inkValue(col)*2.);
@@ -1149,6 +1210,9 @@ function seaLight(T,camera){
 
       // Keep crossing shadows out of the rotor's bump height. The wheel
       // receives the passing shade once, without a second specular flash.
+      vec4 edge=roundover;
+      if(d<91.&&paintLoaded>.5&&paintKind<85.5)
+       col=weathered(col,floor(paintKind+.5),masonryCoord.xy,edge,d);
       float surfaceInk=inkValue(col);
       col*=mix(vec3(1.),vec3(.544,.63,.816),shade*.786);
       col+=solar()*.117*max(0.,normalW.y)*(1.-shade);
@@ -1163,7 +1227,7 @@ function seaLight(T,camera){
       // pencil flecks into 2x2 squares. Sculpt rock from the slow wash
       // beneath the paint. Keep its slope in world space at every zoom.
       bool rock=airborne||abs(paintKind-3.)<.5||abs(paintKind-10.)<.5;
-      vec3 bevelN=rollEdge(N,positionW,(paintKind>85.5&&paintKind<88.5)||paintKind>95.5?vec4(0.):roundover,1.-smoothstep(48.,112.,d));
+      vec3 bevelN=rollEdge(N,positionW,(paintKind>85.5&&paintKind<88.5)||paintKind>95.5?vec4(0.):edge,1.-smoothstep(48.,112.,d));
       vec3 B;
       if(rock){
        vec3 relief=vec3(grains-.5,1.7*(strata-.5),ore-.5);
@@ -1284,7 +1348,8 @@ function seaLight(T,camera){
        float bead=sin(fillet*12.56637+.061*grains)*(1.-smoothstep(.14,.51,aa));
        float gate=1.-smoothstep(29.,82.,d);
        vec3 trim=col*(.78+.18*bead+.22*grains)+vec3(.068,.026,.006)*max(0.,bead);
-       trim=mix(trim,vec3(.87,.518,.21)*(.68+.42*grains-.22*shade),.81*gold);
+       float loss=years(floor(siteData.x+.5))*smoothstep(.58,.72,grains);
+       trim=mix(trim,vec3(.87,.518,.21)*(.68+.42*grains-.22*shade),(.81-.72*loss)*gold);
        col=mix(col,trim,gate);
       }
       if(paintKind>67.5&&paintKind<68.5){
@@ -1565,9 +1630,13 @@ function seaLight(T,camera){
       vec3 rind=col*(.91+.23*n(p*6.)+.08*(speck-.5));
       rind+=vec3(.049,.035,.021)*smoothstep(.75,.87,speck)+.21*dew;
       col=mix(col,rind,1.-smoothstep(13.,42.,d));
-     }else if(d<73.&&paintLoaded>.5){
-      col=weathered(col,floor(paintKind+.5),masonryCoord.xy,roundover,d);
+     }else if(d<91.&&paintLoaded>.5&&${unlit?'true':'paintKind>85.5'}){
+      vec4 edge=roundover;
+      col=weathered(col,floor(paintKind+.5),masonryCoord.xy,edge,d);
      }
+     ${unlit?`// Only lit panes share this pass. Boost the filtered glass before
+     // atmospheric falloff so the leadwork and dark windows keep their contrast.
+     if(abs(paintKind-95.)<.5)col*=1.+vec3(1.36,.99,.49)*smoothstep(.28,.96,night);`:''}
      col+=wishLight(positionW);
      col=sceneryAir(col,positionW,d);
      ${unlit?`// Light transmitted through silk and amber glass remains
@@ -1581,7 +1650,8 @@ function seaLight(T,camera){
      gl_FragColor=vec4(col,1.);
     }
    `});
-  paint.defaultAttributeValues={...paint.defaultAttributeValues,masonry:[0],bevel:[0,0,0,0]};
+  paint.userData.timberFade=!unlit&&!alpine;
+  paint.defaultAttributeValues={...paint.defaultAttributeValues,masonry:[0],bevel:[0,0,0,0],site:[0,0]};
   return paint;
  }
  return {common,U,survey,sea,swimmers,drawPool,skyDome,enamel:enamel(),shop:shopPaint(T,U,common),rock:material(),terrain:reliefPaint(T,U,common),alpine:material(false,true),bright:material(true),foliage:foliagePaint(T,U,common)};

@@ -373,7 +373,7 @@ function freeClearance(e,prev,rail,dt){
  }else{
   // Follow a gentle slope within the normal climb rate. Let the swept
   // contact solver clip the remaining motion at steeper rock and walls.
-  const h=e.chart.floorAt(e.x,e.s,true,true)+.052;
+  const h=e.chart.floorAt(e.x,e.s,true,true,false,old)+.052;
   y=max(y,min(h,old+dt*2.08));
  }
  if(!rail?.inside&&!rail?.enter)y=clearPassage(e,prev,y,true);
@@ -479,6 +479,75 @@ function flightDip(a,e){
  const pitch=mix(mix(a.grade,a.pitch,.78),a.sight??a.pitch,a.trailBlend||0);
  return clamp(rest-pitch,-1.07,1.28);
 }
+// Follow the steepest sightline from the paper to the eye. Orbit up over
+// rock first, preserving projected wingspan. An overhang (a sky garden)
+// instead shortens the arm. Move out of danger immediately, ease back out.
+function clearChase(e,frame,distance,dip,offset,gardens){
+ // Preserve the upward view when skimming water. A low orbit alone
+ // would bring the horizon back down every time the pilot looked up.
+ const descent=-sin(dip)-offset*cos(dip);
+ if(descent>0&&e.y>=.49)distance=min(distance,(e.y-.085)/descent);
+ const bias=Math.atan(offset),length=distance*hypot(1,offset);
+ const elapsed=time-(e.cameraTime??-1),keep=elapsed>=0&&elapsed<.3?exp(-9*elapsed):0;
+ const wish=dip+bias,reverse=wish>PI/2?-1:1;
+ const tilt=reverse<0?PI-wish:wish;
+ let slope=min(PI/2,tilt+(e.cameraLift||0)*keep);
+ const dx=-reverse*frame.sine,ds=-reverse*frame.c;
+ // A rising arm gets shorter in plan. Stop probing at the new eye,
+ // even on a sheer cliff. Use the same triangulated ground as flight.
+ let end=length*cos(slope),grade=Math.tan(slope),step=.095;
+ for(let run=0;run<end;){
+  run=min(end,run+step);
+  const floor=e.chart.floorAt(e.x+dx*run,e.s+ds*run,true,true,false,e.y);
+  const rise=floor+.035+(floor>0?.105:.045)*min(1,run)-e.y;
+  const gap=grade*run-rise;
+  if(gap<0){
+   slope=atan2(rise,run);grade=rise/run;
+   // A downward view lengthens in plan as it levels out.
+   end=slope<0?length:length*cos(slope);
+  }
+  step=gap<.34?.025:.095;
+ }
+ e.cameraLift=max(0,slope-tilt);e.cameraTime=time;
+ const reach=length*cos(slope),hit={t:1};
+ gardenContact(gardens,e.x,e.s,e.y,dx*reach,ds*reach,length*sin(slope),hit,.038);
+ // The railway cuts the height field down to the tracks. Its rock
+ // ceiling is a separate solid, with empty space under the arch.
+ const cells=flightCharts.get(region.id)?.cells;
+ if(cells&&e.chart===g.coast?.chart){
+  for(let t=0;t<max(.001,reach);t+=1.2){
+   const group=cells.get(roomCell(e.x+dx*t,e.s+ds*t));
+   if(group)for(const p of group)if(p.kind==='rock')
+    sweepSpace(p,e.x,e.s,e.y,dx*reach,ds*reach,length*sin(slope),hit);
+  }
+ }
+ e.cameraPull=min(.992,max(1-hit.t,(e.cameraPull||0)*keep));
+ return {dip:dip+reverse*e.cameraLift,D:distance*(1-e.cameraPull)};
+}
+// A clear eye-to-paper ray can still leave a wide near plane inside
+// the bank. Fit the actual off-centre frustum, including the lower
+// corners when looking down. Keep the depth buffer stable in open air.
+function chaseClip(e,frame,boom,y,dip,horizon,aspect){
+ const {c,sine:n}=frame,C=cos(dip),S=sin(dip);
+ const x=e.x-n*boom,s=e.s-c*boom;
+ const floor=(x,s)=>e.chart.floorAt(x,s,true,true,false,e.y);
+ let near=.105;
+ for(;near>.009;near*=.5){
+  const half=near*.57735027;
+  let clear=true;
+  for(let j=0;j<=2&&clear;j++){
+   const up=(2*horizon-j)*half,run=C*near+S*up;
+   for(let i=-1;i<=1;i++){
+    const side=aspect*i*half;
+    if(y-S*near+C*up<=floor(x+n*run+c*side,s+c*run-n*side)+.006){
+     clear=false;break;
+    }
+   }
+  }
+  if(clear)break;
+ }
+ return near;
+}
 function roamStage(){
  const e=g.coast,paper=g.bay&&e.attitude;
  if(g.bay?.talking||g.bay?.beat)return conversationView(g.bay,e);
@@ -497,7 +566,7 @@ function roamStage(){
  const horizon=h*(g.bay?mix(.412+.033*climb,.468,ride):.399+.066*climb);
  const pitch=g.bay?clamp(mix(flightDip(paper,e),.012-(paper?.pitch||0),ride)-controls.look.tilt,-1.24,1.33):.485*ramp(4,32,e.y)+.21*ramp(1.8,10,e.y)*max(0,-climb);
  const shot=g.bay&&trailView(g.bay,e,yaw,pitch);
- const angle=shot?.angle??yaw,dip=shot?.dip??pitch;
+ const angle=shot?.angle??yaw;
  const frame={angle,c:cos(angle),sine:sin(angle),x:e.x,s:e.s};
  const chaseY=.568-climb*.036-(paper&&!quiet?.04*paper.verticalLead:0);
  // Rise a little above the inside wing in a hard bank. Use lean alone
@@ -508,13 +577,15 @@ function roamStage(){
  // When looking up at water level, retract the boom just enough
  // to keep the eye above the waves without moving the plane.
  const focal=.866025404*h;
- const descent=-sin(dip)-(y-horizon)*cos(dip)/focal;
- const D=g.bay&&descent>0?min(distance,max(.18,high-.085)/descent):distance;
+ const desired=shot?.dip??pitch;
+ const {D,dip}=g.bay?clearChase(e,frame,distance,desired,(y-horizon)/focal,flightCharts.get(region.id)?.cells.gardens):
+  {D:distance,dip:desired};
  const sx=focal/D,offset=(y-horizon)/sx;
  const boom=D*cos(dip)-offset*sin(dip),viewY=high+D*sin(dip)+offset*cos(dip);
+ const near=g.bay?chaseClip(e,frame,boom,viewY,dip,horizon/h,w/h):Infinity;
  const s=g.bay?sx*paperScale:min(w*.122,h*.092)*(1-.09*g.slip);
  return {home:0,zoom:0,horizon,sx,cam:0,x,y,s,bank:paper?paper.lean+(paper.roll||0):e.bank+(quiet?0:.018*sin(time*1.6)),
-  path:{close,horizon:horizon/h,b:g.level.b,road:e.s,frame,D,boom,dip,bank,cs:cos(bank),sn:sin(bank),viewX,viewY,high,px:0}};
+  path:{close,near,horizon:horizon/h,b:g.level.b,road:e.s,frame,D,boom,dip,bank,cs:cos(bank),sn:sin(bank),viewX,viewY,high,px:0}};
 }
 function coastBook(){
  const e=g.coast;

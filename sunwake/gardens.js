@@ -57,9 +57,35 @@ function gardenHit(v,p,e,d,prev){
 // The little pieces break off the same rock as the larger gardens.
 // Keep a shared outline through the rock strata, then split off the
 // turf so the grass catches the sun without rounding the cliff edge.
+// Enclose the actual rim and point, including the leaning base, in a
+// small set of supporting planes. Nothing extends down to the sea.
+function shelfHull(rim,x,y,z,w,h,lean,turn,small){
+ const points=rim.flat();
+ points.push([x,y,z],[x+w*lean,y-h,z+w*turn]);
+ const planes=[];
+ function support(a,b,c){
+  const length=hypot(a,b,c);
+  a/=length;b/=length;c/=length;
+  let end=-Infinity;
+  for(const p of points)end=max(end,a*p[0]+b*p[1]+c*p[2]);
+  planes.push({a,b,c,end});
+ }
+ support(0,1,0);support(0,-1,0);
+ const count=small?8:16;
+ for(let i=0;i<count;i++){
+  const a=cos(TAU*i/count),c=sin(TAU*i/count);
+  support(a,0,c);
+  for(const k of small?[1,-.84,-1.6]:[2,.56,-.41,-.86,-1.46,-2.2]){
+   support(a,(k+lean*a+turn*c)*w/h,c);
+  }
+ }
+ return {planes,x,y,z,r:w*1.85,depth:1.28*h+.1*w};
+}
 function driftingShelf(b,trees,r,x,y,z,w,h,small=false,spring=false){
  const slices=small?9:28,phase=r()*TAU,lean=(r()-.5)*.66,turn=(r()-.5)*.48;
- const rim=[],slate=['#796e83','#918390','#897d8b','#847987','#978693'];
+ const frost=b.winter;
+ const rim=[],slate=frost?['#475277','#697999','#63759c','#7183a1','#91a2b8']:
+  ['#796e83','#918390','#897d8b','#847987','#978693'];
  const levels=small?[[.19,.92],[.64,.58],[1,.17],[.96,.08]]:
   [[.17,.96],[.43,.79],[.68,.56],[.81,.39],[.92,.25],[.9,.19],[1,.113],[.98,.056]];
  for(let i=0;i<slices;i++){
@@ -77,6 +103,7 @@ function driftingShelf(b,trees,r,x,y,z,w,h,small=false,spring=false){
   rim.push(row);
  }
  const rows=levels.length;
+ b.shelves.push(shelfHull(rim,x,y,z,w,h,lean,turn,small));
  // Keep the pigments on individual outcrops, not horizontal rings.
  // The same draw carries the airborne shale and the mossy top.
  b.masonry(82);
@@ -90,13 +117,14 @@ function driftingShelf(b,trees,r,x,y,z,w,h,small=false,spring=false){
   const a=rim[i],d=rim[(i+1)%slices];
   b.masonry(82);
   b.tri([x+w*lean,y-h,z+w*turn],a[0],d[0],slate[0]);
-  b.masonry(3);
-  b.quad(a[rows-1],a[rows],d[rows],d[rows-1],'#577859');
-  b.quad(a[rows],a[rows+1],d[rows+1],d[rows],'#89ad60');
-  b.tri([x,y,z],d[rows+1],a[rows+1],'#a2c66b');
+  b.masonry(frost?50:3);
+  b.quad(a[rows-1],a[rows],d[rows],d[rows-1],frost?'#92afd2':'#577859');
+  b.quad(a[rows],a[rows+1],d[rows+1],d[rows],frost?'#e1f2ff':'#89ad60');
+  b.tri([x,y,z],d[rows+1],a[rows+1],frost?'#f5faff':'#a2c66b');
  }
  b.masonry(0);
  if(small){
+  if(frost)return;
   if(w>.39)trees.bush(x,y,z,.64*w,'#76a669');
   if(w>.63)trees.ivy(x,y,z+w*.87,w*.72,h*.88);
   return;
@@ -114,10 +142,19 @@ function driftingShelf(b,trees,r,x,y,z,w,h,small=false,spring=false){
    b.masonry(0);
   }
   if(i%2){
-   trees.ivy(X+dx*.21,Y+.07,Z+dz*.21,size*1.36,h*(.23+r()*.64));
+   const drop=h*(.23+r()*.64);
+   if(frost){
+    b.masonry(50);
+    for(let j=-1;j<=1;j++){
+     const l=drop*(.23+.075*cos(i*9+j*2));
+     b.drum(X-dz*j*.15,Y-l,Z+dx*j*.15,.012,.094,l+.09,'#a4ddfb',5);
+    }
+    b.masonry(0);
+   }else trees.ivy(X+dx*.21,Y+.07,Z+dz*.21,size*1.36,drop);
   }
   if(i%3===0){
    const len=h*(.3+.56*r());
+   if(frost)continue;
    let prev=[X,Y,Z];
    for(let t=1;t<=6;t++){
     const bend=sin(t*.76+i)*.18;
@@ -128,6 +165,10 @@ function driftingShelf(b,trees,r,x,y,z,w,h,small=false,spring=false){
    }
   }
   const [a,c,d]=edge[rows+1];
+  if(frost){
+   if(i%4===1)trees.bush(a,c-.09,d,size*.72,'#88b6cc');
+   continue;
+  }
   trees.bush(a,c-.073,d,size,i%4?'#65984b':'#397251');
   if(i%3===1)trees.flowers(a,c+.15,d,.59);
  }
@@ -159,6 +200,7 @@ function windGardens(T,scene,sky){
     float silk=.5*run+.32*thread+.18*spray;
     float edge=abs(x-.5)+.16*(.54-silk);
     float veil=(1.-smoothstep(.31,.48,edge))*(1.-smoothstep(.28,1.,y+.33*(.57-silk)));
+    veil*=smoothstep(-.024,-.004,y);
     float crest=1.-smoothstep(.002,.08,y+.051*(.63-spray));
     float white=smoothstep(.46,.81,silk+.14*(drift-.5)+.18*crest);
     vec3 water=mix(vec3(.135,.51,.625),vec3(.48,.818,.853),run);
@@ -167,8 +209,9 @@ function windGardens(T,scene,sky){
     gl_FragColor=vec4((c+.136*foam)*mix(vec3(1.),vec3(.41,.68,.94),night),
                      veil*min(.96,.37+.26*silk+.29*white+.13*crest+.21*foam));
    }`});
- function build(k){
+ function build(k,winter){
   const root=new T.Group(),b=facets(T,false,true),j=facets(T),r=random(819+k*731);
+  b.shelves=[];b.winter=winter;
   const trees=woodland(T,sky,{landmark:'pagoda',index:1},b,134+k);
   const sides=k===1?-1:1;
   const bark='#503248',gold='#ffcf64',red='#c33a30',trim='#273452';
@@ -176,12 +219,15 @@ function windGardens(T,scene,sky){
   driftingShelf(b,trees,r,0,y,0,5.1,6.6+k);
   driftingShelf(b,trees,r,7.4*sides,y+1.28,-3.1,3.2,8.7,false,true);
   driftingShelf(b,trees,r,-7.4*sides,y-3.2,3.1,2.3,4.7);
-  trees.tree(7.6*sides,y+1.28,-3.3,7.4);
-  trees.tree(-7.4*sides,y-3.2,3.1,3.9);
-  trees.tree(-3.5*sides,y,-1.67,4.8);
+  const tree=(...p)=>winter?trees.firTree(...p,true,true):trees.tree(...p);
+  tree(7.6*sides,y+1.28,-3.3,7.4);
+  tree(-7.4*sides,y-3.2,3.1,3.9);
+  tree(-3.5*sides,y,-1.67,4.8);
   for(let i=0;i<32;i++){
    const z=r()*7-3.5,x=(r()>.5?1:-1)*(1.6+r()*1.75);
-   trees.bush(x,y,z,.32+.45*r(),i%3?'#91c35d':'#dc6780',i%3?0:7);
+   const size=.32+.45*r();
+   if(!winter)trees.bush(x,y,z,size,i%3?'#91c35d':'#dc6780',i%3?0:7);
+   else if(i%4===0)trees.bush(x,y-.04,z,size*.84,'#729ab3');
   }
   for(let n=0;n<10;n++){
    const a=(n+.45*r())*TAU/10,m=11.5+r()*4;
@@ -239,7 +285,7 @@ function windGardens(T,scene,sky){
    const a=ridge(i),d=ridge(i+1);
    for(let l=0;l<a.length;l++){
     const m=(l+1)%a.length;
-    b.quad(a[l],a[m],d[m],d[l],glaze[l],i%2?.97:1);
+    b.quad(a[l],a[m],d[m],d[l],winter&&l>=2&&l<=6?'#d8efff':glaze[l],i%2?.97:1);
    }
    if(i%2===0)for(const [l,m] of [[2,3],[6,7]])timber(b,a[l],a[m],.058,trim);
   }
@@ -268,10 +314,10 @@ function windGardens(T,scene,sky){
    wish.tri([0,0,.13],pt(a,m),pt(a+PI/4,n%2?.69:.33),n%2?'#ffc133':'#fff4ac');
    wish.tri([0,0,-.13],pt(a+PI/4,n%2?.69:.33),pt(a,m),n%2?'#ffc133':'#fff4ac');
   }
-  const puff=blossomDrift(T,sky,819+k*731,['#ffa6b2','#ffbdcd','#fff2be'],true);
+  const puff=blossomDrift(T,sky,819+k*731,winter?['#edfaff','#badeff','#ffffff']:['#ffa6b2','#ffbdcd','#fff2be'],true);
   const spark=wish.mesh(sky.bright);
   root.add(puff,spark);scene.add(root);
-  return {root,puff,spark};
+  return {root,puff,spark,shelves:b.shelves};
  }
  return ()=>{
   const site=g.bay?.byId?.heights;
@@ -284,7 +330,11 @@ function windGardens(T,scene,sky){
   for(const p of site.points){
    const k=p.index,dist=hypot(g.coast.x-p.x,g.coast.s-p.s);
    if(dist>202)continue;
-   const {root,puff,spark}=gardens[k]??=build(k);
+   const id=g.bay.region.id,winter=id===2||id===9&&p.y>18||id===7&&p.y>25;
+   const {root,puff,spark,shelves}=gardens[k+(winter?3:0)]??=build(k,winter);
+   const cells=flightChart(g.bay.region.id).cells;
+   const rocks=cells.gardens??=[];
+   if(rocks[k]?.site!==p)rocks[k]={site:p,shelves};
    root.visible=true;root.position.set(p.x,p.y,-p.s);root.rotation.y=-p.angle;
    spark.visible=inProgress(g.bay,site)&&k===count;spark.position.y=quiet?0:.21*sin(time*2);
    spark.rotation.y=quiet?0:time*1.25;

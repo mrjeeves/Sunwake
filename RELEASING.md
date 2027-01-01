@@ -13,6 +13,7 @@ node qa/offline.cjs
 node qa/streets.cjs
 node qa/markers.cjs
 node qa/companions.cjs
+node qa/habitats.cjs
 node qa/crossings.cjs
 node qa/mills.cjs
 node qa/platform.cjs
@@ -40,6 +41,10 @@ Use `ZONES=0,1,2,3,4,5,6,7,8,9` in the environment to run the canopy test across
 For woodland changes, add `PLOTS=1` to compare the actual detailed roots with the distant instance buffer in each zone. Set `SWOOP=1` and `N=255` to measure a complete dive and recovery at low and high altitude. Use `HD=1` for the desktop run and repeat with `TIER=2` and the phone profile. Include `TREELINE=1` with zone 6 to test late plot arrivals as well as the normal horizon fade.
 
 With `PLOTS=1`, the Marigold pass also checks rendered flower heads under eastern and western sunlight and at night. For close views of roots and leaf litter, use `SHOTS=1`, `ROOTS=1`, `ZONES=1,3,6` and `VIEWS=1-root2,3-root0,6-root0`.
+
+For ground cover, `PLOTS=1` checks moisture coverage, shrub roots and railway clearance. Compare the same low passes with `SHOTS=1`, `TOUR=1`, `ZONES=0,1,3,6` and `VIEWS=0-brush,1-meadow,3-meadow,6-brush,6-meadow`.
+
+Use `SKY=1` to check the chase camera at the corners of the screen, across real slopes, and above and below the floating gardens. Set `BANKS=1`, `SHOTS=1`, `ZONES=0,1,2` and `VIEWS=1-bankClip,0-mill0,2-stairs,2-garden,2-mill0` for a shoreline, landing, handrails and winter garden inspection.
 
 Use `ZONES=0`, `SHOTS=1`, `COURT=1` and `VIEWS=0-gate,0-court,0-parterre,0-hall` for the Lion Gate approach, planting beds and throne room. The gate view checks the four beds against the towers and the windows against the doors.
 
@@ -75,7 +80,9 @@ Phones with a coarse primary pointer and a screen short edge below 600 CSS pixel
 
 For a matched canopy comparison, keep the previous standalone page outside the checkout and set `BASE` to its absolute path for the first run. Clear `BASE` for the working source. Use the same `ZONES=6`, `N=192` and `STRESS=1` for both runs. The batch times measure throughput with a GPU readback every eight frames. Run without `STRESS` to check frame pacing.
 
-Target 60 FPS (16.7 ms) and check the worst frames against the 30 FPS floor (33.3 ms). Run `ADAPT=1` to check sustained 50 Hz, 30 Hz and recovery to 60 Hz separately. `PLOTS=1` checks windfall clearance, regrowth, drainage and ground contact alongside the near and far tree counts. Add `SHOTS=1`, `GAPS=1` and `VIEWS=6-gap0,6-gap1,6-gap2,6-gap3` to see the nearest Marigold openings.
+The canopy test moves the camera through the terrain fade in both directions. It checks that the ground stays at the same height as shading changes, even with a streaming backlog. Set `PLOTS=1` to check that overlapping plots agree on height and slope and that only one surface draws per plot.
+
+Target 60 FPS (16.7 ms) and check the worst frames against the 30 FPS floor (33.3 ms). Run `ADAPT=1` to check sustained 50 Hz, 30 Hz and recovery to 60 Hz separately. `PLOTS=1` also checks windfall clearance, regrowth, drainage and ground contact alongside the near and far tree counts. Add `SHOTS=1`, `GAPS=1` and `VIEWS=6-gap0,6-gap1,6-gap2,6-gap3` to see the nearest Marigold openings.
 
 Save full paced ten-zone output as UTF-8 text, one log per profile. Run `node qa/frame-budget.cjs output/desktop.log output/phone.log` to flag runs under the target (allowing 0.5 FPS for refresh rounding). The check fails on a missing pass, a WebGL error or a missed 30 FPS frame budget. Avoid running another GPU test during capture.
 
@@ -91,11 +98,41 @@ The platform test checks the clocks, countdowns and roof geometry. It compares b
 
 For Apricot Arcade, run the canopy test with `ZONES=0`, `SHOTS=1`, `ARCADE=1` and `VIEWS=0-market,0-evening,0-aisle,0-lamps,0-canvas,0-counter,0-pennants`. The aisle view checks clearance, cloth and fruit materials, variation between panels and the three channels of the weather texture. Add `BENCH=1` to time a flight along the stalls after warmup.
 
+Use `WEAR=1` with the canopy test to check the regional finishes and shared
+roof and wall ages. Add `SHOTS=1 VIEWS=2-house,3-trim,4-house,8-house` for
+snow, marsh, dry and riverside examples. Check the finish from street level
+and above the eaves, including the joints between adjacent roof panels.
+
 For Suncrown, run `qa/canopy.cjs` with `ZONES=0 LANES=1 SHOTS=1` and
 `VIEWS=0-sparrow,0-post,0-east,0-west,0-junction,0-parade,0-plan`. The Sparrow
 view checks the signed shop approaches in both directions, clearance through
 the shopping streets and the names reported in flight. Add `BENCH=1` for a
 timed pass down Sparrow Lane.
+
+Use `ZONES=0 COURT=1 ROYAL=1` to check the street tree clearances, both hands
+of the castle clock against local time, direct sunlight on the bakery gable
+and the Whalesong river bend. For views under and over the crowns, add
+`SHOTS=1 VIEWS=0-avenue,0-canopy,0-books,0-tea`. Add `BENCH=1` to time the
+flight along the storefronts. Use `VIEWS=0-quay,0-mooring,0-gable,0-towers,0-dial,0-lit`
+with the screenshot options to inspect the water landing, roof and clock.
+
+Use `ZONES=0 ROYAL=1` with `qa/canopy.cjs` to measure shade on the same cobbles
+up to 162 m down Royal Road and check the wide shadow blend. Add
+`BENCH=1 SHOTS=1 VIEWS=0-royal150` for the timed approach. For Bellsong Wood,
+the Fig Tree Inn and the cliffs, use `ZONES=0 SURFACES=1 SHOTS=1 VIEWS=0-wood,0-bend,0-inn,0-wall,0-rockface`.
+
+Run `qa/tunnels.cjs` with `VIEWS=post,back,mouth` across all zones to sweep the
+glider through the openings in both directions and check the walls and roofs.
+Use `ZONES=0 VIEWS=cab,side,engine,lookout` for the driver's stance, windows,
+instruments and the view past the boiler.
+
+Set `SKY=1` on the canopy test to sweep the glider through the garden gates,
+over the turf, up from below and across the stone. The camera checks include
+cliffs, narrow intervening ridges, overhead rock and a low pass over water.
+With `ZONES=0 SKY=1 ARCADE=1 SHOTS=1`, use
+`VIEWS=0-portal,0-shellsong,0-eave,0-rose,0-verge` for the rail approach,
+the trees around Shellsong, the inn roof and two views of the paving edge.
+Add `0-steps,0-curb` to see the raised paving in Plover Point.
 
 Use `SURFACES=1 SHOTS=1 ZONES=0 VIEWS=0-wall,0-shadow,0-bark,0-shade` for the
 Whalesong cliff and ornamental trunks under two lighting conditions. For a
@@ -105,7 +142,11 @@ screen edges, the intermediate and outer fades, and branch and palette data.
 Set `ELDERS=1 ZONES=0,1,2,3,4,5,6,7,8,9` to measure all 30 river elders from
 151 to 230 m and from overhead. Add `SHOTS=1 VIEWS=0-elder226,0-elder198,0-elder142,0-elder84`
 to see the southeast approach to Whalesong's lantern tower. `BENCH=1` times
-the flight from the 226 m view.
+the flight from the 226 m view. Zone 0 also checks canopy coverage above
+Shellsong's arches at five distances up to 231 m.
+
+Run `node qa/habitats.cjs` to check quest meeting points, companion movement
+on land and water, and wet and dry weather across all ten coasts.
 
 ## Prepare the AMS release
 

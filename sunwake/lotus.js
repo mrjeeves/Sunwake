@@ -59,7 +59,7 @@ function lotusPaint(T,sky){
  const {grain,sunDir,night,chill,storm,palette,haze}=sky.U;
  return new T.ShaderMaterial({
   side:T.DoubleSide,
-  uniforms:{grain,sunDir,night,chill,storm,palette,haze,plate:{value:lotusPlate(T)},season:{value:new T.Vector2()}},
+  uniforms:{grain,sunDir,night,chill,storm,palette,haze,plate:{value:null},season:{value:new T.Vector2()}},
   vertexShader:`
    attribute vec3 tint;
    attribute vec3 bud;
@@ -164,7 +164,8 @@ function lotusPaint(T,sky){
 // broad highlights stay smooth without bleeding across overlapping tips.
 function waterGarden({T,sky,id,group,r,lit,animate}){
  const pos=[],uv=[],types=[],colors=[],faces=[];
- const paint=sky.lotus??=lotusPaint(T,sky);
+ const paint=sky.lotus;
+ paint.uniforms.plate.value??=lotusPlate(T);
  const dew=random(17439+id);
  const palette={
   0:[[.92,.34,.42],[1,.57,.48],[1,.8,.51]],

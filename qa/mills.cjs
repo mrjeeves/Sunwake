@@ -17,6 +17,11 @@ function survey(id){
    if(radius<5||radius>14)throw Error('Unexpected sail size '+radius);
    const scale=new T.Vector3().setFromMatrixScale(o.matrixWorld);
    const floor=(right,forward)=>localGround(id,hub.x+face.z*right+face.x*forward,-hub.z+face.x*right-face.z*forward);
+   if(kind==='trail'){
+    const toe=floor(0,9-2.97),deck=root.position.y;
+    if(deck-max(.36,toe)>2.5||toe>deck+.08)throw Error('Unreachable door '+[id,hub.x,hub.z,deck,toe]);
+    if(hub.y-radius*scale.y<deck+2.07)throw Error('Sails cross the entrance '+id);
+   }
    let clearance=Infinity,rise=-Infinity,approach=-Infinity;
    for(let i=-30;i<=30;i++){
     const u=i/30,x=u*radius*scale.x,y=hub.y-radius*sqrt(1-u*u)*scale.y;

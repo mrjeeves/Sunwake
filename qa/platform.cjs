@@ -73,8 +73,11 @@ function fixture(){
    for(const part of flightChart(id).cells.get(roomCell(from.x,-from.z))||[]){
     if(part.kind==='roof')sweepSpace(part,from.x,-from.z,from.y,delta.x,-delta.z,delta.y,hit);
    }
+   // The ray measures the wood. The glider's centre stops a wing radius
+   // short on entry from the side, or a sheet clearance above/below.
+   const clearance=dy?.052:wingRadius;
    const ok=expected==null?!mesh&&hit.t===2:
-    mesh&&abs(mesh.distance-expected)<.135&&abs(hit.t*length-expected)<.085;
+    mesh&&abs(mesh.distance-expected)<.135&&abs(hit.t*length+clearance-expected)<.04;
    if(!ok)throw Error('Roof mismatch '+[name,x,y,z,expected,mesh?.distance,hit.t*length]);
   }
   for(const d of [-1,1]){
@@ -120,6 +123,7 @@ function fixture(){
   lens.position.copy(at(...eye));
   lens.lookAt(at(...focus));lens.updateMatrixWorld(true);
   const visible=glider.fuselage.visible;glider.fuselage.visible=false;
+  lightPass.prepare(scene,lens,null);
   lightPass.render(scene,lens);
   const url=renderer.domElement.toDataURL('image/jpeg',.96);
   glider.fuselage.visible=visible;

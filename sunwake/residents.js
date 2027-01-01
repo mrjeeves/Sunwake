@@ -12,7 +12,7 @@ let teaVisit=null;
 function postalFigure(who,site,p,size,yaw){
  const dress=postalSpecies[who];
  if(!dress)return false;
- const h=2.41*size,fig={x:p.x,s:p.s,y:p.y-.685*h,height:h};
+ const h=2.41*size,fig={x:p.x,s:p.s,y:p.floor,height:h};
  postalQueue.push({fig,dress,yaw});
  talkModels.set(site,fig);return true;
 }
@@ -93,8 +93,8 @@ function townLife(T,sky,scene,camera){
  const visible=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere();
  sky.residentPaint=mat;
  const stride=24;
- function cast(species,near,aloft){
-  const geo=fittedAnimal(T,species,near,aloft),mesh=new T.Mesh(geo,mat);
+ function cast(species,near,courier){
+  const geo=fittedAnimal(T,species,near,courier),mesh=new T.Mesh(geo,mat);
   const stream=new T.InstancedInterleavedBuffer(new Float32Array(40*stride),stride,1).setUsage(T.DynamicDrawUsage);
   for(const [i,name] of ['foot','pose','act','pattern','trim','sole'].entries())geo.setAttribute(name,new T.InterleavedBufferAttribute(stream,4,i*4));
   mesh.name='Sunwake • '+['Dormouse','Hare','Fox','Otter','Squirrel','Vellum'][species];
@@ -102,20 +102,20 @@ function townLife(T,sky,scene,camera){
   return {geo,mesh,stream,count:0};
  }
  let e,t,nearCount,total;
- function person(x,s,y,h,yaw,seed,k,motion=0,wave=false,seated=false,species=seed%5,curl=0,aloft=false){
+ function person(x,s,y,h,yaw,seed,k,motion=0,wave=false,seated=false,species=seed%5,curl=0,courier=false){
   const dx=e.x-x,ds=e.s-s,dist2=dx*dx+ds*ds+(e.y-y)**2;
   if(dist2>walkingRange**2||total>=54||h<.015)return;
   bounds.center.set(x,y+.58*h,-s);bounds.radius=h*.81;
   if(!visible.intersectsSphere(bounds))return;
   const d=sqrt(dist2);
   const near=(species===5?d<17*h:d<11*h)&&nearCount<13;
-  const key=2*species+(near?1:0)+(aloft?12:0);
-  if(!batches.has(key))batches.set(key,cast(species,near,aloft));
+  const key=2*species+(near?1:0)+(courier?12:0);
+  if(!batches.has(key))batches.set(key,cast(species,near,courier));
   const b=batches.get(key);
   if(b.count===40)return;
   if(near)nearCount++;
   total++;
-  if(d<52&&species!==5&&!seated&&!aloft&&shadeCount<24){
+  if(d<52&&species!==5&&!seated&&shadeCount<24){
    ground.setMatrixAt(shadeCount++,footprint.makeScale(h,.001,h).setPosition(x,y+.011,-s));
   }
   const q=b.count++*stride,out=b.stream.array;
@@ -129,7 +129,8 @@ function townLife(T,sky,scene,camera){
   const design=facePatterns[species];
   out[q+12]=species;out[q+13]=design[0];out[q+14]=design[5];out[q+15]=design[6];
   out[q+16]=curl;out.set(tones[k],q+17);
-  out[q+20]=motion?motion.pitch:0;out[q+21]=motion?motion.grade:0;
+  // A standing gesture has no stride. NaN here clips the entire leg mesh.
+  out[q+20]=motion?.pitch??0;out[q+21]=motion?.grade??0;
   out[q+22]=ramp(walkingRange,walkingRange-35,d)*(motion?.opacity??1);out[q+23]=motion?.pivot||0;
   return true;
  }
@@ -237,8 +238,9 @@ function townLife(T,sky,scene,camera){
     }
    }
    // A driver at the gauges, and a through passenger by the rear window.
-   let q=railFrame(cab,-1.105,.33,1.057-express.centre);
-   person(q.x,q.s,q.y,.99,atan2(cab.sn,cab.c)+PI/2,71,4);
+   let q=railFrame(cab,-1.223,.435,cabDeck-express.centre);
+   person(q.x,q.s,q.y,.966,atan2(cab.sn,cab.c)+PI/2,71,4,
+    {cycle:0,pitch:0,weight:0,grade:Math.tan(cab.grade),working:.7});
    q=railFrame(last,-1.46,-.46,-.832);
    person(q.x,q.s,q.y,.852,atan2(last.sn,last.c)+PI,69,2,0,true,true);
    // The ticket collector crosses both lowered gangway sills on each stop,

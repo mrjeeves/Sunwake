@@ -12,12 +12,21 @@ const townStyles={
  moon:['#d5cde9','#4859a3','#735799','#ffd353',4,2],
  snow:['#a75645','#c6f1fa','#6185a4','#ef735b',5,2]
 };
-function pavePorch(trim,lot,ground,stone){
+// The smaller towns have raised walks rather than the terrain's paving
+// mask. Give each side its own worn edge. Shared vertices must agree on
+// the width of a course, including the vertical faces of the steps.
+function settEdge(x,z,side){
+ return .16*(detailHill(x+side*31,z,2.5)-.5)+.18*(landHash(round(x*4)+side*71,round(z*4))-.5);
+}
+function pavePorch(trim,lot,ground,stone,wood){
  // Orient each cross-section relative to travel, so both banks face
  // the sky. The last course sits under the lip of the rotated porch.
  const path=lot.path,total=path[path.length-1].run;
- const edge=(p,k,h)=>[p.x-k*1.065*p.dz,ground+h,p.z+k*1.065*p.dx];
- let prev=.024;
+ const edge=(p,k,h)=>{
+  const width=1.065+settEdge(p.x,p.z,k)*ramp(0,.85,min(p.run,total-p.run));
+  return [p.x-k*width*p.dz,ground+h,p.z+k*width*p.dx];
+ };
+ let prev=.024,last;
  for(let i=1;i<path.length;i++){
   const a=path[i-1],b=path[i];
   const h=.024+(.044+lot.y)*ramp(.14,1,b.run/total);
@@ -29,6 +38,25 @@ function pavePorch(trim,lot,ground,stone){
    if(h>prev)trim.quad(A,D,edge(a,-1,prev),edge(a,1,prev),stone);
    trim.quad(A,edge(a,1,-.18),edge(b,1,-.18),B,stone);
    trim.quad(C,edge(b,-1,-.18),edge(a,-1,-.18),D,stone);
+   if(b.run>=.14*total&&(!last||b.run-last.run>=1.03||i===path.length-1)){
+    const posts=[];
+    trim.masonry(19);
+    for(const k of [-1,1]){
+     const x=b.x-k*.9*b.dz,z=b.z+k*.9*b.dx,y=ground+h;
+     const top=[x,y+.86,z],mid=[x,y+.45,z];
+     timber(trim,[x,y-.08,z],top,.103,wood);
+     if(last){
+      const p=last.posts[posts.length];
+      timber(trim,p.top,top,.119,wood,.092);
+      timber(trim,p.mid,mid,.049,wood);
+     }
+     posts.push({top,mid});
+    }
+    trim.masonry(0);
+    if(!last||i===path.length-1)for(const {top:[x,y,z]} of posts)
+     trim.block(89,x,y+.04,z,.139,.055,.139,'#dba35b');
+    last={run:b.run,posts};
+   }
    trim.masonry(0);
   }
   prev=h;
@@ -168,10 +196,12 @@ function* buildTown(T,sky,r,t,index){
      if(flurry()>.38)trim.drum(...foot(a),.065,.002,-.144-flurry()*.38,'#b9dcec',5);
     }
    }else if(!flat){
+    trim.masonry(19);
     for(let j=0;j<4;j++){
      const a=depth*(j+.5)*.25;
      beam(at(d*(w-.104),H-.54,a),edge(.968,a,lip*.73),.09);
     }
+    trim.masonry(0);
    }
   }
   trim.masonry(90);
@@ -219,8 +249,10 @@ function* buildTown(T,sky,r,t,index){
     for(const d of [-1,1])for(let j=0;j<4;j++)part(d*(w-.15),H+.1,j*depth/3,.27,.77,.3,finish);
    }
   }else{
+    trim.masonry(38);
    part(.79,H+.21,depth*.69,.54,crest+.46,.56,'#a95b51');
-   part(.79,H+crest+.66,depth*.69,.62,.17,.64,wood);
+    trim.coping(...at(.79,H+crest+.66,depth*.69),.62,.17,.64,wood);
+    trim.masonry(0);
    if(winter)part(.79,H+crest+.83,depth*.69,.67,.127,.68,'#bcd9f5');
    if(rand()<(winter?.53:.21))group.add(chimney(T,sky,...at(.79,H+crest+.73,depth*.69)));
   }
@@ -247,6 +279,8 @@ function* buildTown(T,sky,r,t,index){
  for(const lot of t.lots){
   yield;
   const {x,z,angle,width,depth,d}=lot;
+  const site=siteWear(r.id,addressSeed(r.id,seed,t.lots.indexOf(lot)),water);
+  for(const batch of [walls,trim,paint])batch.expose(site,y+lot.y);
   const cs=cos(angle),sn=sin(angle);
   const local=(a,i)=>{
    const u=a[i]-d*depth*.5,v=a[i+2];
@@ -257,7 +291,7 @@ function* buildTown(T,sky,r,t,index){
   if(water){
    for(const side of [-1,1])for(const edge of [-1,1]){
     const dx=d*depth*.5+side*(depth*.5+.33);
-    walls.drum(dx,-1-lot.y,edge*(width*.5+.22),.154,.131,y+1.26+lot.y,wood,7);
+    walls.post(dx,-1-lot.y,edge*(width*.5+.22),.154,.131,y+1.26+lot.y,wood,7);
    }
    trim.masonry(19);
    for(let j=0;j<15;j++)trim.box(d*(depth*.5-.51),y-.23,(j-7)*(width+1.33)/15,
@@ -278,7 +312,7 @@ function* buildTown(T,sky,r,t,index){
    const m=group.children[i],p=m.position.toArray();local(p,0);m.position.fromArray(p);m.rotation.y-=angle;
   }
   if(!water){
-   pavePorch(trim,lot,ground,stone);
+   pavePorch(trim,lot,ground,stone,wood);
    continue;
   }
   // Follow the same surveyed curve as the chart. The lip tucks
@@ -301,6 +335,7 @@ function* buildTown(T,sky,r,t,index){
    trim.masonry(0);
   }
  }
+ for(const batch of [walls,trim,paint])batch.expose(siteWear(r.id,seed,water),y);
  // Project the storefront's centreline to the bunting poles. Slide the
  // whole span to the side if a post would stand in front of the lettering.
  const sight=named.z+(6*named.d-named.x)*Math.tan(named.angle);
@@ -333,8 +368,8 @@ function* buildTown(T,sky,r,t,index){
     if(j%8===2&&abs(z+25)>1.52){
      const X=x-d*(width*.5-.15);
      if(!clearWalk(X,z))continue;
-     walls.drum(X,-.41,z,.16,.125,y+.96,wood,7);
-     trim.drum(X,y+.51,z,.157,.15,.1,paper,6);
+     walls.post(X,-.41,z,.16,.125,y+.96,wood,7);
+     trim.brass(X,y+.51,z,.157,.15,.1,paper,6);
      if(j+8<249&&abs(z+25+8*.426)>1.52){
       const nz=z+8*.426,nx=d*(quayLine(t,d,nz)-.5*(2.41+.55*cos(.39*nz+t.phase))+.15);
       if(!clearWalk(nx,nz)||!clearWalk((X+nx)/2,(z+nz)/2))continue;
@@ -352,6 +387,7 @@ function* buildTown(T,sky,r,t,index){
    }
    trim.masonry(0);
   }
+  const avenues=[];
   for(let i=0;i<100;i++){
    const z=rand()*105-52.5,x=d*(8.33+rand()*16);
    // Wide canal bends reach the old tree line. Keep the trunks and
@@ -361,11 +397,27 @@ function* buildTown(T,sky,r,t,index){
    const h=(t.plan==='orchard'?2.2:3.6)+rand()*3.15;
    const root=townWorld(t,x,z);
    if(lanternSurvey(r).bed.get(roadKey(root.x,root.s))?.clear)continue;
-   if(winter||style==='high')grove.firTree(x,ground+.14,z,h+.83,winter,true);
+   const front=t.lots.find(lot=>{
+    const dx=x-lot.x,dz=z-lot.z,c=cos(lot.angle),s=sin(lot.angle);
+    const face=-lot.d*(dx*c+dz*s)-lot.depth*.5;
+    return face>0&&face<9&&abs(dz*c-dx*s)<lot.width*.5+3.6;
+   });
+   // placeBay scales the town about its pavement, including vertical offsets.
+   const clear=front?y-ground+front.y+6.3+.19*h:0;
+   const reach=front?.14*clear:winter||style==='high'?.046*(h+.83):i%3===0?.128*h:.057*h;
+   const soil=treeBed(r.id,root.x,root.s,townScale*reach);
+   if(soil===null)continue;
+   const bed=ground+(soil-ground)/townScale;
+   if(front){
+    if(avenues.some(a=>(x-a.x)**2+(z-a.z)**2<31))continue;
+    avenues.push({x,z});
+    grove.avenue(x,bed,z,clear+max(0,ground-bed),4.4+.27*h,-front.d*.58,
+     style==='moon'||i%4===1,undefined,winter);
+   }else if(winter||style==='high')grove.firTree(x,bed+.14,z,h+.83,winter,true);
    else{
-    grove.tree(x,ground-.32,z,h,i%3===0);
-    if(t.plan==='orchard')grove.spray(x,ground+h*.76,z,3.7,2.5,'#ffac58',5);
-    grove.bush(x-.51,ground,z,2.41);
+    grove.tree(x,bed-.32,z,h,i%3===0);
+    if(t.plan==='orchard')grove.spray(x,bed+h*.76,z,3.7,2.5,'#ffac58',5);
+    grove.bush(x-.51,bed,z,2.41);
    }
   }
   for(const z of [south,north]){
@@ -421,13 +473,17 @@ function* buildTown(T,sky,r,t,index){
     }
    }
    else{
-    const p=(u,k)=>[u,ground+.031,z+k*d*1.33];
-    trim.inlay(p(x,1),p(edge,1),p(edge,-1),p(x,-1),57,0,0,span/32,1,'#d7af87');
+    const count=Math.ceil(span/.64);
+    const p=(u,k)=>[u,ground+.031,z+k*d*(1.33+settEdge(u,z,k))];
+    for(let i=0;i<count;i++){
+     const a=mix(x,edge,i/count),b=mix(x,edge,(i+1)/count);
+     trim.inlay(p(a,1),p(b,1),p(b,-1),p(a,-1),57,span*i/count/32,0,span*(i+1)/count/32,1,'#d7af87');
+    }
    }
    if(water)for(let k=0;k<4;k++){
     const u=mix(x,edge,(k+.55)/4);
-    walls.drum(u,-.45,z,.19,.17,y+.23,wood,6);
-    trim.box(u,y-.024,z,.124,.013,2.65,'#956045');
+    walls.post(u,-.45,z,.19,.17,y+.23,wood,6);
+    trim.block(19,u,y-.024,z,.124,.013,2.65,'#956045');
    }
    trim.masonry(0);
    const X=water?x+d*2.05:d*7.64,Z=z-end*(water?1.19:1.66);
@@ -435,7 +491,9 @@ function* buildTown(T,sky,r,t,index){
    if(clearWalk(X,Z)&&(!water||!t.lots.some(a=>hypot(a.x-X,a.z-Z)<5.7))){
     trim.post(X,y-.19,Z,.153,.12,h+.12,wood,8);
     trim.brass(X,y+h-.09,Z,.34,.07,.43,glaze,8);
+    trim.masonry(19);
     beam([X-d*1.05,y+h-.47,Z],[X+d*1.05,y+h-.47,Z],.102,wood);
+    trim.masonry(0);
     for(const sign of [-1,1])lantern(X+sign*.85,y+h-1.25,Z,.39);
    }
    if(!winter&&!water){
@@ -452,10 +510,9 @@ function* buildTown(T,sky,r,t,index){
     walls.masonry(38);
     walls.drum(U,-.6,z,R,R-.06,y+.7,stone,10);
     walls.masonry(0);
-    trim.drum(U,y+.1,z,R+.03,R-.02,.18,paper,10);
+    trim.ceramic(U,y+.1,z,R+.03,R-.02,.18,paper,10);
     if(!tree)grove.bush(U,y+.32,z,1.69);
-    else if(winter)grove.firTree(U,y+.27,z,8.9,true,true);
-    else grove.tree(U,y+.09,z,8.68,true);
+    else grove.avenue(U,y+.27,z,8.46,6.86,-d*.7,style==='moon',undefined,winter);
     for(let k=0;k<8;k++)grove.flowers(U+.74*R*sin(k*.785),y+.31,z+.74*R*cos(k*.785),.585);
    }
   }
@@ -545,8 +602,8 @@ function* buildTown(T,sky,r,t,index){
    harbour.skiff(d*berth,z,d*PI/2);
    for(const end of [-1,1]){
     const post=d*(pierEnd+.16),v=z+end*.91;
-    trim.drum(post,-.27,v,.119,.103,y+.53,wood,8);
-    trim.drum(post,y+.203,v,.122,.127,.067,'#e7ae68',8);
+    trim.post(post,-.27,v,.119,.103,y+.53,wood,8);
+    trim.brass(post,y+.203,v,.122,.127,.067,'#e7ae68',8);
     // A slack line turns down inside the gunwale as the tide lifts it.
     const line=u=>[mix(post,d*(berth+.24),u),mix(y+.172,.69,u)-.085*sin(u*PI),mix(v,z+end*.76,u)];
     for(let k=0;k<4;k++)beam(line(k*.25),line((k+1)*.25),.033,'#d79f65');
@@ -567,17 +624,23 @@ function* buildTown(T,sky,r,t,index){
   const path=style==='moon'?'#9289b6':style==='high'?'#a4969b':style==='market'?'#da9959':'#cba375';
   const section=z=>{
    const bend=streetBend(t,z),half=streetHalf(z);
-   return (d,offset=0,h=.041)=>[bend+d*(half+offset),ground+h,z];
+   const left=settEdge(t.x,z,-1),right=settEdge(t.x,z,1);
+   // Preserve the inlaid compass at the centre of the square.
+   const wear=ramp(2.25,4,abs(z));
+   return (d,offset=0,h=.041)=>[bend+d*(half+offset+wear*(d<0?left:right)),ground+h,z];
   };
   let a=section(-53.95);
   for(let i=0;i<83;i++){
-   const z=(i-41)*1.3,b=section(z+.65);
-   trim.inlay(a(-1),b(-1),b(1),a(1),54,0,0,1,1,path);
-   for(const d of [-1,1]){
-    trim.quad(a(d),b(d),b(d,.069,-.003),a(d,.069,-.003),'#806560');
-    trim.quad(a(d,.069,-.003),b(d,.069,-.003),b(d,.069,-.13),a(d,.069,-.13),stone);
+   const z=(i-41)*1.3;
+   for(const end of [z,z+.65]){
+    const b=section(end);
+    trim.inlay(a(-1),b(-1),b(1),a(1),54,0,0,1,1,path);
+    for(const d of [-1,1]){
+     trim.quad(a(d),b(d),b(d,.069,-.003),a(d,.069,-.003),'#806560');
+     trim.quad(a(d,.069,-.003),b(d,.069,-.003),b(d,.069,-.13),a(d,.069,-.13),stone);
+    }
+    a=b;
    }
-   a=b;
    // Retain the address-seeded flower beds, moving them clear of the curb.
    const bend=streetBend(t,z),half=streetHalf(z);
    if(i%4===0||style==='market')for(let j=0;j<6;j++){
@@ -601,10 +664,10 @@ function* buildTown(T,sky,r,t,index){
   // A freestanding plaque, with both feet on the monument plinth.
   const boardX=t.side*7.59,boardY=y+1.38,sill=boardY-signHalfHeight(4.36);
   for(const z of [-1.49,1.49]){
-   trim.drum(boardX,y+.046,z,.117,.073,sill-y-.048,wood,8);
-   trim.drum(boardX,y+.059,z,.166,.112,.206,'#ce9253',8);
+   trim.post(boardX,y+.046,z,.117,.073,sill-y-.048,wood,8);
+   trim.brass(boardX,y+.059,z,.166,.112,.206,'#ce9253',8);
   }
-  trim.box(boardX,sill-.126,0,.207,.126,4.52,wood,'both');
+  trim.block(19,boardX,sill-.126,0,.207,.126,4.52,wood,'both');
   signs.sign(t.landmark,boardX,boardY,0,4.36,-t.side*PI/2);
  }
  const l=named,name=t.name+' '+trades[(r.id+index)%4];
@@ -684,14 +747,16 @@ function shopPaint(T,U,common){
  }
  k.restore();
  const art=new T.CanvasTexture(page);art.anisotropy=4;
- return new T.ShaderMaterial({uniforms:{...U,art:{value:art}},side:T.DoubleSide,vertexColors:true,
+ const material=new T.ShaderMaterial({uniforms:{...U,art:{value:art}},side:T.DoubleSide,vertexColors:true,
   vertexShader:`
+   attribute vec2 site;varying vec2 siteData;
    varying vec3 P,N,tint;varying vec2 st;
    void main(){
+    siteData=vec2(site.x,dot(position.xz,vec2(.17,-.24)));
     tint=color;st=uv;P=(modelMatrix*vec4(position,1.)).xyz;
     N=normalize(mat3(modelMatrix)*normal);
     gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
-   }`,fragmentShader:common+paintGLSL+`
+   }`,fragmentShader:common+paintGLSL+roofWearGLSL+`
    uniform sampler2D art;
    varying vec3 P,N,tint;varying vec2 st;
    void main(){
@@ -712,6 +777,7 @@ function shopPaint(T,U,common){
       vec3 glaze=pow(tint,vec3(.58));
       // Clay and slate inherit guild colours without flattening the edges.
       tile=mix(fired,glaze*(.154+1.54*inkValue(fired)),warm?.34:.43);
+      tile=seasonTiles(tile,uv*vec2(7.,4.)+siteData.y,uv.y,inkValue(fired),d);
      }
      col=tile*(.62+.38*normal.y+.33*sun)+solar()*(.073*sun+.05);
      col*=mix(vec3(1.),vec3(.53,.59,.84),shade*.8+night*.41);
@@ -723,4 +789,6 @@ function shopPaint(T,U,common){
     vec3 haze=mix(vec3(.46,.53,.71),mist(),.41+.59*smoothstep(68.,204.,d));
     gl_FragColor=vec4(mix(col,haze,air),1.);
    }`});
+ material.defaultAttributeValues.site=[0,0];
+ return material;
 }

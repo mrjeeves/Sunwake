@@ -17,6 +17,17 @@ function harbourTurn(b,x,z,rows,n,layer=0){
  }
 }
 
+// Local longitude and latitude keep the glaze locked to a moving globe.
+function porcelainGlobe(q,X,r,col,n,layer){
+ const rows=[];
+ for(let j=0;j<=n/2;j++){
+  const t=TAU*j/n;
+  rows.push([-r*cos(t),r*sin(t),col]);
+ }
+ const finish=q.polish([X,0,0],[1,0,0],[0,1,0],[0,0,1]);
+ harbourTurn(q,X,0,rows,n,layer);finish();
+}
+
 // A fixed meridian, a pearl under a gilded crescent and three geared
 // orbits. Keep the dial and rails in the host batch. Each planet and
 // its rings share a moving mesh, with no per-frame rebuild.
@@ -73,19 +84,8 @@ function clockworkMoon(T,sky,group,spin,b,x,y,s,style){
   b.quad(horn(i,-1),horn(i,side),horn(i+1,side),horn(i+1,-1),rim);
   b.quad(horn(i,side),horn(i,1),horn(i+1,1),horn(i+1,side),gold);
  }
- // The globe's ink uses its own spherical coordinates, including at
- // the longitude seam. Temper the colour separately for each district.
- function planet(q,X,r,col,n,layer){
-  const rows=[];
-  for(let j=0;j<=n/2;j++){
-   const t=TAU*j/n;
-   rows.push([-r*cos(t),r*sin(t),col]);
-  }
-  const finish=q.polish([X,0,0],[1,0,0],[0,1,0],[0,0,1]);
-  harbourTurn(q,X,0,rows,n,layer);finish();
- }
  const face=facets(T,false,true);
- planet(face,0,1.145,['#c8eafa','#8aecda','#ffd2c2'][style],40,55);
+ porcelainGlobe(face,0,1.145,['#c8eafa','#8aecda','#ffd2c2'][style],40,55);
  face.ember(0,.3,0,5.1,.63,-1,1);
  const moon=face.mesh(sky.rock);
  moon.position.set(...at(0,H,0));moon.scale.setScalar(s);group.add(moon);spin.push([moon,'y',.064]);
@@ -98,7 +98,7 @@ function clockworkMoon(T,sky,group,spin,b,x,y,s,style){
   const rail=(t,r,z)=>new T.Vector3(r*cos(t),z,r*sin(t)).applyMatrix4(path.matrix).toArray();
   band(rail,R,.024,.017,72,k===1?'#b4dfe9':gold);
   const ball=facets(T,false,true),radius=[.175,.254,.203][k];
-  planet(ball,R,radius,['#ff9273','#68cbdd','#c8afff'][k],20,56);
+  porcelainGlobe(ball,R,radius,['#ff9273','#68cbdd','#c8afff'][k],20,56);
   if(k===1){
    const belt=(i,r)=>[R+r*cos(TAU*i/36),.45*r*sin(TAU*i/36),.893*r*sin(TAU*i/36)];
    for(const [r,w,col] of [[.297,.061,rim],[.378,.018,gold]])for(let i=0;i<36;i++)
@@ -309,30 +309,36 @@ function suspensionBridge(b,grove){
 
 // Undercut outcrops with grass running down into the pockets between
 // shelves. No change to the seed stream that positions the activity.
-function wildBank(b,grove,theme,seed){
+function wildBank(b,grove,theme,seed,mill,frost){
  const rnd=random(seed),n=24,edge=[],phase=rnd()*TAU;
  const done=b.bank();
  for(let j=0;j<n;j++){
   const a=j*TAU/n,R=5.04+.47*cos(3*a-phase)+.32*sin(5*a)+.49*rnd();
   const v=.08+.62*rnd(),p=(r,y)=>[cos(a)*r,y,sin(a)*r];
+  const height=mill&&sin(a)>.83?.065:v;
   edge.push([p(R*1.31,-9.9),p(R*1.18,-1.62),p(R*1.07,-.72+.51*rnd()),
-   p(R,v-.16),p(R*.9,v),p(3.31,.071)]);
+   p(R,height-.16),p(R*.9,height),p(3.31,.071)]);
  }
  b.shell(n,3);b.masonry(10);
  for(let k=0;k<3;k++)for(let j=0;j<n;j++){
   const p=edge[j],q=edge[(j+1)%n];
   b.quad(p[k],p[k+1],q[k+1],q[k],theme[k===2?4:3],.83+.17*rnd());
  }
- b.masonry(3);
+ b.masonry(frost?50:3);
  for(let j=0;j<n;j++){
   const p=edge[j],q=edge[(j+1)%n];
-  for(let k=3;k<5;k++)b.quad(p[k],p[k+1],q[k+1],q[k],k===3?'#597544':theme[1]);
-  b.tri([0,.071,0],q[5],p[5],theme[1]);
+  for(let k=3;k<5;k++)b.quad(p[k],p[k+1],q[k+1],q[k],frost?'#dbeaff':k===3?'#597544':theme[1]);
+  b.tri([0,.071,0],q[5],p[5],frost?'#f1f6ff':theme[1]);
  }
  b.masonry(0);
  for(let j=0;j<n;j++){
   const [x,h,z]=edge[j][4],r=.72+1.01*rnd();
+  if(mill&&z>0&&abs(x)<2.2)continue;
   if(j%4!==1)crag(b,x*1.26,-2.49,z*1.26,r,1.33+1.14*r,rnd()>.5?theme[3]:theme[4],rnd);
+  if(frost){
+   if(j%3===1)grove.bush(x,h-.08,z,.76,'#82a7c4');
+   continue;
+  }
   if(j%3)grove.ivy(x*1.17,h-.035,z*1.17,.94+.76*rnd(),1.44+rnd()*1.34);
   grove.bush(x,h-.34,z,.94+.77*rnd(),theme[j%2?6:7]);
   if(j%2)grove.flowers(.91*x,h-.093,.91*z,.62+.48*rnd());

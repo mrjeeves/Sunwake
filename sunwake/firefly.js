@@ -285,6 +285,7 @@ function lightThread(T,parent,lighting){
  for(let i=1;i<=steps;i++)for(const j of [4*i,4*i+2])indices.push(j-4,j-3,j,j-3,j+1,j);
  geo.setIndex(indices);
  const U={ink:{value:new T.Vector3()},clock:{value:0},reveal:{value:0},power:{value:0},style:{value:0},focus:{value:0},tip:{value:new T.Vector3()}};
+ U.span={value:new T.Vector2()};
  const strip=new T.Mesh(geo,new T.ShaderMaterial({uniforms:U,depthWrite:false,side:T.DoubleSide,transparent:true,
   vertexShader:`
    attribute vec3 axis;
@@ -307,12 +308,16 @@ function lightThread(T,parent,lighting){
    varying vec4 st;
    uniform vec3 ink;
    uniform float clock,reveal,power,style,focus;
+   uniform vec2 span;
    void main(){
     float s=st.y,x=st.x,z=1./gl_FragCoord.w;
     float alpha=power*smoothstep(.65,2.6,z)*(1.-smoothstep(58.,95.,z));
     // Give the courier the foreground while keeping the route ahead.
     alpha*=1.-focus*(1.-smoothstep(9.,24.,z));
     alpha*=1.-smoothstep(reveal,reveal+2.5,s);
+    float taper=smoothstep(0.,min(2.4,max(.01,.32*(span.y-span.x))),min(s-span.x,span.y-s));
+    alpha*=taper;
+    x/=mix(.2,1.,taper);
     float pin=abs(fract(s/3.6+.5)-.5)*3.6;
     float wave=fract(s/8.4-clock*.84);
     float pulse=1.-smoothstep(.02,.26,abs(wave-.5));
@@ -342,6 +347,7 @@ function lightThread(T,parent,lighting){
  function write(path,loop=false){
   const {way,index,last}=path;
   first=max(0,min(index-243,last-steps));end=min(last,first+steps);
+  U.span.value.set(loop?-10:way[first].arc,loop?1e6:way[end].arc);
   for(let i=first;i<=end;i++){
    const a=way[i],l=way[max(0,i-1)],r=way[min(last,i+1)];
    const dx=r.x-l.x,ds=r.s-l.s,d=max(.001,hypot(dx,ds));
@@ -375,6 +381,7 @@ function lightThread(T,parent,lighting){
  function show(path){
   strip.visible=true;
   ribbon.path=path;ribbon.first=first;ribbon.end=end;
+  ribbon.span=U.span.value;
   ribbon.reveal=U.reveal.value;ribbon.power=U.power.value;ribbon.tip=U.tip.value;
   return ribbon;
  }

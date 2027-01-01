@@ -30,11 +30,25 @@ function cityWorks(T,sky,id,j){
  const shell=flightShell(id,'monument'+j,X,S,wonderRise(id,j),0,!j&&id?1.55:1);
  const group=new T.Group(),b=facets(T,true),paint=facets(T),goldleaf=facets(T),jobs=[];
  const seed=151949+id*15396+j*211,r=random(seed),trees=woodland(T,sky,waters[id].book,b,seed);
+ const palace=id===0&&j===0;
+ const site=siteWear(id,seed);
+ b.expose(site);paint.expose(site);
  const ink='#392b4e',brass='#f5ad4b',sun='#ffdd75',light='#fff5bc',pine='#22516a',blue='#2b72a0',scarlet='#c54139',chalk='#fff0ca',stone='#a27e83',ash='#625471';
  const hue=['#dd5142','#ab272d','#59a3ae','#008782','#ce5e39','#7553c0','#ed8837','#4a55b5','#2e89a5','#4273af'][id];
  const metal=['#266e87','#2b5658','#3f67a4','#285774','#215471','#473669','#677341','#37335f','#395881','#45516d'][id];
  const beam=(a,c,w,col=ink,h=w)=>timber(b,a,c,w,col,h);
- const gem=(x,y,z,s,col=sun)=>goldleaf.stone(x,y-s*.77,z,s,s*1.54,col,8);
+ // The same fittings turn up on spires, lanterns and gatehouses. Use a
+ // collared, glazed finial on the large ones and a brass stud on small caps.
+ function gem(x,y,z,s,col=sun){
+  if(s<.3){
+   goldleaf.brass(x,y-.77*s,z,.72*s,s,.85*s,col,8);
+   goldleaf.brass(x,y+.08*s,z,s,.29*s,.69*s,col,8);
+   return;
+  }
+  goldleaf.brass(x,y-.77*s,z,.48*s,.82*s,.32*s,brass,12);
+  goldleaf.ceramic(x,y-.45*s,z,.82*s,.91*s,.79*s,col,12);
+  goldleaf.brass(x,y+.34*s,z,.94*s,.23*s,.43*s,brass,12);
+ }
  function lamp(x,y,z,s=1){
   goldleaf.ember(x,y+.46*s,z,s*7.1,1.03,id,z<0?1:0);
   b.brass(x,y-.06*s,z,.45*s,.44*s,.16*s,ink,8);
@@ -90,7 +104,21 @@ function cityWorks(T,sky,id,j){
    for(let k=2;k<5;k++)beam(at(k),at(k+1),.053*R,i%4?pine:brass);
   }
   b.masonry(0);
+  if(palace)goldleaf.masonry(17);
   gem(x,y+H,z,R*.152);
+  if(palace){
+   // Amber under the eaves and a cool reflection on the steep tiles.
+   // Keep the outline in the existing enamel batch even beyond lamp range.
+   for(let i=0;i<nn;i++){
+    const p=(i,v)=>[x+1.278*R*cos(i*TAU/nn),y+v*H,z+1.278*R*sin(i*TAU/nn)];
+    goldleaf.quad(p(i,.058),p(i,.071),p(i+1,.071),p(i+1,.058),'#d6863e');
+   }
+   goldleaf.masonry(0);
+   goldleaf.ember(x,y+H,z,4.7,.91,id);
+   if(R>=4){
+    for(const d of [-1,1])goldleaf.wash(x,y+.159*H,z+d*R*1.27,H*.91,.89,id,1);
+   }
+  }
   if(flag){
    b.brass(x,y+H,z,.076,.051,3.6,brass,6);
    pivot(x,y+H+3.38,z,q=>{
@@ -132,7 +160,8 @@ function cityWorks(T,sky,id,j){
    if(!joined(H-3.65)){
     b.masonry(19);b.quad(pt(-w,H-3.65),pt(w,H-3.65),pt(w,H-1.58),pt(-w,H-1.58),ink);b.masonry(0);
     goldleaf.masonry(95);
-    goldleaf.quad(pt(-w*.66,H-3.27,1.018),pt(w*.66,H-3.27,1.018),pt(w*.66,H-1.81,1.018),pt(-w*.66,H-1.81,1.018),k%3?sun:'#ffad51');
+    const glass=k%3?(palace?'#ffca77':sun):'#ffad51';
+    goldleaf.quad(pt(-w*.66,H-3.27,1.018),pt(w*.66,H-3.27,1.018),pt(w*.66,H-1.81,1.018),pt(-w*.66,H-1.81,1.018),glass);
     goldleaf.masonry(0);
    }
    if(k%3===0&&!joined(base+(H-base)*.23+.64)){
@@ -143,7 +172,7 @@ function cityWorks(T,sky,id,j){
     const foot=pt(0,sill,1.089);
     b.drum(...foot,.076*R,.094*R,.22,brass,8);
     goldleaf.drum(...pt(0,sill+.22,1.089),.08*R,.074*R,.12,light,8);
-    goldleaf.wash(...pt(0,sill+.29,1.21),reach,1.26,id,accent);
+    goldleaf.wash(...pt(0,sill+.29,1.21),reach,palace?1.74:1.26,id,accent);
     goldleaf.ember(...pt(0,H-2.55,1.08),.62*R+2.4,.64,id,accent);
    }
    for(let y=H-11;y>base+(H-base)*.245;y-=8){
@@ -152,10 +181,10 @@ function cityWorks(T,sky,id,j){
     b.masonry(19);
     b.quad(pt(-w,y),pt(w,y),pt(w,y+3),pt(-w,y+3),pine);
     b.tri(pt(-w,y+3),pt(w,y+3),pt(0,y+3.7),pine);
-    const pane=(k/2+round(y)+round(x))%3!==0?goldleaf:b;
+    const pane=(k/2+round(y)+round(x))%(palace?5:3)!==0?goldleaf:b;
     pane.masonry(95);
     pane.quad(pt(-w*.52,y+.38,1.023),pt(w*.52,y+.38,1.023),
-     pt(w*.52,y+2.78,1.023),pt(-w*.52,y+2.78,1.023),pane===b?'#5185a5':'#ee9a51');
+     pt(w*.52,y+2.78,1.023),pt(-w*.52,y+2.78,1.023),pane===b?'#5185a5':palace?'#ffbe62':'#ee9a51');
     pane.masonry(0);
     b.masonry(90);beam(pt(-w-.18,y),pt(w+.18,y),.3,ash);
     b.masonry(89);
@@ -203,7 +232,86 @@ function cityWorks(T,sky,id,j){
   b.box(x,H,z,2*(R+edge)+.62,.57,depth+.73,ash);
   b.box(x,H+.57,z,2*(R+edge)+.75,.211,depth+.87,brass);
  }
+ // The royal clock is built into the same stone and enamel batches as
+ // the keep. Only the hands move. All dimensions are fractions of a radius.
+ function palaceDial(x,y,z,R){
+  const lapis='#182649',teal='#19616a',gilt='#e79837',ivory='#ffecad';
+  const pt=(i,r,h)=>[x+R*r*sin(i*TAU/60),y+R*r*cos(i*TAU/60),z+R*h];
+  const rim=(i,u,v,h,k,col,q=goldleaf)=>q.quad(pt(i,u,h),pt(i,v,k),pt(i+1,v,k),pt(i+1,u,h),col);
+  b.masonry(89);
+  for(let i=0;i<60;i++){
+   rim(i,1,1,-.057,.016,'#97502c',b);
+   rim(i,1,.965,.016,.037,brass,b);
+   rim(i,.965,.917,.037,.029,i%5?teal:'#aa4429');
+   goldleaf.masonry(17);
+   rim(i,.917,.894,.029,.037,ivory);
+   goldleaf.masonry(0);
+   rim(i,.894,.598,.037,.037,lapis);
+   rim(i,.598,.584,.037,.038,gilt);
+   rim(i,.584,.56,.038,.032,teal);
+   goldleaf.tri(pt(i,.56,.032),pt(i+1,.56,.032),pt(0,0,.032),i%2?'#1c3d59':'#203651');
+   const major=i%5===0,w=major?.26:.094;
+   goldleaf.masonry(17);
+   goldleaf.quad(pt(i-w,.875,.043),pt(i+w,.875,.043),pt(i+w,major?.789:.832,.043),pt(i-w,major?.789:.832,.043),major?sun:ivory);
+   goldleaf.masonry(0);
+   if(i%5)continue;
+   // A compass rose behind the hands, with long cardinal points.
+   const tip=pt(i,i%15?.37:.525,.038);
+   for(const d of [-1,1]){
+    goldleaf.tri(pt(i,0,.038),pt(i+2.5*d,.157,.038),tip,d<0?'#488c90':'#31717d');
+    goldleaf.tri(pt(i,.928,.046),pt(i+d*.37,.943,.046),pt(i,.956,.046),sun);
+   }
+  }
+  b.masonry(0);
+  // Upright Roman numerals, cut from ivory glass. Keep the counters open
+  // and the strokes wide enough to read from the far side of the court.
+  goldleaf.masonry(17);
+  const numbers=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+  numbers.forEach((word,k)=>{
+   const [u,v]=pt(k*5,.693,0);
+   let left=-.5*[...word].reduce((w,c)=>w+(c==='I'?.042:.084),0);
+   for(const c of word){
+    const width=c==='I'?.042:.084;
+    const stroke=(a,h,f)=>{
+     const p=(s,y)=>[u+R*(left+width*.5+s),v+R*y,z+R*f];
+     goldleaf.quad(p(a-.011,.066),p(a+.011,.066),p(h+.011,-.066),p(h-.011,-.066),ivory);
+    };
+    if(c==='I')stroke(0,0,.044);
+    else{
+     stroke(-.032,c==='V'?0:.032,.044);
+     stroke(.032,c==='V'?0:-.032,.046);
+    }
+    left+=width;
+   }
+  });
+  for(const minute of [false,true]){
+   const hand=pivot(x,y,z+R*(minute?.088:.062),q=>{
+    const len=minute?.83:.524,w=minute?.032:.055;
+    q.masonry(17);
+    const p=(u,h,k=0)=>[u*R,h*R,k*R];
+    for(const side of [-1,1])q.tri(p(0,-.167),p(side*1.1*w,-.115),p(0,-.04),side>0?brass:gilt);
+    q.quad(p(-w*.56,-.113),p(w*.56,-.113),p(w*.56,len*.76),p(-w*.56,len*.76),minute?light:brass);
+    const shoulder=len*(minute?.8:.68);
+    for(const side of [-1,1]){
+     q.tri(p(0,len*.32,.004),p(side*w*1.32,shoulder,.004),p(0,len,.004),minute?(side>0?light:ivory):(side>0?sun:gilt));
+    }
+   },m=>{
+    // Phase zero is noon. Use the fractional local minute so the hour
+    // hand moves between ticks, including when scrubbing the sky.
+    const minutes=(g.bay?.phase??0)*4;
+    m.rotation.z=-TAU*minutes/(minute?60:720);
+   },sky.bright);
+   hand.name=minute?'Suncrown minute':'Suncrown hour';
+  }
+  goldleaf.masonry(0);
+  for(let i=0;i<60;i+=3){
+   const a=pt(i,.083,.111),c=pt(i+3,.083,.111);
+   goldleaf.quad(a,c,pt(i+3,.048,.128),pt(i,.048,.128),i%2?brass:ivory);
+   goldleaf.tri(pt(i,.048,.128),pt(i+3,.048,.128),pt(0,0,.14),teal);
+  }
+ }
  function dial(x,y,z,R,localTime=false){
+  if(palace)return palaceDial(x,y,z,R);
   for(const d of [-1,1])goldleaf.wash(x+d*.484*R,y-.81*R,z+.27*R,2.08*R,1.13,id,id===7?1:0);
   const pt=(i,r,v=0)=>[x+r*R*cos(i*TAU/60),y+r*R*sin(i*TAU/60),z+v];
   // Backlit enamel ring and compass star, framed in unlit metal.
@@ -257,10 +365,14 @@ function cityWorks(T,sky,id,j){
   const main=b.mesh(sky.rock),enamel=goldleaf.mesh(sky.bright);
   main.layers.enable(1);group.add(main,enamel,trees.mesh());
   cityMirror(T,group,main);cityMirror(T,group,enamel);
-  if(!id&&!j)group.add(paint.mesh(sky.shop));
+  if(palace){
+   // The shingle skin must occlude the sun along with its raised ribs.
+   const roofs=paint.mesh(sky.shop);
+   roofs.layers.enable(1);group.add(roofs);
+  }
   return {group,tick(t,k,age=999){for(const run of jobs)run(t,k,age)}};
  }
- return {T,sky,id,j,shell,group,b,paint,lit:goldleaf,trees,r,ink,brass,sun,light,pine,blue,scarlet,chalk,stone,ash,hue,metal,beam,gem,lamp,bush,sakura,pivot,animate:fn=>jobs.push(fn),spire,tower,arch,dial,cord,finish};
+ return {T,sky,id,j,site,shell,group,b,paint,lit:goldleaf,trees,r,ink,brass,sun,light,pine,blue,scarlet,chalk,stone,ash,hue,metal,beam,gem,lamp,bush,sakura,pivot,animate:fn=>jobs.push(fn),spire,tower,arch,dial,cord,finish};
 }
 
 function sunCourt(K){
@@ -274,8 +386,10 @@ function sunCourt(K){
   const n=Math.ceil(w/3.23);
   for(let i=0;i<n;i++){
    const s=((i+.5)/n-.5)*w,X=x+(side?0:s),Z=z+(side?s:0);
+   b.masonry(38);
    b.box(X,y,Z,side?2.15:1.81,1.92,side?1.81:2.15,ivory);
-   b.box(X,y+1.92,Z,side?2.31:1.97,.23,side?1.97:2.31,ochre);
+   b.coping(X,y+1.92,Z,side?2.31:1.97,.23,side?1.97:2.31,ochre);
+   b.masonry(0);
   }
  }
  function wall(x,z,w,y,side=false){
@@ -443,11 +557,13 @@ function sunCourt(K){
  b.box(0,34.82,-35.79,29.87,19.86,3.02,ivory);
  b.masonry(90);
   for(const y of [35.8,51.91,54.07])b.box(0,y,-51,32.4,.76,34.16,slate,'both');
- dial(0,43.67,-34.07,7.57);
+ dial(0,44.17,-33.94,7.49);
  for(const d of [-1,1]){
   tower(16.96*d,-35.88,5.52,50.71,blue,8,true);
   tower(16.9*d,-63.12,5.01,52.39,pine,8);
   banner(d*10,51.66,-33.81,4.86,14.22);
+  lit.wash(d*10,36.62,-31.69,16.42,1.71,K.id);
+  lit.wash(d*5.58,53.8,-31.68,-12.57,.81,K.id,1);
   b.masonry(38);b.box(14.67*d,8.7,-51.67,4.99,24.57,28.1,ivory);
   // A bookcase recessed between every arch.
   for(let k=0;k<6;k++){
@@ -526,10 +642,11 @@ function sunCourt(K){
   spire(x,69.59,z,2.96,8.72,lapis);
   trees.ivy(x,56.77,z< -51?-67.38:-34.42,3.92,3.88);
   lamp(x*.711,56,z,1.4);
-  lit.wash(x*.711,56.72,z,15.4,1.18,K.id);
+  lit.wash(x*.711,56.72,z,15.4,1.97,K.id);
  }
  b.masonry(19);b.box(0,68.58,-51,27.23,1.12,27.3,ink);b.masonry(0);
  for(const d of [-1,1])lit.wash(0,56.22,-51+4.6*d,17,1.69,K.id);
+ lit.ember(0,64.12,-51,12.3,1.62,K.id);
  b.brass(0,64.79,-51,3.49,1.4,3.97,brass,21);
  b.brass(0,64.26,-51,3.67,3.51,.53,ink,21);
  gem(0,64.08,-51,.98);
@@ -537,7 +654,8 @@ function sunCourt(K){
  // A lapis wind rose under the noon bell. The brass compass points
  // are inlaid directly into the floor, with no overlapping triangles.
  const windRose=(k,len)=>[len*sin(k*PI/24),56.14,-51-len*cos(k*PI/24)];
- b.drum(0,56,-51,9.89,9.89,.089,pine,48);
+ b.satin(0,56,-51,9.89,9.89,.089,pine,48);
+ b.masonry(89);
  for(let i=0;i<48;i++){
   const pt=(k,r)=>windRose(k,r);
   b.quad(pt(i,9.15),pt(i,9.67),pt(i+1,9.67),pt(i+1,9.15),i%6?brass:light);
@@ -547,6 +665,7 @@ function sunCourt(K){
    b.tri(pt(i,0),a(i),a(i+3),i%6?ochre:light);
   }
  }
+ b.masonry(0);
  const boards=signPainter(K.T,K.group,5,15);
  function home(X,Z,d,H,W,D,rich,address){
   const surround=shell?.panels();
@@ -554,6 +673,8 @@ function sunCourt(K){
   // The open arcade stands on the actual ground. In the old model
   // each foundation had two top faces at precisely the same height.
   const base=Z<0?9.34:1.34,top=base+7+3.41*H;
+  const seed=addressSeed(K.id,512,address.index),site=siteWear(K.id,seed);
+  b.expose(site,base);paint.expose(site,base);
   shell?.block(X,Z,W,D,base-.54,base+.15,'floor');
   shell?.block(X,Z,W+.66,D+.56,base+6.71,base+7,'floor');
   for(const side of [-1,1])for(const end of [-1,1]){
@@ -562,7 +683,7 @@ function sunCourt(K){
    b.box(x,base+.61,z,.78,5.81,.78,ink);
    shell?.block(x,z,.78,.78,base,base+6.71);
    b.masonry(38);
-   b.box(x,base-1.71,z,1.23,2.43,1.23,ash);
+   b.coping(x,base-1.71,z,1.23,2.43,1.23,ash);
    b.masonry(89);
    b.box(x,base+6.31,z,1.22,.69,1.22,ochre,'open');
    b.masonry(19);
@@ -607,7 +728,7 @@ function sunCourt(K){
      const center=(i+.5-.5*n)*light;
      casement(b,b,lit,(u,y,t)=>point(center+u,y+.38,t),light,5.6,stucco,ink,roof,1+shop%2,false,
       shop===1?swatch:null,surround,11+shop);
-     b.masonry(11+shop);
+     b.masonry(19);
      panel(center,1.31,.15,light*.67,.11,.76,ink);
      if(n===1){
       for(const side of [-1,1]){
@@ -617,19 +738,25 @@ function sunCourt(K){
       if(shop===1)trees.flowers(...point(center,1.46,.47),1.06);
      }
     }
+    b.masonry(38);
     solid(0,0,-.095,span*2-.28,front?.49:.46,.52,stone);
+    b.masonry(11+shop);
     solid(0,5.91,-.03,span*2-.28,.80,.28,stucco,'open');
+    b.masonry(19);
     for(const n of [-1,1])solid(n*(span-.22),0,-.07,.397,6.71,.46,ink,'open');
     continue;
    }
    const width=span-door-.14;
+   b.masonry(11+shop);
    solid(0,5.3,-.29,2*span-.61,1.35,.56,stucco);
+   b.masonry(19);
    solid(0,5.15,-.19,2*door+.58,.27,.85,ink);
    for(const n of [-1,1]){
     const a=n*(door+.5*width);
     casement(b,b,K.lit,(u,v,t)=>point(a+u,v-.48,t),width,5.78,stucco,ink,roof,1,false,null,surround,11+shop);
-    b.masonry(11+shop);
+    b.masonry(38);
     solid(a,-.53,-.21,width+.14,1.22,.68,stone);
+    b.masonry(19);
     solid(n*(door+.09),0,-.14,.27,5.24,.81,ink);
     solid(n*(door+.09),4.71,-.11,.47,.45,.96,ochre);
     panel(a,.51,.13,width*.81,.23,.56,roof);
@@ -680,8 +807,8 @@ function sunCourt(K){
   b.masonry(0);
   const facing=address.end?(address.end>0?0:2):d>0?3:1;
   tenement(b,b,K.lit,trees,{x:X,y:base+7,z:Z,w:W,l:D,h:3.41,rows:H,front:facing,id:K.id,lot:address,reserve,
-   seed:addressSeed(K.id,512,address.index),gallery:address.gallery,shell,oak:ink,wall:stucco,trimColor:rich?ochre:pine,roof,shop});
-  const summit=top+W*[.48,.298,.332,.507][shop]+.6;
+   seed,gallery:address.gallery,shell,oak:ink,wall:stucco,trimColor:rich?ochre:pine,roof,shop});
+  const summit=top+W*([.48,.298,.332,.507][shop]+.064*(landHash(seed,51)-.5))+.6;
   const style=(address.index+floor(address.index/4))%5;
   const halfRoof=W*.5+(address.end>0?.36:.69);
   const ridge=t=>mix(top,summit,roofLine(shop,t,style))+.24*t*t;
@@ -710,7 +837,8 @@ function sunCourt(K){
    }
    for(const d of [-1,1])for(let j=0;j<6;j++){
     const pt=(t,y)=>[X+d*halfRoof*t,y,Z+sign*D/2];
-    const lo=j/6,hi=(j+1)/6;
+    // Both halves of the gable must face out, even under a curved roof.
+    const lo=(d===sign?j:j+1)/6,hi=(d===sign?j+1:j)/6;
     b.masonry(11+shop);
     b.quad(pt(lo,top+.067),pt(hi,top+.067),pt(hi,ridge(hi)),pt(lo,ridge(lo)),stucco);
     b.masonry(19);
@@ -735,9 +863,12 @@ function sunCourt(K){
   if(!address.end&&(shop===1||shop===3)){
    for(const side of [-1,1]){
     const h=base+7.11,z=Z+side*D*.31;
+    b.masonry(19);
     b.box(face-d*.71,h,z,1.5,.22,D*.305,ink);
     b.box(face-d*1.39,h+.94,z,.15,.146,D*.316,swatch);
+    b.masonry(89);
     for(let i=-2;i<=2;i++)b.box(face-d*1.32,h+.22,z+i*D*.069,.12,.72,.093,brass);
+    b.masonry(0);
     if(shop===1)lamp(face-d*1.15,h+1.09,z,.67);
     else trees.flowers(face-d*.97,h+.376,z,1.54);
    }
@@ -750,6 +881,7 @@ function sunCourt(K){
    }
    trees.ivy(face-d*.32,top,Z+.43*D,3.9,5+r()*6);
   }
+  b.expose(K.site);paint.expose(K.site);
  }
  // A pair of guild galleries link neighbouring upper rooms. Work from
  // the two actual party lines. Both terraces inherit a matching doorway.
@@ -808,11 +940,64 @@ function sunCourt(K){
  // The royal road. Lamps follow the grade of the hill. Multicoloured
  // flower borders and clipped hedges lead the eye towards the gate.
  const ground=(x,z)=>castleHill(x,z)-crownBase;
- const treesAt=[(rows[0]+rows[1])/2,(rows[2]+rows[3])/2,(rows[3]+rows[4])/2,95.5,110];
+ const [courtX,courtS]=wonderSurvey[0][0];
+ const bays=[(rows[0]+rows[1])/2,(rows[2]+rows[3])/2,(rows[3]+rows[4])/2];
+ const treesAt=[...bays,95.5,110];
+ // Turn down the hill beside the road. Two resting places split the
+ // climb into three flights, leaving a level walk past the shop doors.
+ function terrace(d){
+  const head=ground(8,9)+.04,foot=ground(8,35)+.015,rise=(head-foot)/36;
+  const rail=d*10.65;
+  // Side walls and coping follow the same profile as the flight shell.
+  function wall(x,w,z,Z,h,H){
+   const l=d*x-w*.5,u=l+w;
+   b.masonry(38);
+   for(const X of [l,u])b.quad([X,1.18,z],[X,h-.14,z],[X,H-.14,Z],[X,1.18,Z],stone);
+   if(z===7||z===9&&x<9)b.quad([l,1.18,z],[l,h,z],[u,h,z],[u,1.18,z],ash);
+   if(Z===35)b.quad([l,1.18,Z],[l,H,Z],[u,H,Z],[u,1.18,Z],ash);
+   b.masonry(39);
+   b.quad([l,h,z],[l,H,Z],[u,H,Z],[u,h,z],'#bb9987');
+   for(const X of [l,u])b.quad([X,h-.14,z],[X,h,z],[X,H,Z],[X,H-.14,Z],ash);
+   shell?.block(d*x,(z+Z)/2,w,Z-z,1.18,(h+H)/2,'floor',(H-h)/(Z-z),0,true);
+  }
+  function railPost(z,h){
+   b.post(rail,h-.06,z,.082,.074,.91,ink,7);
+   b.brass(rail,h+.73,z,.106,.098,.163,brass,8);
+  }
+  const points=[[7,ground(8,7)+.04],[9,head],[16.2,head-12*rise],
+   [18.4,head-12*rise],[25.6,head-24*rise],[27.8,head-24*rise],[35,foot]];
+  for(let j=1;j<points.length;j++){
+   const [z,h]=points[j-1],[Z,H]=points[j],steps=j%2===0;
+   const x=d*(j===1?7.89:8.31),u=d*10.54;
+   if(j===1){
+    b.masonry(38);
+    b.quad([x,1.18,z],[x,h,z],[d*10.49,h,z],[d*10.49,1.18,z],stone);
+   }else wall(8.12,.44,z,Z,ground(8,z)+.46,ground(8,Z)+.46);
+   wall(10.65,.32,z,Z,h+.21,H+.21);
+   // Continuous sloped floor for flight, individual risers and nosings
+   // for the eye. The side walls close the two edges of each tread.
+   shell?.block((x+u)/2,(z+Z)/2,abs(u-x),Z-z,1.18,(h+H)/2+(steps?rise*.5:0),
+    'floor',(H-h)/(Z-z),0,true);
+   b.masonry(39);
+   if(steps)for(let i=0;i<12;i++){
+    const a=z+i*.6,c=a+.6,y=h-i*rise;
+    b.quad([x,y,a],[x,y,c],[u,y,c],[u,y,a],i%3?'#b59990':'#c6a99a');
+    b.quad([x,y,c],[x,y-rise,c],[u,y-rise,c],[u,y,c],stone);
+   }else b.quad([x,h,z],[x,H,Z],[u,H,Z],[u,h,z],'#b59990');
+   b.masonry(19);
+   for(const dy of [.57,1])beam([rail,h+dy,z],[rail,H+dy,Z],.117,ink);
+   const count=steps?4:1;
+   for(let i=0;i<count;i++)railPost(mix(z,Z,i/count),mix(h,H,i/count)+.21);
+  }
+  railPost(35,foot+.21);
+  b.masonry(0);
+ }
  for(const d of [-1,1]){
+  terrace(d);
   // Pair lamps and beds on either side of the doors, leaving the approach open.
   for(const [i,z] of [8,11,17.4,21,24.6,31.6,43.5,51.2,56.7,64.2,69.7,77.6,91,96,101,106,111].entries()){
-   const x=9.06*d,base=ground(x,z);
+   if(z<35&&i%2)continue;
+   const x=(z<35?7.56:9.06)*d,base=ground(x,z);
    if(i%2===0){
     b.ceramic(x,base-.6,z,.43,.39,1.18,ash,8);
     b.post(x,base+.56,z,.18,.114,3.73,ink,8);
@@ -823,15 +1008,28 @@ function sunCourt(K){
    }
   }
   for(const [i,z] of treesAt.entries()){
-   const x=11.63*d;
-   sakura(x,ground(x,z),z,7.15+3.79*r(),i%2===0);
+   const x=(i===0?6.85:11.02)*d,y=ground(x,z);
+   // The first pair sit in level beds on the upper road. Keep both
+   // the bottom walk and the shop awnings free of trunks.
+   if(!i){
+    b.masonry(38);
+    harbourTurn(b,x,z,[[y-.52,1.29,stone],[y+.49,1.29,ash],[y+.58,1.37,stone],
+     [y+.69,1.31,ivory],[y+.69,1.17]],16);
+    b.masonry(0);
+    b.post(x,y+.46,z,1.25,1.19,.16,'#594238',16);
+    for(let j=0;j<8;j++){
+     const a=j*TAU/8;
+     trees.spray(x+.96*cos(a),y+.76,z+.96*sin(a),.87,.61,j%3?'#59945a':'#dc9594',j%3?5:7);
+    }
+   }
+   trees.avenue(x,y+(i?0:.62),z,9.36+1.76*r(),7.15,-d,i%2===0,r);
   }
   // Clover around the lamp posts, little loose drifts of phlox, and a
   // grass fringe along the slope. Keep the cross streets out of the beds.
   const verge=random(12037+d);
   for(let i=0;i<151;i++){
    const z=7+i*.68+.22*verge();
-   if(abs(z-crownPlan.parade)<4.7||abs(z-cross)<4.7||rows.some(row=>abs(z-row)<2.37))continue;
+   if(z<35||abs(z-crownPlan.parade)<4.7||abs(z-cross)<4.7||rows.some(row=>abs(z-row)<2.37))continue;
    const x=d*(8.27+1.61*verge()+.46*sin(z*.18)),y=ground(x,z);
    const h=.44+.48*verge()+.31*sin(z*.62),f=cos(z*.45+d)>.07;
    trees.spray(x,y+.33*h,z,1.66*h,h,f?'#709663':'#96ba54',f?5:4);
@@ -843,9 +1041,20 @@ function sunCourt(K){
    if(i%2===0)sakura(x,1.23,z,9+5*r(),i%3===0);
    for(let n=0;n<3;n++)bush(x+2*r(),1.2,z+5*r(),2.42,i%2===1);
   }
-  for(let i=0;i<17;i++){
-   const x=d*(96+r()*9),z=-76+9.3*i;
-   sakura(x,ground(x,z)-.39,z,9+10*r(),i%5===0);
+  // The eastern row crosses the railway at the tunnel mouth. Keep the
+  // rhythm of the grove, stepping out onto the bank where the ground falls.
+  outer:for(let i=0;i<17;i++){
+   const offset=96+r()*9,z=-76+9.3*i,h=9+10*r();
+   for(const shift of [0,-3,3,-6,6,-9,9,12,15,18]){
+    if(offset+shift<94.5)continue; // back walls of Bell Lane
+    const x=d*(offset+shift);
+    const bed=treeBed(0,courtX+x,courtS-z,.15*h);
+    if(bed===null)continue;
+    sakura(x,bed-crownBase-.12,z,h,i%5===0);
+    continue outer;
+   }
+   // Preserve the twelve branch-width draws for the next tree.
+   for(let k=0;k<12;k++)r();
   }
   for(let i=0;i<10;i++)sakura(d*(72+5*r()),9.21,-12-5.57*i,8+6*r(),i%3===2);
   // Plant the edge under the windows. Leave both the doorways and the
@@ -935,7 +1144,9 @@ function sunCourt(K){
   b.masonry(0);
   if(d>0)cord(tie(market-9.45,Z,1.22,11),tie(market+7.56,Z,1.22,11),9,1.54);
  }
- for(const z of [12,23,31,45,54,65,73])sakura(-69.1,1.3,z,7+r()*3,z%2===1);
+ // Put trunks in the gaps between the five signs. Leave Lantern Walk open.
+ const vergeBays=[8,bays[0],cross-5.2,cross+5.2,bays[1],bays[2],79];
+ for(const [i,z] of vergeBays.entries())trees.avenue(-69.1,1.3,z,8.66+r()*1.54,7.9,0,i%3===0,r);
  for(let i=0;i<4;i++){
   const z=-21-12*i;
   arch(-61,z,9.24,5.05,15.3,21.2,.93,jade);
@@ -952,8 +1163,10 @@ function sunCourt(K){
  }
  b.box(61.5,25,46,22,.8,6.6,ink);
  for(let i=0;i<13;i++)b.box(61.5,25.8,43+i*.5,22,.21,.48,i%2?'#c67c51':'#995751');
- for(const z of [12,21,30,54,62,69,78])for(const x of [52,70])
-  sakura(x+1.4*r(),1.26,z,5+3*r(),z%2===0);
+ for(const [i,z] of vergeBays.entries())for(const x of [52,70]){
+  if(abs(z-46)<7)continue; // Both mooring towers occupy this bay.
+  trees.avenue(x+1.4*r(),1.26,z,8.7+r()*1.36,6.63,x<61?.56:-.56,i%3===1,r);
+ }
  skyGalleon(K,62,40,46,1.18);
  for(let i=0;i<3;i++){
   const x=62+5*sin(i*2.5),z=-20-18*i;

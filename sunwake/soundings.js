@@ -342,20 +342,22 @@ function puffPose(i,t){
  const [x,s,y,r]=region.clouds[i];
  return {x:x+r*sin(t*.62+i),s:s+2.6*cos(t*.74+i),y:max(y,localGround(region.id,x,s)+5)+1.6*sin(t*1.2+i)};
 }
-// A broad anvil, a narrower rain shaft and a small playable core.
-// The same clock gives two pilots the same breaks in the clouds.
+// Advect one weather field across coasts and the straits between them.
+// The jittered cells have a clear margin, so the next front takes over
+// only under clear skies. Pilots sharing a clock see the same weather.
 function rainFront(q,p,r,t){
- const phase=r.id*2.11+t*.019;
- q.x=r.rain.x+27*sin(phase);
- q.z=-r.rain.s+14*cos(phase*1.57);
- const dx=p.x-q.x,dz=-p.s-q.z;
- const distance=hypot(.79*dx,.98*dz+.16*dx);
- // Whalesong's first harbour is in the lee of the headland. Hold
- // the trailing edge on its seaward side, clear of the launch.
- const lee=r.id===0?ramp(3,71,.58*(p.x-r.dock.x)+.815*(r.dock.s-p.s)):1;
- const exposure=lee*ramp(121,61,p.y);
- q.cover=ramp(206,42,distance)*exposure;
- q.rain=ramp(104,26,distance)*exposure;
+ const o=origins[r.id],span=580;
+ const x=p.x+o.x-5.7*t,s=p.s+o.s-2.16*t;
+ const i=round(x/span),j=round(s/span);
+ const dx=x-i*span-86*(landHash(i,j)-.5),ds=s-j*span-86*(landHash(j+17,i)-.5);
+ q.x=p.x-dx;q.z=ds-p.s;
+ const phase=TAU*landHash(i-79,j+11)+t*.048;
+ const distance=hypot(.84*dx,ds-.16*dx);
+ const lee=ramp(7,34,hypot(p.x-r.dock.x,p.s-r.dock.s));
+ const exposure=lee*ramp(121,61,p.y)*ramp(-1.04,.12,sin(phase));
+ q.cover=ramp(200,42,distance)*exposure;
+ q.rain=ramp(129,27,distance)*exposure;
+ q.core=ramp(62,13,distance)*exposure;
  q.breaks=ramp(-.72,.89,sin(phase*2.64)+.32*sin(phase*5.29));
  return q;
 }
@@ -364,9 +366,10 @@ function bayWeather(e,dt,room){
  v.bump=max(0,v.bump-dt);
  const d=hypot(e.x-region.gust.x,e.s-region.gust.s),gust=ramp(27,6,d);
  const force=gust*(finishedSite(v,v.byId.squall)?.18:.83)*sin(seaTime()*.76+.7);
- const rain=ramp(24,6,hypot(e.x-region.rain.x,e.s-region.rain.s));
- rainFront(v.front??={},e,region,seaTime());
- g.gale=rain*.83+gust*.26;g.wind=force;
+ // Pinwheels and amber drops are permanent objectives. Only the moving
+ // core of a shower slows an unprotected glider.
+ const rain=rainFront(v.front??={},e,region,seaTime()).core;
+ g.gale=rain*.83;g.wind=force;
  // Balconies and walls shelter the openings from wind and cloud bumps.
  const air=room?.low?ramp(1.6,8,room.edge):1;
  const airflow=e.coach?0:ramp(0,2.36,e.speed)*air;

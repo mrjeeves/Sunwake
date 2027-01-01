@@ -22,11 +22,18 @@ function riverLights(r){
  }
  return sites;
 }
+// The timber landing sits between the Whalesong post road and the bend.
+const lanternQuay={x:475,s:192};
 // The tree and the paper lantern tower alternate banks down the river.
 function riverBank(p,id,d){
- const x=d*19.4,z=d*3.6;
+ // At Whalesong's viaduct the north lodge sits out on a rocky point.
+ // Its window, lantern ropes and trail target all use the same footing.
+ const quay=id===0&&p.index===2&&d<0;
+ const dx=lanternQuay.x-p.x,ds=lanternQuay.s-p.s;
+ const x=quay?dx*cos(p.angle)-ds*sin(p.angle):d*19.4;
+ const z=quay?-dx*sin(p.angle)-ds*cos(p.angle):d*3.6;
  const X=p.x+x*cos(p.angle)-z*sin(p.angle),S=p.s-x*sin(p.angle)-z*cos(p.angle);
- return {x,z,X,S,bank:max(1.35,localGround(id,X,S))};
+ return {x,z,X,S,bank:quay?2.24:max(1.35,localGround(id,X,S)),quay};
 }
 function riverTower(p,id){
  const {X,S,bank}=riverBank(p,id,p.index%2?1:-1);
@@ -130,12 +137,24 @@ function* lanternBanks(T,sky,coast,sites){
    for(let k=0;k<14;k++){
     const t=.28+k*.047,a=phase+k*2.4,reach=H*(.53-.024*k)*(.73+r()*.49);
     let [X,Y,Z]=spine(t);
+    const R=H*.028*(1-.36*k/14),limb=[[X,Y,Z,R]];
     for(let j=0;j<4;j++){
-     const R=H*(.044-.008*j)*(1-.36*k/14);
      const dx=reach*(.25*sin(a+j*.16)-d*.115),dz=reach*.26*cos(a+j*.16),dy=H*(j===1?.023:.069);
-     b.limb(X,Y-.05,Z,R,R*.76,dy+.13,wood,8,dx,dz);
      X+=dx;Y+=dy;Z+=dz;
+     limb.push([X,Y,Z,R*(.78-.21*j)]);
     }
+    // Round the elbows without moving the lantern-bearing crowns. Smaller
+    // forks break the long empty span on the way out to the blossom.
+    const path=[limb[0]];
+    for(let j=1;j<4;j++)for(const side of [-1,1])
+     path.push(limb[j].map((v,i)=>mix(v,limb[j+side][i],.28)));
+    path.push(limb[4]);
+    bough(T,b,path,wood,7);
+    const [u,h,v]=path[k%2?3:4],turn=a+(k%2?1.27:-1.05);
+    const dx=.29*reach*sin(turn),dz=.29*reach*cos(turn);
+    const tip=[u+dx,h+.088*H,v+dz,R*.052];
+    bough(T,b,[[u,h,v,R*.31],[u+.57*dx,h+.032*H,v+.42*dz,R*.19],tip],wood,5);
+    leaf.spray(tip[0],tip[1],tip[2],.147*H,.089*H,inks[k%3],winter?2:id===0||id===5||id===7?7:k%2,true,turn);
     crown(X,Y,Z,H*(.24-.004*k)*(.82+.38*r()),k);
    }
    crown(...spine(1),H*.227,1);
@@ -145,10 +164,8 @@ function* lanternBanks(T,sky,coast,sites){
     const t=.44+.046*side,[u,h,v]=spine(t-.084);
     const knot=[x-8.2*d,y+H*t,z+side*3.27], [X,Y,Z]=knot;
     const m=mix(u,X,.57),l=mix(v,Z,.56);
-    b.limb(u,h,v,.86,.54,Y-h-.93,wood,9,m-u,l-v);
-    b.limb(m,Y-1.04,l,.57,.28,1.11,bark,9,X-m,Z-l);
-    b.masonry(0);
-    b.drum(X,Y-.14,Z,.319,.28,.43,gold,9);
+    bough(T,b,[[u,h,v,.86],[m,Y-1.04,l,.55],[X,Y,Z,.26]],wood,8);
+    b.brass(X,Y-.14,Z,.319,.28,.43,gold,9);
     b.masonry(9);
     b.drum(X,Y+.18,Z,.238,.074,1.93,wood,7,-.86*d,.83*side);
     leaf.bush(X-.86*d,Y+1.93,Z+.83*side,2.12,inks[1]);
@@ -157,7 +174,8 @@ function* lanternBanks(T,sky,coast,sites){
    b.masonry(0);
   }
   const pins=[],forks=[];
-  function lodge(x,y,z,d){
+  function lodge(x,y,z,d,quay){
+   b.expose(siteWear(id,seed,true),y);
    // Eight roof hips turn up to meet the corner bells. The two river
    // corners carry the lines, with braces running back into the gallery.
    const blue=glow?'#675280':'#306878',red='#ac432c',trim='#e7a555';
@@ -179,7 +197,7 @@ function* lanternBanks(T,sky,coast,sites){
     for(let i=0;i<32;i++){
      if(i%2===0){
       const post=loc(i,i%4?.72:.79,.64);
-      b.drum(...post,.092,.088,2.12,bark,6);
+      b.post(...post,.092,.088,2.12,bark,6);
      }
      for(let k=0;k<4;k++){
       const u=k/4,v=(k+1)/4;
@@ -203,13 +221,46 @@ function* lanternBanks(T,sky,coast,sites){
    }
    const cap=y+4.74+3.9*(index+2);
    lanternRoof(b,x,cap-.23,z,1.74,1.38,blue);
+   if(quay){
+    // An open approach from the lane and a fan of timber over the river.
+    // Run the inner boards into the grass so the irregular bank meets them.
+    b.masonry(38);
+    for(let k=0;k<9;k++)b.box(x-9.48+k*.69,y-.64,z,.71,.83+.05*k,3.25,'#dab994');
+    b.masonry(19);
+    b.drum(x,y+.22,z,4.21,4.23,.42,wood,8);
+    b.brass(x,y+.57,z,4.24,4.24,.11,trim,8);
+    const at=(i,r,h)=>[x+cos(i*PI/8)*r,y+h,z+sin(i*PI/8)*r];
+    for(let i=-3;i<3;i++){
+     for(let k=0;k<7;k++){
+     const a=3.86+.7*k,c=a+.7;
+     b.quad(at(i,a,.48),at(i+1,a,.48),at(i+1,c,.48),at(i,c,.48),k%2?'#c48252':'#ae6942');
+     }
+    for(const h of [.32,1.01])timber(b,at(i,8.76,h),at(i+1,8.76,h),h<.5?.32:.12,wood);
+    if(i===-3||i===2){
+     const end=i<0?i:i+1;
+     timber(b,at(end,3.92,.32),at(end,8.76,.32),.32,wood);
+    }
+    }
+    for(let i=-3;i<=3;i++){
+     const [u,,v]=at(i,8.76,0);
+     b.post(u,-3,v,.19,.14,y+4.32,wood,8);
+     b.brass(u,y+1.29,v,.18,.17,.12,gold,8);
+     if(i%2)lantern(u,y+1.77,v,.37);
+    }
+    for(const side of [-1,1]){
+     b.post(x-7.68,y-.24,z+side*1.96,.17,.14,2.35,wood,8);
+     lantern(x-7.68,y+2.48,z+side*1.96,.49);
+    }
+    b.masonry(0);
+    return;
+   }
    for(let k=0;k<5;k++){
     const a=k*1.28+.44;
     if(cos(a)*d>-.4)leaf.tree(x+5.56*cos(a),y,z+5.56*sin(a),3.3+r()*4.3,true);
    }
   }
   for(const d of [-1,1]){
-   const {x,z,bank}=riverBank(p,id,d);
+   const {x,z,bank,quay}=riverBank(p,id,d);
    const high=d===(index%2?-1:1),endBank=b.bank(),land=biomePaint[id];
    const edge=[];
    for(let j=0;j<24;j++){
@@ -226,6 +277,7 @@ function* lanternBanks(T,sky,coast,sites){
    for(let j=0;j<24;j++){
     const [X,Y,Z]=edge[j][2];
     b.tri([x,bank+.32,z],edge[(j+1)%24][4],edge[j][4],land[1]);
+     if(quay&&(X>x+1.8||abs(Z-z)<2.85))continue;
     if(j%3)crag(b,X,-2.4,Z,1.19+1.41*r(),Y+2.68,land[3],r);
     leaf.bush(X,Y+.04,Z,1.38+r()*1.68,j%3?land[6]:inks[1],j%2);
     if(j%4===1)leaf.ivy(X+(X-x)*.11,Y+.12,Z+(Z-z)*.11,2.73,2.22+r()*2.57);
@@ -233,7 +285,8 @@ function* lanternBanks(T,sky,coast,sites){
    b.masonry(0);
    endBank();
    if(high)elder(x,bank,z,d,elderHeight(id,index));
-   else lodge(x,bank,z,d);
+   else lodge(x,bank,z,d,quay);
+   if(quay)continue;
    for(let k=0;k<24;k+=4){
     const Z=k*1.57-17,X=d*(8+.041*Z*Z),a=p.angle;
     const h=localGround(id,p.x+X*cos(a)-Z*sin(a),p.s-X*sin(a)-Z*cos(a));

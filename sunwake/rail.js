@@ -2,9 +2,10 @@
 // same dimensions. Coordinates are relative to the rolling stock.
 // Keep the joint beyond the rear arch and its projecting tiled brow.
 // The next half sleeper pitch completes the straight before the curve.
-const express={head:14.952,gauge:.813,mouth:17.7,postBack:25.84,postEnd:26.7,
+const express={head:14.952,gauge:.813,mouth:17.7,postBack:25.84,postEnd:26.7,bore:1.434,vault:4.529,
  pitch:5.01,spacing:1.45,sash:.88,centre:1.90,halfWidth:.598,halfHeight:.485,door:.365};
 const expressHeight=express.head+express.centre;
+const cabDeck=1.235;
 function railLocal(a,e){
  const x=e.x-a.x,s=e.s-a.s;
  return {x:x*a.c+s*a.sn,z:s*a.c-x*a.sn};
@@ -723,6 +724,69 @@ function passengerCoach(car,j){
  }
 }
 // All the railway geometry and motion use the viaduct's local coordinates.
+// All of the fittings travel in the engine mesh. The paired forward lights
+// look past the round boiler, with an instrument bridge between them.
+function drivingStand(car){
+ const brass='#efb350',teal='#114447',ink='#172135',oak='#914531',ruby='#b33435';
+ function box(k,x,y,z,w,h,l,c){
+  car.masonry(k);car.box(x,y,z,w,h,l,c,'both');
+ }
+ box(40,-1.388,1.042,0,1.733,cabDeck-1.042,1.659,oak);
+ for(const s of [-1,1]){
+  box(43,-1.388,cabDeck,s*.79,1.733,1.41-cabDeck,.079,teal);
+  box(43,-2.191,cabDeck,s*.384,.108,1.41-cabDeck,.762,teal);
+ }
+ // Leave the centre of each opening empty, including the outside face.
+ box(43,-.477,1.051,0,.109,.86,1.657,teal);
+ box(43,-.477,2.457,0,.109,.195,1.657,teal);
+ box(43,-.477,1.909,0,.109,.555,.131,teal);
+ box(41,-.542,1.93,0,.027,.548,.033,brass);
+ for(const s of [-1,1]){
+  const centre=s*.419;
+  box(43,-.477,1.908,s*.777,.109,.558,.104,teal);
+  for(const y of [1.901,2.431])box(41,-.471,y,centre,.167,.035,.717,brass);
+  for(const z of [.087,.714])box(41,-.478,1.934,s*z,.145,.502,.031,brass);
+  box(40,-.586,1.876,centre,.127,.035,.744,oak);
+  // Sun visor and piping on the forward face.
+  box(43,-.371,2.464,centre,.236,.046,.811,teal);
+  box(41,-.251,2.458,centre,.025,.053,.816,brass);
+ }
+ box(40,-.71,1.486,0,.368,.084,1.526,oak);
+ box(41,-.894,1.492,0,.022,.026,1.531,brass);
+ box(43,-.574,1.571,0,.086,.302,1.51,ink);
+ // Enamel dial faces with recessed rims, redlines and individual needles.
+ function dial(z,r,needle){
+  const point=(a,l,x)=>[x,1.721+r*l*cos(a),z+r*l*sin(a)];
+  for(let i=0;i<24;i++){
+   const a=i*PI/12,b=(i+1)*PI/12;
+   car.masonry(41);
+   car.quad(point(a,1,-.61),point(b,1,-.61),point(b,.96,-.655),point(a,.96,-.655),brass);
+   car.quad(point(a,.96,-.655),point(b,.96,-.655),point(b,.79,-.659),point(a,.79,-.659),brass);
+   car.masonry(0);
+   car.tri(point(a,.82,-.651),point(b,.82,-.651),point(0,0,-.651),'#ffedbc');
+   if(i>8&&i<16)continue;
+   car.quad(point(a-.035,.74,-.66),point(a+.035,.74,-.66),point(a+.045,i%2?.62:.5,-.66),
+    point(a-.045,i%2?.62:.5,-.66),i>=6&&i<9?ruby:ink);
+  }
+  car.tri(point(needle,.73,-.666),point(needle+1.96,.13,-.666),point(needle-1.96,.13,-.666),ruby);
+  box(41,-.67,1.711,z,.016,.021,.021,brass);
+ }
+ dial(0,.149,-.57);dial(-.358,.117,1.04);dial(.358,.117,.28);
+ for(const s of [-1,1]){
+  box(41,-.632,1.603,s*.635,.03,.25,.093,brass);
+  box(0,-.657,1.632,s*.635,.029,.191,.061,ink);
+  box(0,-.676,1.64,s*.635,.02,s<0?.086:.154,.034,s<0?'#fc6641':'#60f6c4');
+ }
+ for(let k=-2;k<=2;k++){
+  const z=k*.273,height=k===-2?.184:k%2?.119:.137;
+  car.masonry(41);car.drum(-.798,1.566,z,.064,.052,.029,brass,12);
+  car.masonry(0);car.drum(-.798,1.593,z,.021,.013,height,ink,8,-.048,0);
+  car.drum(-.846,1.58+height,z,.025,.031,.034,brass,8);
+  car.stone(-.846,1.602+height,z,.044,.064,k%2?ruby:oak,10);
+ }
+ car.masonry(0);
+}
+
 // At the ends, whole cars leave the scene inside the bore, behind the portal.
 function* coastLine(T,light,g,b,grove,r,station){
  const train=new T.Group(),vehicles=[],coal='#162837',red='#174244',gilt='#edbc69',glass='#fff598';
@@ -764,9 +828,8 @@ function* coastLine(T,light,g,b,grove,r,station){
    car.box(0,.989,0,4.79,.058,1.92,red);
    // An open driver's compartment behind the boiler. The rear window
    // faces the first coach and lines up with the flight corridor.
+   drivingStand(car);
    car.masonry(43);
-   car.box(-.477,1.051,0,.109,1.601,1.657,red);
-   car.box(-1.388,1.042,0,1.733,.368,1.659,red);
    car.box(-1.387,2.473,0,1.736,.178,1.659,red);
    for(const s of [-1,1]){
     car.box(-2.193,1.406,s*.599,.102,1.058,.448,red);
@@ -779,35 +842,48 @@ function* coastLine(T,light,g,b,grove,r,station){
    car.masonry(41);
    car.box(-2.201,1.409,0,.127,.026,1.628,gilt);
    car.box(-2.199,2.46,0,.121,.028,1.623,gilt);
-   car.masonry(40);
-   car.box(-.712,1.401,0,.321,.116,1.514,'#915036');
    car.masonry(0);
-   for(let k=-2;k<=2;k++){
-    car.drum(-.716,1.516,.279*k,.036,.021,.171,coal,8,-.044,0);
-    car.stone(-.762,1.67,.279*k,.047,.085,k%2?gilt:'#9c3540',9);
-    car.box(-.546,1.855,.267*k,.047,.156,.153,coal);
-    car.box(-.575,1.878,.267*k,.023,.106,.111,glass);
-   }
-   car.ember(-.893,2.314,0,1.782,.82,0);
+   car.drum(-1.325,2.429,0,.143,.172,.048,gilt,12);
+   car.drum(-1.325,2.384,0,.073,.122,.046,glass,12);
+   car.ember(-1.325,2.381,0,1.93,.98,0);
    car.box(-1.328,1.133,0,1.59,.087,1.721,gilt);
    car.box(-1.328,2.709,0,2.195,.236,2.08,coal);
    car.box(-1.328,2.655,0,2.226,.091,2.126,gilt);
-   const p=(x,k,w)=>[x,1.481+cos(k*PI/8)*w,sin(k*PI/8)*w];
+   // Raised clerestory and gold-edged teal roof, inside the portal gauge.
+   car.masonry(43);
+   car.box(-1.32,2.938,0,1.59,.165,.81,red);
+   for(const d of [-1,1]){
+    for(let i=0;i<5;i++)car.box(-1.9+.29*i,2.968,.41*d,.211,.091,.014,glass);
+    car.masonry(41);
+    car.box(-1.32,2.786,.986*d,2.168,.048,.083,gilt);
+    car.masonry(0);
+   }
+   car.box(-1.32,3.097,0,1.72,.042,.94,gilt);
+   car.box(-1.32,3.139,0,1.65,.066,.905,coal);
+   // Keep a clear sightline over the shoulders of the boiler.
+   const barrel=1.357,p=(x,k,w)=>[x,barrel+cos(k*PI/8)*w,sin(k*PI/8)*w];
    for(let k=0;k<16;k++){
     for(let h=0;h<4;h++){
-     const a=-.52+h*.689;
-     for(const [l,w,s,c] of [[a,.727,.689,'#85292c'],[a+.582,.76,.094,gilt]])
+     const a=-.411+h*.661;
+     for(const [l,w,s,c] of [[a,.727,.661,'#85292c'],[a+.55,.76,.094,gilt]])
       car.quad(p(l,k,w),p(l+s,k,w),p(l+s,k+1,w),p(l,k+1,w),c);
     }
-    car.tri(p(2.236,0,0),p(2.236,k,.727),p(2.236,k+1,.727),coal);
+    car.tri(p(-.411,0,0),p(-.411,k+1,.727),p(-.411,k,.727),coal);
+    car.tri(p(2.233,0,0),p(2.233,k,.727),p(2.233,k+1,.727),coal);
    }
    car.drum(stackX,2.019,0,.201,.198,.769,coal,12);
    car.drum(stackX,2.788,0,.225,.394,.317,coal,12);
    car.drum(stackX,3.105,0,.406,.413,stackY-3.105,gilt,12);
-   car.drum(.37,2.047,0,.371,.339,.267,'#802436',16);
-   for(let i=0;i<6;i++)car.drum(.37,2.314+i*.064,0,.339*sqrt(1-(i/6)**2),.339*sqrt(1-((i+1)/6)**2),.064,gilt,16);
+   car.drum(.37,1.957,0,.309,.278,.217,'#802436',16);
+   for(let i=0;i<6;i++)car.drum(.37,2.174+i*.053,0,.278*sqrt(1-(i/6)**2),.278*sqrt(1-((i+1)/6)**2),.053,gilt,16);
    for(const d of [-1,1]){
+    car.masonry(41);
     car.box(.904,1.461,d*.777,2.47,.052,.054,gilt);
+    for(const y of [1.21,1.336]){
+     car.box(.779,y,d*.74,2.013,.044,.047,'#b96538');
+     for(const x of [-.113,1.006,1.69])car.box(x,y-.014,d*.737,.067,.073,.085,gilt);
+    }
+    car.masonry(0);
     car.inlay([-1.638,1.571,d*.872],[-1.018,1.571,d*.872],[-1.018,1.113,d*.872],[-1.638,1.113,d*.872],0);
     for(let i=0;i<4;i++)car.box(.015+.67*i,1.41,d*.737,.062,.158,.151,'#763440');
     for(let i=-1;i<2;i++)car.box(-1.328+.414*i,1.212,d*.846,.298,.31,.04,'#862534');
@@ -820,15 +896,19 @@ function* coastLine(T,light,g,b,grove,r,station){
    }
    for(let i=0;i<24;i++){
     const a=i*PI/12,c=a+PI/12;
-    const end=(u,r,x)=>[x,1.481+cos(u)*r,sin(u)*r];
+    const end=(u,r,x)=>[x,barrel+cos(u)*r,sin(u)*r];
     car.quad(end(a,.675,2.259),end(c,.675,2.259),end(c,.585,2.279),end(a,.585,2.279),gilt);
     car.quad(end(a,.396,2.262),end(c,.396,2.262),end(c,.297,2.31),end(a,.297,2.31),'#a05940');
     car.tri(end(a,.301,2.294),end(c,.301,2.294),end(0,0,2.432),glass);
+    if(i%2===0){
+     const [,y,z]=end(a,.517,0);
+     car.drum(2.253,y-.024,z,.028,.026,.05,gilt,6);
+    }
    }
-   car.ember(2.51,1.481,0,4.78,1.73,0);
-   car.ember(-1.29,2,0,2.13,1.06,0);
+   car.ember(2.45,barrel,0,4.78,1.73,0);
    car.drum(stackX,2.43,0,.219,.219,.069,gilt,14);
-   car.drum(-.151,2.094,0,.06,.07,.545,gilt,8);
+   car.drum(-.151,barrel+.69,0,.06,.07,2.639-barrel-.69,gilt,8);
+   car.drum(-.151,barrel+.706,0,.105,.089,.062,'#ae5b32',12);
    car.drum(-.151,2.639,0,.125,.084,.131,gilt,8);
    unit.add(rods);
   }else passengerCoach(car,j);
@@ -1009,7 +1089,7 @@ function railVault(b,A,B,r,h,n,u,v){
 // portals clear the widest part of the cab and the top of its chimney.
 function railwayPortal(b,grove,r,d,mouth,end,y,station){
  const through=station!=null,id=station??-1;
- const back=express.postBack,depth=back-mouth,w=1.434,base=y-1.016,spring=y+2.418;
+ const back=express.postBack,depth=back-mouth,w=express.bore,base=y-1.016,spring=y+2.418;
  const face='#a26964',inside='#312336',top=spring+w+.677;
  const at=(x,h,z)=>[d*x,h,z];
  const arc=(x,a,radius)=>at(x,spring+sin(a)*radius,cos(a)*radius);

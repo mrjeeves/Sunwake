@@ -197,6 +197,37 @@ function postBalloon(T,sky,color){
 function bayVisitors(T,scene,sky,objectives){
  const decor=new T.Group(),gifts=new T.Group(),geometry={};
  scene.add(decor);objectives.add(gifts);
+ // The introductory rendezvous is out on the water. Give the inland
+ // postmasters a timber mail float without moving the tutorial route.
+ let landing;
+ function mailFloat(){
+  const b=facets(T,true),oak='#81442f',brass='#ffbb53',paint='#246869';
+  b.expose(siteWear(0,731,true));
+  b.masonry(19);
+  for(const d of [-1,1]){
+   b.box(0,-.67,d*1.18,4.68,.54,.62,paint);
+   b.box(0,-.31,d*1.76,4.85,.18,.14,oak);
+   for(const k of [-1,1]){
+    b.block(94,d*2.21,-.78,k*1.62,.25,1.27,.25,oak);
+    b.block(89,d*2.21,.37,k*1.62,.27,.072,.27,brass);
+   }
+  }
+  for(let j=0;j<10;j++){
+   const x=(j-4.5)*.48;
+   b.box(x,-.15,0,.474,.15,3.54,j%3?'#bf8056':'#aa6843','open');
+   const corner=(d,k)=>[x+d*.237,0,k*1.77];
+   pierBoards(b,corner(-1,-1),corner(-1,1),corner(1,1),corner(1,-1),j,1);
+  }
+  // Tied parcel and a bright pennant on the aft side.
+  b.box(-1.53,0,-.93,.81,.58,.69,'#d59b5a');
+  b.box(-1.53,0,-.93,.097,.59,.7,'#fff0bc');
+  b.box(-1.53,.58,-.93,.82,.014,.087,'#fff0bc');
+  b.box(-2.21,.48,-1.62,.065,1.58,.065,oak);
+  b.block(89,-2.21,2.06,-1.62,.12,.12,.12,brass);
+  b.masonry(0);
+  b.canvas([-2.22,1.56,-1.62],[-2.22,2,-1.62],[-3.01,1.94,-1.51],[-3.01,1.63,-1.51],'#ce3834',.58);
+  const m=b.mesh(sky.rock);decor.add(m);return m;
+ }
  const balloons=mailBalloons.map(([x,y,s,k,c])=>{
   const m=postBalloon(T,sky,c);m.scale.set(1.71*k,1.58*k,1.71*k);decor.add(m);return {x,y,s,m};
  });
@@ -453,6 +484,13 @@ function bayVisitors(T,scene,sky,objectives){
  }
  function render(v,cast,pip,mama){
   decor.visible=!!v||mode==='home';gifts.visible=!!v;
+  const host=v?.desks?.get(v.host);
+  if(host?.landing){
+   landing??=mailFloat();
+   landing.position.set(host.x,host.floor,-host.s);
+   landing.rotation.y=-host.angle;
+  }
+  if(landing)landing.visible=!!host?.landing;
   if(decor.visible)balloons.forEach(({x,y,s,m},i)=>{
    m.visible=[0,4,6,9].includes(region.id);
    if(!m.visible)return;
@@ -505,18 +543,21 @@ function bayVisitors(T,scene,sky,objectives){
   const cue=beat&&!quiet?ramp(1.72,2.02,t)*ramp(2.72,2.02,t):0;
   const jump=cue*(beat?.action==='sneeze'?.54:.19);
   const clearance=p=>close?1:ramp(.73,2.38,hypot(e.x-p.x,e.s-p.s,e.y-p.y));
-  const hero=region.id?sendOff(v.host,v.host.points[0]):v.host.points[0];
+  const hero=sendOff(v.host,host);
   // A signed quest normally dismisses the speaker immediately. Let them
   // finish their gesture before the companion takes over in free flight.
   function greeter(a,spot,who,size,key){
    const az=speakerBearing(spot,e),f=clearance(spot);
    if(f<.01)return;
-   const y=spot.y+(quiet?0:.11*sin(time*2+spot.x))+(a===beat?.a?jump:0);
-   if(postalFigure(who,a,{...spot,y},size*f,-az))return;
+   if(postalFigure(who,a,spot,size*f,-az))return;
    const hello=greeting(a,spot,e);
    const joy=a===beat?.a ? .46+.47*cue : returning(v,a) ? .75 : .23+.61*hello;
-   const bank=quiet?0:.072*cos(time*2.44)+cue*(beat?.action==='tug'?-.32:.19);
-   const actor=cast.put(who,spot.x,y,-spot.s,size*f,PI+az,bank,joy,key,-.15*cue);
+   const grounded=spot.floor!=null;
+   const bank=quiet||grounded?0:.072*cos(time*2.44)+cue*(beat?.action==='tug'?-.32:.19);
+   const bob=quiet?0:sin(time*2+spot.x);
+   const y=grounded?spot.floor+footHeight(size*f,joy):spot.water?spot.y*f+.045*bob:
+    spot.y+.11*bob+(a===beat?.a?jump:0);
+   const actor=cast.put(who,spot.x,y,-spot.s,size*f,PI+az,bank,joy,key,grounded?0:-.15*cue);
    talkModels.set(a,actor);
   }
   if(!g.friend||beat?.first){

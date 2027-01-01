@@ -208,7 +208,7 @@ function chartSea(T,family){
    local.push(a);
   }
  }
- function floorAt(x,s,under,free=false,survey=false){
+ function floorAt(x,s,under,free=false,survey=false,altitude=Infinity){
   let high=family.outer?max(family.outer.sample(x,s,free),free?0:family.outer.fleet.deck(x,s)):
    family.bay?clearance(family.id,x,s,localGround(family.id,x,s)):0;
   // A quest can lay down its lights beyond the pilot's collision neighbourhood.
@@ -222,6 +222,11 @@ function chartSea(T,family){
    // Upper storeys cast a long clearance slope. The actual porches and
    // stalls stop outside this surveyed lane, even for the tallest inn.
    if(a.kind==='town'&&(free||abs(side)<2.85))continue;
+   // The rock cap on each postal tunnel is above the arch, not a
+   // solid hill down to the tracks. The passage chart owns the vault,
+   // side walls and deck. Retain the actual crag surface when flying over.
+   if(free&&a.kind==='bridge'&&!a.index&&family.bay&&altitude<express.head+express.vault&&
+      abs(z)<express.bore&&abs(side)>express.mouth-.6&&abs(side)<express.postBack+.6)continue;
    const height=a.sample(side,z,free);
    // A raised island's empty survey cells must never lift the flight floor.
    if(height||a.kind!=='isle')high=max(high,height*a.obj.scale.y+a.obj.position.y);

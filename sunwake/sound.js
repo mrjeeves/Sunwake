@@ -100,7 +100,8 @@ function windSound(){
  if(!wind||!sound)return;
  const now=ac.currentTime,cross=min(1.65,abs(g.wind)),fast=ramp(10,21,g.speed);
  const rush=mode==='landing'?1-g.slow:1;
- const rain=max((g.gale||0)*.126,(g.bay?.front?.rain||0)*.143,(g.level.biome==='rain'||g.level.weather==='rain')?.29:0);
+ const rain=g.bay?(g.bay.front?.rain||0)*.143:
+  max((g.gale||0)*.126,(g.level.biome==='rain'||g.level.weather==='rain')?.29:0);
  const power=(.035+.13*fast+.21*cross+rain+.06*ramp(.15,0,g.alt))*rush;
  wind.gain.setTargetAtTime(power,now,.19);
  air.frequency.setTargetAtTime(220+fast*912+cross*715+rain*4100+abs(g.roll)*320,now,.21);

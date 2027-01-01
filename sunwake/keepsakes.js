@@ -15,35 +15,34 @@ const keepsakes=[
 
 // Chart the outward journey separately from the meeting place. Use the
 // bearing to the next story site, so a first flight scouts the way ahead.
-function questLanding(v,a,p,first,roofs){
+function firstLightLanding(v,a,p,roofs){
  const r=v.region,e=g.coast,id=r.id;
- const dock=r.dock,water=first&&[0,2,3,8].includes(id);
- const aim=first?v.chains[0].steps[1].points[0]:dock;
+ const water=[0,2,3,8].includes(id);
+ const aim=v.chains[0].steps[1].points[0];
  const bearing=atan2(aim.x-p.x,aim.s-p.s);
- const length=first?[66,82,59,74,65,72,63,79,58,88][id]:53+((a.id.length*19+v.desks.size*11+id*7)%42);
+ const length=[66,82,59,74,65,72,63,79,58,88][id];
  const offers=[];
  for(let j=0;j<40;j++){
   const t=bearing+j*2.399963,d=length*(.9+.085*(j%5));
   const x=p.x+d*sin(t),s=p.s+d*cos(t);
   if(edgeDistance(x,s)>-12)continue;
   // The bare cut under a covered rail line looks like level ground in
-  // the height field. Keep the speaker and the approach out of the bore,
+  // the height field. Keep the pickup and the approach out of the bore,
   // even before the mountain has streamed into the collision chart.
   const here=surveyPosition({x,s},id);
   if(railway.trackside(here.x,here.s)?.tunnel)continue;
   const h=localGround(id,x,s);
   let score=10*(1-cos(t-bearing))+abs(d-length)*.19;
   // A cliff, town or beacon is a useful backdrop. Don't put the
-  // speaker halfway up a sheer wall or directly in another task.
+  // pickup halfway up a sheer wall or directly in another task.
   if(water)score+=max(0,h)*6+(h>0?200:0);
   else score+=max(0,h-p.y)*.86+min(5,abs(h-3));
   const dist=q=>hypot(x-q.x,s-q.s);
   for(const q of roofs)if(abs(x-q.x)<q.radius+8&&abs(s-q.s)<q.radius+8)
    score+=max(0,q.radius+8-dist(q))*60;
-  if(first&&!id)score+=max(0,43-dist(v.byId.home.points[0]))*5;
+  if(!id)score+=max(0,43-dist(v.byId.home.points[0]))*5;
   for(const q of a.points)score+=max(0,45-dist(q))*14;
   for(const q of v.desks.values())score+=max(0,23-dist(q))*12;
-  if(v.firstLight)score+=max(0,19-dist(v.firstLight))*10;
   for(const q of v.all)if(abs(q.x-x)<15&&abs(q.s-s)<15)score+=max(0,15-dist(q))*6;
   offers.push({x,s,t,h,score});
  }
@@ -57,8 +56,8 @@ function questLanding(v,a,p,first,roofs){
   const deck=max(0,floor,approach-1,ahead-1);
   const value=score+max(0,deck-max(0,h)-1)*2+(water&&deck>0?140:0);
   if(value>=cost)continue;
-  const rise=water?1.85:first?[0,8,0,0,6,5,6,9,0,17][id]:3.45;
-  cost=value;best={x,s,y:deck+rise,angle:first?t:t+PI};
+  const rise=water?1.85:[0,8,0,0,6,5,6,9,0,17][id];
+  cost=value;best={x,s,y:deck+rise,angle:t};
  }
  if(!best)throw Error('No landing for '+a.id);
  return best;
@@ -87,18 +86,19 @@ function moorWhales(v,chart){
 }
 const mamaSurface=()=>.26+.062*sin(time*1.61);
 const pipSurface=()=>.17+.04*sin(time*2.25);
-// Pip surfaces alongside a low flight. When the courier climbs or reaches
-// the beach he dives in the last safe patch, never interpolating across land.
-function swimBeside(e,dt){
- const pals=e.pals;
- const a=e.course,x=e.x+2.15*cos(a)+.63*sin(a),s=e.s-2.15*sin(a)+.63*cos(a);
- let p=pals.guide;
- const low=e.y<9;
+// A swimmer dives in the last safe patch rather than crossing the beach.
+// Each companion needs its own survey timer when two share a flight.
+function swimBeside(e,dt,id,key){
+ const pals=e.pals,checks=e.habitatChecks??={};
+ const a=e.course,side=key==='guide'?2.15:-1.87;
+ const x=e.x+side*cos(a)+.63*sin(a),s=e.s-side*sin(a)+.63*cos(a);
+ let p=pals[key];
+ const low=e.y<9&&!e.coach;
  if(!p){
-  if(!low||e.age<(e.surfaceCheck||0))return;
-  e.surfaceCheck=e.age+.32;
+  if(!low||e.age<(checks[key]||0))return;
+  checks[key]=e.age+.32;
   if(!seaRoom(e.chart,x,s,1.6))return;
-  p=pals.guide={id:'pip',key:'guide',x,s,y:-.63,size:.61,pitch:0,heading:a,level:0,bank:0};
+  p=pals[key]={id,key,x,s,y:-.63,size:id==='pip'?.61:id==='seal'?.55:.42,pitch:0,heading:a,level:0,bank:0};
  }
  const dx=x-p.x,ds=s-p.s,d=hypot(dx,ds);
  const step=min(1-exp(-5*dt),dt*13.6/max(.001,d));
@@ -114,9 +114,9 @@ function swimBeside(e,dt){
   p.heading+=atan2(sin(turn),cos(turn))*(1-exp(-4*dt));
  }
  p.level=clamp(p.level+dt*(swim?1.5:-2.2));
- if(!p.level){delete pals.guide;return}
+ if(!p.level){delete pals[key];return}
  p.y=mix(-.66,.11+.032*sin(time*2.25),smooth(p.level));
- p.joy=g.joy;p.glance=-.32-.16*sin(time*.71);
+ p.joy=g.joy;p.glance=-Math.sign(side)*(.32+.16*sin(time*.71));
 }
 
 // Brief, interruptible performances. The prop is the item just handled,

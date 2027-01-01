@@ -252,16 +252,64 @@ function shrineCap(b,x,y,z,R,h,red){
   for(let k=0;k<4;k++){
    const t=k/4,v=(k+1)/4,A=point(i,t),B=point(i+1,t),C=point(i+1,v),D=point(i,v);
    b.inlay(A,B,C,D,red?10:14,i%4/4,t,(i%4+1)/4,v);
-   if(!(i%2))timber(b,A,D,.036*R,i%4?dark:gold);
+   if(!(i%2)){
+    b.masonry(i%4?19:89);
+    timber(b,A,D,.036*R,i%4?dark:gold);
+   }
   }
   const p=point(i,1),q=point(i+1,1);
+  b.masonry(19);
   timber(b,p,q,.105*R,dark);
   b.tri([x,y-.14*R,z],p,q,'#70362e');
   p[1]+=.06*R;q[1]+=.06*R;
+  b.masonry(89);
   timber(b,p,q,.024*R,gold);
  }
- b.drum(x,y+h*.89,z,.16*R,.055*R,.21*h,dark,12);
+ b.brass(x,y+h*.89,z,.16*R,.055*R,.21*h,dark,12);
  b.stone(x,y+h*1.08,z,.072*R,.19*R,gold,10);
+ b.masonry(0);
+}
+// Local +Z runs from the door to the surveyed foot of the stair.
+function millApproach(b,floor,toe){
+ const oak='#744638',gold='#dfac62',top=.147;
+ const pier=toe<.18,foot=pier?.36:toe;
+ const drop=clamp(floor+top-foot,.18,3.5),steps=max(3,Math.ceil(drop/.195));
+ const rise=drop/steps,run=3.4/steps;
+ const end=b.bank();
+ b.masonry(19);
+ for(let i=0;i<9;i++)b.box(0,top-.17,3.05+.3*i,2.13,.17,.294,oak);
+ for(let i=0;i<steps;i++)
+  b.box(0,top-(i+1)*rise-.21,5.6+(i+.5)*run,2.13,.21,run+.005,'#b07246','both');
+ if(!pier){
+  b.masonry(38);
+  b.box(0,top-drop-.94,8.96,2.34,.89,.83,'#ab9895');
+  b.masonry(19);
+ }else{
+  const y=top-drop;
+  for(let i=0;i<8;i++)b.box(0,y-.16,9.15+.3*i,4.44,.16,.295,'#a86442','both');
+  for(const x of [-2,2]){
+   timber(b,[x,y-.24,8.98],[x,y-.24,11.4],.19,oak);
+   for(const z of [9.13,11.24]){
+    b.drum(x,y-4,z,.142,.132,4.56,oak,9);
+    b.drum(x,y+.48,z,.145,.145,.045,gold,9);
+   }
+  }
+ }
+ end();
+ for(const d of [-1,1]){
+  const x=.965*d;
+  timber(b,[x,top-.13,5.48],[x,top-drop-.13,9.05],.15,oak,.24);
+  let prev;
+  for(const z of [3.32,4.48,5.6,6.73,7.87,9]){
+   const y=top-drop*max(0,z-5.6)/3.4;
+   const post=[x,y+.84,z];
+   timber(b,[x,z>5?y-1.55:y-.17,z],post,.116,oak);
+   if(prev)timber(b,prev,post,.113,oak);
+   if(z===9||z===3.32)b.box(x,y+.88,z,.165,.069,.165,gold);
+   prev=post;
+  }
+ }
+ b.masonry(0);
 }
 function windHouse(b,H,red,paint=null){
  const gold='#dfa54b',oak=paint?.oak||'#743d34',slate='#313349',green=paint?.trim||'#206260';

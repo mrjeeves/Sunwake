@@ -339,6 +339,7 @@ function makeRailSurvey(){
   return {x:mix(a.x,b.x,t),s:mix(a.s,b.s,t),y:mix(a.y,b.y,t),c:dx/L,sn:ds/L,
    grade:atan2(b.y-a.y,L),lineSpeed:L/(b.clock-a.clock),distance,from:a.stop,to:toNext(a.stop),call:a.call,bore:!!a.bore};
  }
+ const hills=tunnelHills(points,at,key,cells);
  function runDistance(t){
   const v=locate('clock',wrap(t,runLength));return mix(v.a.distance,v.b.distance,v.t);
  }
@@ -371,7 +372,109 @@ function makeRailSurvey(){
   const {a,b,t}=locate('distance',wrap(d,length));
   return mix(a.clock,b.clock,t);
  }
- return {points,segments,length,at,railBed,trackside,wrap,...servicePlan(runLength,runTime,runDistance,wrap)};
+ return {points,segments,length,at,railBed,trackside,hills,wrap,...servicePlan(runLength,runTime,runDistance,wrap)};
+}
+const tunnelLip=u=>5.43-.55*clamp((u-2.7)/2.3);
+// The railway still needs a low floor for the train and the glider. Restore
+// the hill on the landscape's own survey, including its distant plots.
+function tunnelHills(points,at,key,cells){
+ const runs=new Map(),mouths=new Map(),crossings=new Map();
+ const cell=(x,s)=>x+65536*s;
+ function portal(p,sign){
+  const {c,sn}=at(p.distance);
+  const gate={x:p.x,s:p.s,y:p.y,depth:(x,s)=>sign*((x-p.x)*c+(s-p.s)*sn),
+   side:(x,s)=>(s-p.s)*c-(x-p.x)*sn};
+  // Only squares pierced by the retaining wall need a split. Keep the
+  // exact same plane on both sides of a tile boundary and through bends.
+  const reach=landStep*(abs(c)+abs(sn))*.5;
+  for(let x=floor(p.x/landStep)*landStep-14;x<p.x+14;x+=landStep)
+   for(let s=floor(p.s/landStep)*landStep-14;s<p.s+14;s+=landStep){
+    if(abs(gate.depth(x+1,s+1))<=reach&&abs(gate.side(x+1,s+1))<12)mouths.set(cell(x,s),gate);
+   }
+  return gate;
+ }
+ for(let i=0;i<points.length;i++){
+  if(!points[i].bore)continue;
+  const start=i;
+  while(points[i].bore)i++;
+  const enter=portal(points[start],1),exit=portal(points[i],-1);
+  for(let j=start;j<=i;j+=2){
+   const p=points[j],g=p.distance-points[start].distance<points[i].distance-p.distance?enter:exit;
+   const sample={p,g,near:min(p.distance-points[start].distance,points[i].distance-p.distance)<16};
+   for(const dx of [-16,16])for(const ds of [-16,16]){
+    const id=key(p.x+dx,p.s+ds);
+    if(!runs.has(id))runs.set(id,new Set());
+    runs.get(id).add(sample);
+   }
+  }
+ }
+ // Preserve any separate stretch of open track running beside a bore.
+ for(const [id,group] of runs){
+  let lo=Infinity,hi=-Infinity;
+  for(const {p} of group){lo=min(lo,p.distance);hi=max(hi,p.distance)}
+  for(const p of cells.get(id)||[])if(!p.bore&&(p.distance>lo+48||p.distance<hi-48)){
+   if(!crossings.has(id))crossings.set(id,[]);
+   crossings.get(id).push(p);
+  }
+ }
+ // At a stacked crossing the lower tunnel's rock ends under the upper
+ // roadbed. Its clearance blocks must not fill the passage one level up.
+ function overhead(p){
+  let ceiling=Infinity;
+  for(const a of runs.get(key(p.x,p.s))||[]){
+   if(a.p.y>p.y+6.7&&(p.x-a.p.x)**2+(p.s-a.p.s)**2<16**2)
+    ceiling=min(ceiling,a.p.y-1.2);
+  }
+  return ceiling;
+ }
+ function surface(x,s,base){
+  const id=key(x,s),nearby=runs.get(id);
+  if(!nearby)return base;
+  let best=196,match,nearest=196,low=Infinity;
+  for(const a of nearby){
+   const d=(x-a.p.x)**2+(s-a.p.s)**2;
+   if(d>=196)continue;
+   nearest=min(nearest,d);
+   low=min(low,a.p.y);
+   // Honour the closer entrance even if another bore passes overhead.
+   // Away from the portals only the higher route needs a surface.
+   if(match&&abs(a.p.y-match.p.y)>6.7){
+    const range=g=>min(49,(x-g.x)**2+(s-g.s)**2);
+    const u=range(a.g),v=range(match.g);
+    if(u>v||u===v&&a.p.y<match.p.y)continue;
+   }else if(d>=best)continue;
+   best=d;match=a;
+  }
+  if(!match)return base;
+  const {p,g,near}=match,depth=near?g.depth(x,s):16;
+  const side=near?abs(g.side(x,s)):sqrt(best);
+  // Round the banks back towards the rails in front of the portal too.
+  // The centre of the approach stays at track height.
+  const amount=depth<0?ramp(-7,0,depth)*ramp(3.3,5,side):1;
+  // A higher open track can still cross the roof of a lower tunnel.
+  // Restore its own roadbed instead of exposing the cut down below.
+  const stacked=depth<0&&p.y>low+6.7;
+  if(!amount&&!stacked)return base;
+  const lip=1-ramp(0,10,depth);
+  const natural=uncutGround(x,s);
+  // Ease the hillside down to the coping over several rows. At the
+  // shoulders follow the slope, even if one side is much higher.
+  const arch=mix(p.y,g.y,lip)+5.43;
+  const cover=mix(natural,max(arch,natural),ramp(8,4,side));
+  const h=mix(cover,g.y+tunnelLip(side),lip*ramp(10,5,side));
+  let approach=stacked?natural:base,ceiling=Infinity;
+  const open=crossings.get(id);
+  if(open)for(const q of open){
+   const d=(x-q.x)**2+(s-q.s)**2;
+   if(d>=72)continue;
+   const cut=q.y-1.85+44*ramp(20,72,d);
+   if(abs(q.distance-p.distance)>48)ceiling=min(ceiling,cut);
+   else if(stacked)approach=min(approach,cut);
+  }
+  const restored=min(ceiling,mix(approach,h,amount));
+  return Math.fround(mix(base,restored,ramp(196,121,nearest)));
+ }
+ return {surface,overhead,mouth:(x,s)=>mouths.get(cell(x,s))};
 }
 const railway=makeRailSurvey();
 let railClock=-10;
@@ -484,11 +587,9 @@ function trainApproach(){
  return entry;
 }
 
-// Return the ridge over a deep cutting. The crown uses the same relief
-// shader as the adjacent terrain. The open centre remains clear at rail
-// height, including when looking through a moving coach window.
-function tunnelSections(T,sky,bed,b,at){
- const verts=[],colors=[],grass=[],climate=[],faces=[],gardens=[];
+// The terrain owns the hillside. Survey it for flight here and build just
+// the masonry and the planting at each mouth with the rails.
+function tunnelSections(T,sky,b,at){
  const rows=new Map();
  let planting;
  function ridge(d,edge){
@@ -497,17 +598,11 @@ function tunnelSections(T,sky,bed,b,at){
   for(const z of [-12,-8,-5,-2.7,0,2.7,5,8,12]){
    const X=p.x-p.sn*z,S=p.s+p.c*z;
    const [x,,s]=at(d,0,z),u=abs(z);
-   // Support the gate's shoulders on steep cross-slopes. Both the
-   // collision survey and the visible face use this same profile.
-   const floor=p.y+(u<3?5.43:edge&&u===5?4.88:-3);
-   const raw=edge?min(uncutGround(X,S),p.y+5.43):uncutGround(X,S);
-   const h=u===12?groundAt(X,S)-1.4:max(floor,raw);
+   const h=edge?mix(p.y+tunnelLip(u),groundAt(X,S),ramp(5,10,u)):
+    railway.hills.surface(X,S,groundAt(X,S));
    coords.push([x,h,s]);
-   // The cap has its own elevation above the cut. Soil moisture needs
-   // this height, just as it does on the surrounding terrain.
-   gardens.push(bed(colors,grass,climate,X,S,0,h));verts.push(x,h,s);
   }
-  const row={index:verts.length/3-coords.length,coords};rows.set(d,row);return row;
+  rows.set(d,coords);return coords;
  }
  function bore(j,p,q){
   const f=p.distance,t=q.distance;
@@ -528,10 +623,7 @@ function tunnelSections(T,sky,bed,b,at){
   }
   const start=!railway.points[j-1]?.bore,end=!q.bore;
   const A=ridge(f,start),B=ridge(t,end);
-  // railBed cuts the terrain down to the tracks. The mountain put back
-  // above the bore is a separate mesh, sometimes far above the masonry.
-  // Survey its actual cross sections as sloped rock, leaving the tunnel
-  // open below the crown. The same spans serve flight, sight and routing.
+  // Keep a second flight level over the track, open below the crown.
   const dx=q.x-p.x,ds=q.s-p.s,L=hypot(dx,ds);
   const pos=localPosition({x:(p.x+q.x)/2,s:(p.s+q.s)/2});
   const ridgeShell=flightShell(region.id,'ridgeCap'+j,pos.x,pos.s,0,atan2(-ds,dx));
@@ -539,18 +631,17 @@ function tunnelSections(T,sky,bed,b,at){
   // sections fan out through curves, so both ends matter at the seams.
   const along=r=>((r[0]-pos.x)*dx-(r[2]+pos.s)*ds)/L;
   const across=r=>((r[0]-pos.x)*ds+(r[2]+pos.s)*dx)/L;
-  for(let i=1;i<A.coords.length;i++){
-   const a=A.index+i,c=B.index+i;
-   faces.push(a-1,c-1,c,a-1,c,a);
-   if(!ridgeShell)continue;
-   const l=A.coords[i-1],r=A.coords[i],u=B.coords[i-1],v=B.coords[i];
+  const limit=ridgeShell?railway.hills.overhead(p):Infinity;
+  if(ridgeShell)for(let i=1;i<A.length;i++){
+   const l=A[i-1],r=A[i],u=B[i-1],v=B[i];
    const left=min(across(r),across(v)),right=max(across(l),across(u)),z=(left+right)*.5;
    const from=min(along(l),along(r)),to=max(along(u),along(v));
    const slope=(max(l[1],u[1])-max(r[1],v[1]))/(right-left);
    const cap=k=>k[1]-slope*(across(k)-z);
    const top=max(cap(l),cap(r),cap(u),cap(v));
    const bottom=min(p.y,q.y)+(i===4||i===5?5.18:-3.1);
-   ridgeShell.block((from+to)*.5,z,to-from+.015,right-left,bottom,top,'rock',slope,0,true);
+   const clipped=top+abs(slope)*(right-left)*.5>limit;
+   ridgeShell.block((from+to)*.5,z,to-from+.015,right-left,bottom,clipped?limit:top,'rock',clipped?0:slope,0,true);
   }
   const arc=(d,i,r=2.32)=>at(d,2.53+r*sin(i*PI/12),r*cos(i*PI/12));
   // Keep the bond continuous across streaming boundaries. The same UV
@@ -592,7 +683,7 @@ function tunnelSections(T,sky,bed,b,at){
   }
   for(const side of [-1,1]){
    if(side<0?!start:!end)continue;
-   const d=side<0?f:t,coords=side<0?A.coords:B.coords;
+   const d=side<0?f:t,coords=side<0?A:B;
    // Use the face's tangent even when the next rail section bends.
    const center=at(d,0),{c:cosine,sn}=railway.at(d);
    const P=(out,h,z)=>[center[0]+side*(cosine*out-sn*z),center[1]+h,center[2]-side*(sn*out+cosine*z)];
@@ -605,10 +696,8 @@ function tunnelSections(T,sky,bed,b,at){
     const off=sign===1?5:3;
     // Close the reveal all the way to the surveyed hillside on both sides.
     b.quad(at(d,-4,sign*2.32),at(d,5.43,sign*2.32),coords[off],at(d,-4,sign*2.7),'#9b715e');
-    for(let i=0;i<3;i++){
-     const a=coords[off+i*sign],w=coords[off+(i+1)*sign];
-     b.quad(a,w,[w[0],center[1]-4,w[2]],[a[0],center[1]-4,a[2]],'#896455');
-    }
+    const a=coords[off],w=coords[off+sign];
+    b.quad(a,w,[w[0],center[1]-4,w[2]],[a[0],center[1]-4,a[2]],'#896455');
     b.quad(at(d,-1.92,sign*1.37),at(d,-.26,sign*1.37),at(d,-.26,sign*2.32),at(d,-1.92,sign*2.32),'#815b52');
    }
    b.masonry(0);
@@ -619,12 +708,11 @@ function tunnelSections(T,sky,bed,b,at){
    planting??=woodland(T,sky,region.book,b,j+617);
    const rnd=random(1937+j*31+side),tones=underwood[region.id],angle=atan2(cosine*side,-sn*side);
    for(const sign of [-1,1]){
-    for(const z of [4.22,4.92,5.7,6.59]){
-     const off=z<5?1:2;
-     const h=mix(coords[4+sign*off][1],coords[4+sign*(off+1)][1],z<5?(z-2.7)/2.3:(z-5)/3)-center[1];
-     if(h<.42)continue;
+    for(const z of [4.18,4.74]){
+     const h=tunnelLip(z);
      const size=.47+.49*rnd(),drop=min(h+.5,1.32+2.36*rnd());
      planting.bush(...P(.025,h-.12,z*sign*side),size,tones[1]);
+     if(region.id===2)continue;
      planting.spray(...P(.144,h-drop*.46,z*sign*side),size*1.87,drop,tones[0],6,false,angle);
      if(rnd()<.54)planting.flowers(...P(.08,h+.21,z*sign*side),size*.8);
     }
@@ -632,13 +720,6 @@ function tunnelSections(T,sky,bed,b,at){
   }
  }
  function cap(m){
-  if(!verts.length)return;
-  const geo=new T.BufferGeometry();
-  for(const [k,data] of [['position',verts],['color',colors],['meadow',grass],['climate',climate]])geo.setAttribute(k,new T.Float32BufferAttribute(data,3));
-  geo.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(verts.length/3),1));
-  geo.setAttribute('garden',new T.BufferAttribute(new Uint8Array(gardens),1));
-  geo.setIndex(faces);geo.computeVertexNormals();
-  const skin=new T.Mesh(geo,sky.terrain);skin.layers.enable(1);m.add(skin);
   if(planting)m.add(planting.mesh());
  }
  return {bore,cap};
@@ -667,8 +748,8 @@ function platformShell(call){
   const tunnel=flightShell(call.id,'postTunnel',pos.x,pos.s,express.head,atan2(call.c,call.sn));
   for(const side of [1,-1]){
    const z=side*(express.mouth+express.postBack)/2,depth=express.postBack-express.mouth;
-   tunnel.vault(0,z,1.434,depth,i=>2.418+1.434*sin(i*PI/8),()=>4.529,8);
-   for(const k of [-1,1])tunnel.block(k*2.624,z,2.38,depth,-1.016,4.529);
+   tunnel.vault(0,z,express.bore,depth,i=>2.418+express.bore*sin(i*PI/8),()=>express.vault,8);
+   for(const k of [-1,1])tunnel.block(k*(express.bore+1.19),z,2.38,depth,-1.016,express.vault);
    tunnel.block(0,side*(19.5+express.postEnd)/2,2.89,express.postEnd-19.5,-.95,0,'floor');
   }
  }
@@ -676,7 +757,8 @@ function platformShell(call){
 // Each platform faces its own village. Centre the clock over the parcels
 // and carry the deck down to the bank on pairs of braced posts.
 function townPlatform(T,sky,call){
- const b=facets(T),p=railway.at(call.distance);
+ const b=facets(T,true),p=railway.at(call.distance);
+ b.expose(siteWear(call.id,call.distance,p.y<2));
  const instruments=postalPlatform(T,b,call);
  for(const d of [-1,1]){
   for(const z of [-1.73,-4.45]){
@@ -706,7 +788,7 @@ function makeRailway(T,scene,sky){
  const road=new T.Group(),live=new Map();
  scene.add(road);
  let zone=-1,base=null,opening=false;
- const trains=[],stations=new Map(),bed=terrainPigment(T);
+ const trains=[],stations=new Map();
  for(const call of railCalls)platformShell(call);
  function remove(m){
   road.remove(m);
@@ -719,7 +801,7 @@ function makeRailway(T,scene,sky){
    const p=railway.at(d);
    return loc({x:p.x-p.sn*z,s:p.s+p.c*z,y:p.y+y});
   };
-  const tunnels=tunnelSections(T,sky,bed,b,at);
+  const tunnels=tunnelSections(T,sky,b,at);
   // A through girder carries the rails over a lane. Keep both the
   // stone piers and the haunches of adjacent arches out of the opening.
   const spansRoad=p=>{

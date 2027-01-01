@@ -254,8 +254,9 @@ function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){
  }
  // Trees frame the door rather than filling the path from the water.
  for(const d of [-1,1]){
-  const x=25.4*d,z=d<0?6:-5.4;
-  wildTree(b,leaves,0,x,0,z,d<0?30:21,d<0?.32:.86,.89,true,-d,(x,z)=>0);
+  // Leave room for both the crown and a flight past the shingled eaves.
+  const x=26.85*d,z=d<0?14.4:-13.8;
+  wildTree(b,leaves,0,x,0,z,d<0?12.7:11.8,d<0?.32:.86,'fig',true,d*.31,()=>0);
   for(let k=0;k<18;k++){
    const X=d*(7.76+r()*15.85),Z=11.6+r()*5.5;
    trim.stone(X,-.63,Z,1.37,.84,rock,8);

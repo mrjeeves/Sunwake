@@ -142,8 +142,10 @@ function foliagePaint(T,U,common){
  }
  const texture=new T.CanvasTexture(art);
  texture.premultiplyAlpha=true;
- const mat=new T.ShaderMaterial({uniforms:{...U,sprigs:{value:texture}},side:T.DoubleSide,vertexColors:true,
-  vertexShader:common+crownBlend+`
+ const mat=new T.ShaderMaterial({depthWrite:false,uniforms:{...U,sprigs:{value:texture}},side:T.DoubleSide,vertexColors:true,
+  vertexShader:common+crownBlend+windField+`
+   uniform vec2 chartOffset;
+   uniform float canopyWeight;
    attribute vec4 sizeType;
    varying vec2 texCoord;
    varying vec3 tint,wp;
@@ -164,12 +166,16 @@ function foliagePaint(T,U,common){
     if(bay>.5){
      // Establish a full-size backdrop before the near branches fade.
      float share=paintedShare(kind,growth*max(sizeType.x,sizeType.y),depth);
-     painted*=smoothstep(0.,.77,share);
+     painted*=canopyWeight*min(1.,share*1.16);
      // Scenery trees (river elders, shops, islands) keep these same painted
      // clusters at the forks until the parent takes the branches out of view.
      if(plot>.5){
       float range=groundRange+8.*(fract(sizeType.w*2.07)-.5);
-      painted*=(1.-smoothstep(122.,174.,range))*(1.-smoothstep(180.,205.,depth));
+      painted*=(1.-smoothstep(94.,174.,range))*(1.-smoothstep(180.,205.,depth));
+     }else if(kind<4.||kind==7.){
+      // Keep landmark forks covered even when each spray spans only a
+      // few pixels. There is no forest impostor behind these branches.
+      growth*=1.+.115*smoothstep(84.,166.,depth);
      }
      // Looking down, low sprays used to become parallel streaks.
      // Transfer that detail into the ground pigment as they recede.
@@ -180,13 +186,12 @@ function foliagePaint(T,U,common){
     }
     // Skip orientation and wind for crowns fully represented in 3D,
     // hidden low sprays, and exhausted tiles.
-    if(painted<.01){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(painted<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 right=vec3(ray.z,0.,-ray.x)/max(.001,groundRange);
     vec2 q=uv-.5;
     float flex=kind==6.?1.-uv.y:uv.y;
-    float phase=dot(centre.xz,vec2(.29,.442))+clock*1.54;
-    float motion=(.018+.039*gust)*flex*(sin(phase)+.337*sin(phase*2.3+sizeType.w));
-    wp=centre+growth*(right*(q.x*sizeType.x)+vec3(motion*sizeType.y,q.y*sizeType.y,0.));
+    float motion=branchSway(centre.xz+chartOffset,clock,gust)*flex;
+    wp=centre+growth*(right*(q.x*sizeType.x)+vec3(0.,q.y*sizeType.y,0.));
     if(kind==6.){
      // A drape stays attached to its ledge, even when viewed from above.
      // Bend the strands out of plane and vary their reach independently.
@@ -197,21 +202,21 @@ function foliagePaint(T,U,common){
      float fall=flex*(.81+.19*wave);
      float bow=.057+.104*wave+.087*sin(3.14*flex);
      wp=centre;
-     wp.xz+=growth*(along*(q.x*sizeType.x+motion*sizeType.y)+outwards*sizeType.x*bow);
+     wp.xz+=growth*(along*q.x*sizeType.x+outwards*sizeType.x*bow);
      wp.y+=growth*(.5-fall)*sizeType.y;
     }else if(bay>.5&&plot<.5){
      // From high above, world-up cards turn edge-on. Keep the brush
      // strokes in the view plane, each centred on its own branch tip.
      wp=centre+growth*(vec3(q*sizeType.xy,0.)*mat3(viewMatrix));
-     wp.x+=growth*motion*sizeType.y;
     }else{
      wp.xz-=eye.xz*q.y*sizeType.y*growth*eye.y*.87;
      wp+=vec3(eye.x,0.,eye.z)*sizeType.y*growth*(.068-.163*dot(q,q));
     }
     texCoord=(vec2(mod(kind,4.),1.-floor(kind*.25))+.008+uv*.984)*vec2(.25,.5);
+    wp.xz+=growth*motion*sizeType.y*windFront.xy;
     dist=distance(wp,cameraPosition);
     tint=color;
-    lightness=.022*sin(sizeType.w+clock*.821)+.162*uv.y;
+    lightness=.32*motion+.162*uv.y;
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
    }`,
   fragmentShader:common+paintGLSL+`
@@ -222,12 +227,18 @@ function foliagePaint(T,U,common){
     if(pilotView.z>0.&&hidesPilot(wp,gl_FragCoord.xy))discard;
     vec4 art=texture2D(sprigs,texCoord);
     float aa=clamp(fwidth(art.a)*.62,.06,.34);
-    float coverage=smoothstep(.39-aa,.39+aa,art.a);
-    if(coverage<.035||(bay<.5&&dist>205.))discard;
+    // Compensate for the transparent margin averaging into tiny leaves
+    // in the last mip levels. Retain the open gaps between sprays.
+    float cut=.39;
+    if(bay>.5&&plot<.5&&(kind<4.||kind==7.))
+     cut-=.135*smoothstep(81.,176.,dist);
+    float coverage=smoothstep(cut-aa,cut+aa,art.a);
+    if(bay<.5)coverage*=1.-smoothstep(136.,205.,dist);
+    if(coverage<.003)discard;
 
     // Recover leaf colours at filtered edges of the transparent atlas.
     art.rgb/=max(.57,art.a);
-    float shade=dist<80.?occlusion(wp)*(1.-smoothstep(61.,80.,dist)):0.;
+    float shade=occlusion(wp);
     float value=clamp(art.r+lightness,0.,1.12);
     vec3 deep=vec3(.029,.061,.158)+tint*.202;
     vec3 lit=tint*(.67+.496*value);
@@ -304,6 +315,47 @@ const coppice=[
  ['cedar',1.19,.68,.54,.84,1.19],
  ['cherry',.92,1.07,1.05,1.04,.94]
 ];
+// Street plans predate the railway cuts, road grading and shoreline.
+// Sample the finished ground at planting time, including the root flare.
+// The tunnel surface rises above the track sampled by groundAt. Keep it clear.
+function treeBed(id,x,s,reach){
+ const p=surveyPosition({x,s},id),track=railway.trackside(p.x,p.s);
+ if(track&&(track.tunnel||track.d<6.2+reach))return null;
+ let low=groundAt(p.x,p.s),high=low;
+ for(let i=0;i<8;i++){
+  const a=i*TAU/8,h=groundAt(p.x+reach*cos(a),p.s+reach*sin(a));
+  low=min(low,h);high=max(high,h);
+ }
+ return low>.08&&high-low<max(.8,.6*reach)?low:null;
+}
+// Sweep bark around a spine of [x,y,z,radius] samples once at planting.
+// Transport the same radial axis through each bend so even a horizontal
+// bough has a round section and consecutive sections share their rim.
+function bough(T,b,path,col,n=6){
+ const axis=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(),v=new T.Vector3();
+ const end=path.length-1;
+ b.masonry(9);b.shell(n,end);
+ let prev;
+ for(let j=0;j<=end;j++){
+  axis.fromArray(path[min(j+1,end)]).sub(v.fromArray(path[max(0,j-1)])).normalize();
+  if(!j||abs(side.dot(axis))>.98){
+   if(abs(axis.x)<.8)side.set(1,0,0);else side.set(0,0,1);
+  }
+  side.addScaledVector(axis,-side.dot(axis)).normalize();
+  up.crossVectors(side,axis);
+  const ring=[],r=path[j][3];
+  for(let i=0;i<n;i++){
+   const a=i*TAU/n;
+   ring.push(v.fromArray(path[j]).addScaledVector(side,r*cos(a)).addScaledVector(up,r*sin(a)).toArray());
+  }
+  if(prev)for(let i=0;i<n;i++){
+   const k=(i+1)%n;
+   b.quad(prev[i],ring[i],ring[k],prev[k],col);
+  }
+  prev=ring;
+ }
+ b.masonry(0);
+}
 function woodland(T,light,book,b,seed,alpine=false){
  const stems=[];
  function stem(x,y,z,X,Y,Z,r,R){stems.push(x,y,z,X,Y,Z,r,R)}
@@ -367,6 +419,42 @@ function woodland(T,light,book,b,seed,alpine=false){
   const limbs=near?8:alpine?7:4;
   for(let i=0;i<limbs;i++)r();
  }
+ // Trained street trees. Form the first fork above the fascia, then
+ // spread a vaulted crown along the shops and out over the walking lane.
+ function avenue(x,y,z,clear,span,street,pink=false,rand=r,snow=false){
+  const palette=snow?['#35616a','#578885','#a2c7be','#e1eef3']:
+   pink?['#a54064','#df7283','#ffa39a','#ffd5b5']:['#21545c','#337a60','#72a446','#b0ca58'];
+  const trunk=pink?'#704349':'#684344',radius=clear*.054;
+  const lean=street*.9,heel=[x+lean,y+clear,z];
+  stem(x,y-.44,z,...heel,radius*1.38,radius*.72);
+  // Carry a single leader through the crown. Give every scaffold limb
+  // its own collar along it, leaving the sign and shop approach clear.
+  const leader=(t,w)=>[heel[0]+span*.086*t*sin(z+1.5),heel[1]+span*t,
+   z+span*.105*t*cos(x),radius*w];
+  bough(T,b,[[x,y-.44,z,radius*1.38],[x+.07*lean,y+1.14,z,radius*.97],
+   [x+lean*.51,y+.55*clear,z+.18*sin(z),radius*.86],leader(0,.72),
+   leader(.33,.49),leader(.74,.085)],trunk,9);
+  for(let i=0;i<5;i++){
+   const a=i*2.4+x,u=cos(a)*radius*2,v=sin(a)*radius*2;
+   b.limb(x+u,y-.08,z+v,radius*.55,radius*.33,radius*3,trunk,5,.12*lean-u,-v);
+  }
+  for(let i=0;i<12;i++){
+   const a=i*2.4+z,t=i/12,l=span*(.59-.35*t);
+   // Keep the long lateral branches on the pavement side of a tight verge.
+   const u=l*(.56*street+(.72-.10*abs(street))*cos(a)),v=sin(a)*l;
+   const drop=span*(.42+.51*t+.064*sin(3*a)),w=span*(.69+.36*rand());
+   const fork=leader(.012+.35*t,.45-.22*t),bend=.13*sin(a*1.7);
+   const tip=[heel[0]+u,heel[1]+drop,heel[2]+v,radius*.06];
+   const elbow=(f,h,s)=>[mix(fork[0],tip[0],f)-v*s,mix(fork[1],tip[1],h),
+    mix(fork[2],tip[2],f)+u*s,radius*(.42-.3*f-.11*t)];
+   const mid=elbow(.65,.56+.1*cos(a),bend);
+   bough(T,b,[fork,elbow(.25,.32,.5*bend),mid,tip],trunk,5);
+   const [X,Y,Z]=tip,k=floor(i/3);
+   spray(X,Y,Z,w*1.23,w*.73,palette[k],pink?7:i%2,true,a);
+   spray(X+.12*u,Y+w*.23,Z+.12*v,w,w*.57,palette[min(k+1,3)],pink?7:1);
+   if(i<5)spray(mid[0],mid[1]+.16*span,mid[2],w*.82,w*.57,palette[0],pink?7:0,false,a+1.3);
+  }
+ }
  function tree(x,y,z,h,near=true){
   if(cold)return firTree(x,y,z,h,true,near);
   const pine=(!pink&&!autumn&&r()<(book.landmark==='beacon'?.571:.31));
@@ -375,7 +463,7 @@ function woodland(T,light,book,b,seed,alpine=false){
    stem(x,y-.18,z,x+lean,y+1.79*h,z,h*.057,h*.013);
    b.limb(x,y-.18,z,.057*h,.013*h,h*1.79+.18,bark,6,lean);
    if(pine)spray(x+lean,y+h*1.38,z,h*(.45+r()*.36),h*1.39,tint,3);
-   else spray(x+lean,y+h*1.624,z,h*1.21,h*.916,tint,pink?7:1);
+   else spray(x+lean,y+h*1.461,z,h*1.33,h*1.26,tint,pink?7:1);
    return;
   }
   const angle=r()*TAU;
@@ -395,8 +483,8 @@ function woodland(T,light,book,b,seed,alpine=false){
    for(let k=0;k<8;k++){
     const a=angle+2.4*k,l=h*(.21+.171*r())*(1-.079*k);
     const xx=x+lean+cos(a)*l,zz=z+sin(a)*l;
-    const H=h*(1.527+.051*k+.051*r()),w=h*(.379+.159*r())*1.065;
-    const joint=h*(1.264+.024*k),offset=lean*(joint/h+.035)/1.593;
+    const H=h*(1.15+.101*k+.051*r()),w=h*(.379+.159*r())*1.32;
+    const joint=h*(.87+.087*k),offset=lean*(joint/h+.035)/1.593;
     b.limb(x+offset,y+joint,z,h*.031,h*.01,H-joint,bark,5,xx-x-offset,zz-z);
     spray(xx,y+H,zz,w*1.232,w,pink?boughs[k<3?0:k<6?1:2]:k<4?boughs[0]:tint,pink?7:k%2,false,null,style);
     spray(xx+.19*w*cos(a),y+H+.183*w,zz+.151*w*sin(a),w*.848,w*.591,tint,pink?7:1,false,null,style);
@@ -410,6 +498,7 @@ function woodland(T,light,book,b,seed,alpine=false){
   for(const [name,data,size] of [['position',p,3],['color',colors,3],['sizeType',dims,4]])
    geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(data),size));
   geo.leafStyles=new Uint8Array(styles);
+  geo.streamedPlot=!!alpine;
   if(stems.length)geo.stems=new Float32Array(stems);
   geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));
   geo.setIndex([0,1,2,2,1,3]);geo.instanceCount=p.length/3;
@@ -425,5 +514,5 @@ function woodland(T,light,book,b,seed,alpine=false){
    for(let k=start;k<stems.length;k+=8){transform(stems,k);transform(stems,k+3)}
   };
  }
- return {spray,bush,tree,firTree,flowers,ivy,mesh,grass,plot,stem};
+ return {spray,bush,tree,avenue,firTree,flowers,ivy,mesh,grass,plot,stem};
 }

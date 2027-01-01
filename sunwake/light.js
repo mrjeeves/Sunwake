@@ -84,10 +84,10 @@ function finishLight(T,renderer,U,stageScene){
      float d=end*u*(.31+.69*u);
      vec3 p=first+d*stepS;
      float hit=textureLod(shadowMap0,p.xy,0.).r;
-     float sh=smoothstep(.00014,.00156,p.z-hit);
+     float sh=smoothstep(.00007,.00078,p.z-hit);
      if(shadowMix<1.){
       vec3 old=last+d*stepP;
-      sh=mix(smoothstep(.00014,.00156,old.z-textureLod(shadowMap1,old.xy,0.).r),sh,shadowMix);
+      sh=mix(smoothstep(.00007,.00078,old.z-textureLod(shadowMap1,old.xy,0.).r),sh,shadowMix);
      }
      float w=end*(.31+1.38*u)/float(steps);
      w*=.094*exp(-.094*d)*smoothstep(.2,2.,d);

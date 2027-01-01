@@ -184,7 +184,7 @@ function sweepSlab(p,x,z,Y,u,v,dy,a,b,lo,bottom,hit){
 // a wall. A cliff never lends the plane its height in a single frame.
 function groundContact(chart,x,s,y,dx,ds,dy,hit,survey=false){
  const n=max(1,Math.ceil(hypot(dx,ds)/.064));
- const ground=(x,s)=>max(.49,chart.floorAt(x,s,true,true,survey)+.052);
+ const ground=(x,s)=>max(.49,chart.floorAt(x,s,true,true,survey,y)+.052);
  let last=0,deficit=ground(x,s)-y;
  for(let j=1;j<=n;j++){
   const t=min(j/n,hit.t),X=x+t*dx,S=s+t*ds;
@@ -237,7 +237,37 @@ function sweepStem(p,x,s,y,dx,ds,dy,hit,pad){
  }
  hit.t=t;hit.kind='tree';
 }
+// Clip a swept sphere to each sky garden in its own rotated frame. A
+// contact normal goes back to flight space so the pilot can skim the rock.
+function gardenContact(gardens,x,s,y,dx,ds,dy,hit,pad){
+ if(!gardens)return;
+ for(const garden of gardens){
+  if(!garden)continue;
+  const p=garden.site,A=x-p.x,B=s-p.s,Y=y-p.y;
+  if(abs(A)>19+abs(dx)||abs(B)>19+abs(ds)||Y>abs(dy)||Y< -21-abs(dy))continue;
+  const c=cos(p.angle),n=sin(p.angle);
+  const X=c*A-n*B,Z=-n*A-c*B,u=c*dx-n*ds,v=-n*dx-c*ds;
+  for(const rock of garden.shelves){
+   if(abs(X-rock.x)>rock.r+pad+abs(u)||abs(Z-rock.z)>rock.r+pad+abs(v)||
+      Y>rock.y+rock.r*.04+pad+abs(dy)||Y<rock.y-rock.depth-pad-abs(dy))continue;
+   let enter=-Infinity,leave=min(1,hit.t),face;
+   for(const f of rock.planes){
+    const gap=X*f.a+Y*f.b+Z*f.c-f.end-pad,speed=u*f.a+dy*f.b+v*f.c;
+    if(speed<0){
+     const t=-gap/speed;
+     if(t>enter){enter=t;face=f}
+    }else if(gap>0){leave=-Infinity;break}
+    else if(speed>0)leave=min(leave,-gap/speed);
+    if(enter>leave)break;
+   }
+   if(enter< -1e-7||enter>leave||enter>=hit.t)continue;
+   hit.t=max(0,enter);hit.kind='rock';
+   hit.x=c*face.a-n*face.c;hit.s=-n*face.a-c*face.c;hit.y=face.b;
+  }
+ }
+}
 function airContact(cells,x,s,y,dx,ds,dy,hit){
+ gardenContact(cells?.gardens,x,s,y,dx,ds,dy,hit,wingRadius);
  // Each cell includes a 1.3-unit border. Longer moves may cross cells
  // during a low frame rate or while plotting a tight hairpin.
  const n=max(1,Math.ceil(max(abs(dx),abs(ds))/1.2));

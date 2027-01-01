@@ -37,6 +37,15 @@ function rig(){
   }
   return {points,eligible:companionKeys.filter(companionId),signed:helped(g.bay),paused};
  };
+ window.skim=()=>{
+  const e=g.coast;
+  Object.assign(e,{x:15,s:16,y:1.3,target:1.3,course:0,heading:0,previous:null});
+  e.chart.update(e);
+  for(let i=0;i<65;i++){time+=.016;e.age+=.016;escortStep(e,.016)}
+  const p=e.pals['rescued-turtle'];
+  check(p&&p.y<.2&&seaRoom(e.chart,p.x,p.s,1.5),'Moss should surface in open water');
+  return advancePals('rescued-turtle');
+ };
  window.checkRules=()=>{
   for(const r of waters)check(companionLines[r.who]?.length===(r.id?3:2),r.name);
   check(!companionId('cloud')&&!companionId('splash'),'Visitors are temporary');
@@ -74,7 +83,8 @@ function rig(){
    const advance=()=>page.evaluate(()=>advancePals());
    const {points,eligible}=await page.evaluate(()=>prepare());
    assert.equal(eligible.length,3);
-   assert.equal(Object.keys(points).length,3);
+   assert.equal(Object.keys(points).length,2);
+   assert(!points['rescued-turtle']);
    const point=points.guide;
    if(!touch){
     await page.mouse.move(...point);await page.mouse.down();
@@ -91,7 +101,7 @@ function rig(){
    await button('Send Bee home');
    const away=await advance();
    assert(away.signed&&!away.paused&&!away.points.guide);
-   assert.equal(Object.keys(away.points).length,2);
+   assert.deepEqual(Object.keys(away.points),['rescued-owl']);
    const again=await page.evaluate(()=>prepare(false));
    assert(again.signed&&!again.points.guide&&again.eligible.length===3);
    await page.locator('#break').click();
@@ -102,8 +112,8 @@ function rig(){
    await button('Send Oona home');
    await button('Keep flying');
    const back=await advance();
-   assert(back.points.guide&&!back.points['rescued-owl']&&back.points['rescued-turtle']);
-   await tap((await page.evaluate(()=>advancePals('rescued-turtle'))).points['rescued-turtle']);
+   assert(back.points.guide&&!back.points['rescued-owl']&&!back.points['rescued-turtle']);
+   await tap((await page.evaluate(()=>skim())).points['rescued-turtle']);
    assert.equal(await page.textContent('#heading'),'Moss');
    await page.locator('#panel .primary').click();
    if(!touch)await page.evaluate(()=>checkRules());

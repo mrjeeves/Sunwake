@@ -24,24 +24,23 @@ function ridgeForest(T,sky,scene){
     // Stagger the outer edge by world root, independent of which tile
     // or camera angle first brought this tree into view.
     float rank=fract(dot(stand.xz,vec2(.754878,.56984)));
-    float entry=(ridgeEnd-24.*rank-d)/88.;
+    float entry=(ridgeEnd-24.*rank-d)/min(128.,ridgeEnd-204.);
     // If a cold start or a warp outruns streaming, ease each root in
     // once. Looking away and back must never restart that transition.
-    float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
+    float ready=smoothstep(0.,2.,forestTime-plantedAt-.29*rank);
     float veil=smoothstep(0.,1.,entry)*ready;
-    opacity=smoothstep(94.,161.,range+apron+14.*(rank-.5))*veil;
+    opacity=smoothstep(70.,164.,range+apron+14.*(rank-.5))*veil;
     if(opacity<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     float kind=mod(floor(hue.w),8.),fir=1.-step(.5,abs(3.-kind));
-    // Only the outer horizon changes size. Finish the last fifth of the
-    // growth before the tree reaches full opacity.
+    // Only the outer horizon changes size. Use the same eased weight
+    // for spread and coverage, including when a plot loads late.
     // Grow the silhouette inside a fixed footprint. Moving the edges of
     // the quad itself used to switch whole rows of texels on at once.
-    // stand.w is the original crown envelope. The new height lives in
-    // the bole, not the width or the atlas painting of the leaves.
-    float h=stand.w*1.94,growth=mix(.8,1.,smoothstep(.08,.78,entry));
+    // Extend the ridge painting down the stem to match the deeper forks.
+    float h=stand.w*1.94,growth=mix(.78,1.,veil);
     vec2 right=normalize(vec2(-look.z,look.x)+.0001);
     float wide=.44+fract(hue.w);
-    // Extend only the stem below the root into the lowered coarse terrain.
+    // Bury the stem at steep banks. Both terrain scales now share the root.
     // The crown keeps the same world height across the ground handoff.
     float stem=1.35*(1.-position.y);
     hub.y-=stem;
@@ -50,7 +49,7 @@ function ridgeForest(T,sky,scene){
     hub.xz+=look.xz*look.y*position.y*h*.84;
     // Grow from the crown centre. Raising a whole crown with the trunk
     // would slide tall silhouettes through several pixels during the fade.
-    float crown=mix(.96,1.32,fir);
+    float crown=mix(1.27,1.32,fir);
     uvTree=vec2(position.x,(position.y-stem/h-1.)*1.94/crown+.5)/growth+vec2(0.,.5);
     st=vec2((mod(kind,4.)+.5+uvTree.x*.968)*.25,.51+uvTree.y*.48-.5*step(4.,kind));
     sun=pow(max(0.,dot(look,sunDir)),8.);
@@ -115,7 +114,7 @@ function ridgeForest(T,sky,scene){
   const fir=form==='cedar',kind=fir?3:form==='cherry'?7:ds>.41?1:0;
   const [arm,spread,tall]=treeHabits[form];
   const height=H*(shape==='fir'?1.06:shape==='sapling'?.87+.46*spread*tall:1+.32*spread*tall);
-  const width=shape==='fir'?.64:clamp((1.74*arm+spread*.96)*H/height,.58,1.29);
+  const width=shape==='fir'?.64:clamp((1.85*arm+spread*1.09)*H/height,.61,1.28);
   const inks=shape==='fir'&&id!==2&&id!==9?firPaint:colours[id][form];
   // Eight age bands above the three atlas bits. Leave the fractional
   // width untouched so the two passes always agree on the crown edge.
@@ -240,8 +239,8 @@ function ridgeForest(T,sky,scene){
      vec2 delta=stand.xz-forestGrid.xy;
      shed=.09+.53*floor(hue.w*.125)/7.;
      float rank=fract(dot(stand.xz,vec2(.754878,.56984)));
-     float ready=smoothstep(0.,.78,forestTime-plantedAt-.29*rank);
-     weight=ready*smoothstep(0.,88.,ridgeEnd-24.*rank-length(delta));
+     float ready=smoothstep(0.,2.,forestTime-plantedAt-.29*rank);
+     weight=ready*smoothstep(0.,min(128.,ridgeEnd-204.),ridgeEnd-24.*rank-length(delta));
      float radius=max(.68,stand.w*(.44+fract(hue.w))*.64);
      uvShade=vec2(position.x,position.y-.5)*2.;
      vec2 p=uvShade*radius;
@@ -277,7 +276,7 @@ function ridgeForest(T,sky,scene){
   renderer.render(stage,lens);
   renderer.setClearColor(clear,alpha);renderer.setRenderTarget(old);
  }
- return {plant,seed,gather,flush,ridgeEnd,cast};
+ return {plant,seed,gather,flush,ridgeEnd,cast,forestTime};
 }
 
 // Static wood uses one indexed mesh per terrain tile. Keeping actual
@@ -327,6 +326,7 @@ function heartwood(T,sky){
  const material=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:sky.U,
   vertexShader:sky.common+`
    uniform vec2 chartOffset;
+   uniform float canopyWeight;
    attribute float rootWet,branchTier;
    varying float damp,opacity;
    varying vec3 wp,bark,N,grainPoint;
@@ -334,8 +334,13 @@ function heartwood(T,sky){
     wp=(modelMatrix*vec4(position,1.)).xyz;
     float reach=distance(wp.xz,cameraPosition.xz);
     grainPoint=wp+vec3(chartOffset.x,0.,chartOffset.y);
-    float end=branchTier>1.5?${twigEnd}.:branchTier>.5?${branchEnd}.:174.;
-    opacity=1.-smoothstep(branchTier>.5?.48*end:128.,end,reach);
+    float tier=mod(branchTier,4.);
+    float end=tier>1.5?${twigEnd}.:tier>.5?${branchEnd}.:174.;
+    opacity=1.-smoothstep(tier>.5?.48*end:128.,end,reach);
+    // Fill out the fine wood without shortening a fork away from its leaves.
+    float radius=floor(branchTier*.25)/128.;
+    wp-=normal*radius*.77*(1.-opacity)*(1.-opacity);
+    opacity*=canopyWeight;
     N=normal;
     bark=color;damp=rootWet;
     // The negative half of the moisture byte is reserved for fallen
@@ -359,7 +364,7 @@ function heartwood(T,sky){
     float d=length(eye);
     eye/=max(.001,d);
     float light=.49+.51*dot(sunDir,normal);
-    float shade=d<80.?occlusion(wp+normal*.042)*(1.-smoothstep(61.,80.,d)):0.;
+    float shade=occlusion(wp+normal*.042);
     float sun=(1.-shade)*smoothstep(.17,.91,light);
     vec3 col=barkPaint(bark,grainPoint,normal,light,damp,d);
     col=col*mix(vec3(.56,.6,.62),vec3(1.19,.95,.76),sun)+vec3(.043,.052,.094);
@@ -388,6 +393,9 @@ function branchWood(T,material){
   const ax=dx/length,ay=h/length,az=dz/length;
   const tilt=ay<.81,inv=1/max(.001,1+ay);
   const grain=broken===3?-1-8*(round(30*atan2(dz,dx)/TAU)+15)%120-round(7*wet):0;
+  // Two bits of tier, six of radius. Leave trunks and snapped wood fixed.
+  const scale=tier&&!broken?128:0;
+  const foot=tier+4*min(63,round(r*scale)),top=tier+4*min(63,round(tip*scale));
   for(let k=0;k<count;k++){
    const [u,v]=rim[k],lean=u*ax+v*az;
    const U=tilt?u-ax*lean*inv:u,V=tilt?v-az*lean*inv:v,W=tilt?-lean:0;
@@ -411,7 +419,7 @@ function branchWood(T,material){
    if(frost&&W>.14)tint.push(182,210,237,203,221,255);
    else tint.push(red,green,blue,red,green,blue);
    damp.push(grain||round(wet*127),grain||round(wet*(broken?106:39)));
-   level.push(tier,tier);
+   level.push(foot,top);
   }
   // Seal snapped ends with a dark rim, pale sapwood and recessed heart.
   // These faces share the bark buffer and leave with the fine branches.
@@ -534,21 +542,23 @@ function treeForm(id,y,seed,habitat,hero){
 }
 function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,aisle=null,damp=null,age=hero?1:.5){
  const r=random(56871+floor(seed*810515)),phase=TAU*r();
- const form=typeof habitat==='string'?habitat:treeForm(id,y,seed,habitat,hero),style=leavesByName[form];
+ const orchard=habitat==='fig';
+ const form=orchard?'oak':typeof habitat==='string'?habitat:treeForm(id,y,seed,habitat,hero),style=leavesByName[form];
  const [reach,spread,tall,level,taper,sweep,girth]=treeHabits[form];
  const pale=form==='birch',spire=pale||form==='poplar',pine=form==='cedar',weeping=form==='willow';
  const cherry=form==='cherry';
  const spray=(x,y,z,w,h,col,kind=1)=>grove.spray(x,y,z,w,h,col,cherry?7:kind,false,null,style);
  const tones=crownInks(id,form);
  const bark=pale?'#dcccb4':weeping?'#574346':cherry?'#673947':pine?'#704542':r()>.52?'#704244':'#533946';
- // Keep the planted footprint and the crown's depth. Spend the extra
- // height below the fork, leaving the lower roots on the bank.
- const lift=H*(1+.29*spread*tall);
+ // Keep the skyline, but let the lower limbs take up more of the height.
+ // Flat-topped acacias keep their distinctive umbrella profile.
+ const lift=H*(orchard?.38:1+.29*spread*tall);
+ const depth=orchard?0:form==='acacia'?.19:spire?.48:hero?.33:.36+.12*age;
  const width=girth*H*(.99+.39*r())*(hero?1:.81+.39*age);
  const bend=(spire?.07:pine?.19:id===4?.32:.14)*H,turn=.55+r()*.84;
  const trunk=(t)=>{
   const swing=bend*(sin(4.8*t+turn)-sin(turn))*.35;
-  return [x+t*bend*(inward+.48*cos(phase))+swing,y+t*H+lift*min(1,t/.57),z+t*bend*.79*sin(phase)-.64*swing];
+  return [x+t*bend*(inward+.48*cos(phase))+swing,y+t*H+lift*min(1,t/(.57+.62*depth)),z+t*bend*.79*sin(phase)-.64*swing];
  };
  const moisture=damp??(id===4?0:id===3||id===8||id===5?1:.79);
  const twig=(u,v,a,c,N=4,col=bark)=>b.limb(...u,a,c,v[1]-u[1],col,N,v[0]-u[0],v[2]-u[2],moisture*clamp(1-(u[1]-y)*.46));
@@ -611,10 +621,10 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
  // Old side branches dip under the crown before turning back up.
  // Short curtains of leaves hang from the outer, low forks.
  if(hero){
-  const angle=phase*5.31;
+  const angle=phase*5.31,fan=orchard?H*.19:clamp(H*.154,1,2.65);
   for(let k=0;k<3;k++){
    const t=.246+.082*k+.06*sin(phase),joint=trunk(t),a=angle+2.4*k;
-   const reach=H*(.169+.077*cos(a)),dz=sin(a)*reach;
+   const reach=H*(orchard?.335+.062*cos(a):.169+.077*cos(a)),dz=sin(a)*reach;
    let dx=cos(a)*reach;
    if(aisle&&dx*inward>0)dx*=clamp((abs(joint[0]-aisle.x)-2.28)/max(.1,abs(dx)),.19,1);
    const elbow=[joint[0]+.379*dx,joint[1]+.11*H,joint[2]+.47*dz];
@@ -628,10 +638,10 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
    twig(wrist,tip,width*.23,width*.126,6);
    const sprig=[wrist[0]+.194*dz,wrist[1]+.044*H,wrist[2]-.216*dx];
    twig(wrist,sprig,width*.127,.023,4);
-   spray(...sprig,1.58,.92,tones[1]);
+   spray(...sprig,1.58*fan,.92*fan,tones[1]);
    twig(tip,split,width*.138,.019,5);
-   spray(...split,2.89,1.37,tones[1]);
-   spray(...tip,2.36,1.32,tones[0]);
+   spray(...split,2.89*fan,1.37*fan,tones[1]);
+   spray(...tip,2.36*fan,1.32*fan,tones[0]);
    if(cos(a)*inward<.08&&!spire&&id!==4){
     grove.spray(tip[0],tip[1]-.69,tip[2],1.41,1.84,tones[1],6);
    }
@@ -648,9 +658,10 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
   const p=trunk(joint),hub=trunk(height);
   const reachK=reach*(1-taper*t)*(.75+.48*r())*H*1.065;
   const X=reachK*cos(a)+sweep*t*H,Z=reachK*sin(a),h=H*(height+.065*(r()-.5));
-  const end=[hub[0]+X,y+h+lift,hub[2]+Z];
-  const d=H*spread*(.88+.31*r())*(1-.43*taper*t)*(hero?.84:1.065);
-  if(aisle)arch(end,d*.41,d*tall*.39);
+  const end=[hub[0]+X,y+h+lift-H*depth*(1-t),hub[2]+Z];
+  const d=H*spread*(.88+.31*r())*(1-.43*taper*t)*(hero?.84:1.065)*(1+depth*(spire?.54:.27));
+  const fanHeight=d*tall*(1+depth*(spire?.31:.51));
+  if(aisle)arch(end,d*.45,fanHeight*.46);
   const elbow=[mix(p[0],end[0],.53)+Z*.2,mix(p[1],end[1],pine?.83:.44),mix(p[2],end[2],.53)-X*.18];
   if(hero){
    twig(p,elbow,width*.52,width*.327,5);
@@ -659,7 +670,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
     const fork=[elbow[0]+.83*Z,elbow[1]+H*.094,elbow[2]-.83*X];
     arch(fork,H*.16,H*.09);
     twig(elbow,fork,width*.24,width*.066,4);
-    spray(...fork,H*.408,H*.239,tones[1]);
+    spray(...fork,H*.498,H*.343,tones[1]);
    }
   }else if(j===0||j===2&&H>6||weeping&&H>6){
    // Long outside arms crook upwards from a shaded elbow. The lower
@@ -669,7 +680,7 @@ function wildTree(b,grove,id,x,y,z,H,seed,habitat,hero=false,inward=0,soil=null,
    if(!j&&H>4.5)spray(...elbow,d*.6,d*tall*.53,tones[0]);
   }else twig(p,end,width*.51,width*.071,4);
   const shade=tones[t<.15+.2*age?0:t<.63+.17*age?1:2];
-  spray(...end,d,tall*d,shade,j%2);
+  spray(...end,d,fanHeight,shade,j%2);
   if(weeping&&j<(hero?8:3)){
    const fall=min(H*(id===3?.67:.48),(end[1]-y)*.86)*(.74+.37*r());
    grove.spray(end[0]+.26*X,end[1]-fall*.41,end[2]+.26*Z,d*.57,fall,shade,6,false,a);

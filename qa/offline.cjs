@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
-  for(const file of ['Sunwake.html','sunwake/index.html']){
+  for(const file of process.argv.length>2?process.argv.slice(2):['Sunwake.html','sunwake/index.html']){
    const errors=[];
    const page=await browser.newPage({offline:true});
    page.on('pageerror',e=>errors.push(e.message));

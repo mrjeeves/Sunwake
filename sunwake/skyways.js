@@ -304,9 +304,37 @@ function wingWatch(e,dt){
  if(last<1.45&&e.alongside>=1.45)coastMoment(6);
 }
 
-// Friends steer toward a spot beside the glider's *travel*, with their own
-// inertia. Turning in place, moving the camera, or redrawing a frame cannot
-// drag them through the world. Their simulated poses survive a route detour.
+// Follow the ground under the paws, never a spring aimed at the plane.
+// Stop at the last foothold when the player leaves a trail or outflies us.
+function walkBeside(e,dt,id,key){
+ const checks=e.habitatChecks??={},v=g.bay,zone=v.region.id;
+ const a=e.course,x=e.x+1.84*cos(a),s=e.s-1.84*sin(a);
+ let p=e.pals[key];
+ if(!p&&e.age<(checks[key]||0))return;
+ const dx=p?x-p.x:0,ds=p?s-p.s:0,d=hypot(dx,ds);
+ const step=min(1-exp(-7*dt),dt*9/max(.001,d));
+ const X=p?p.x+step*dx:x,S=p?p.s+step*ds:s;
+ const h=localGround(zone,X,S);
+ const safe=d<7&&h>.15&&e.y>=h-.1&&e.y<h+6&&(!p||abs(h-p.floor)<.06+d*step*.6)&&
+  !e.coach&&!shopAt(v,{x:X,s:S,y:h+.48})&&e.chart.floorAt(X,S,true,true)<h+.42;
+ if(!p){
+  checks[key]=e.age+.32;
+  if(!safe)return;
+  p=e.pals[key]={id,key,x:X,s:S,heading:a,floor:h,bank:0,pitch:0,level:0,stride:0};
+ }
+ if(safe){
+  p.x=X;p.s=S;p.floor=h;p.stride+=d*step*6;
+  const turn=(d>.15?atan2(dx,ds):a)-p.heading;
+  p.heading+=atan2(sin(turn),cos(turn))*(1-exp(-7*dt));
+ }
+ p.level=clamp(p.level+dt*(safe?2.4:-3.2));
+ if(!p.level){delete e.pals[key];return}
+ p.size=.54*smooth(p.level);p.joy=g.joy;p.glance=-.14;
+ p.y=p.floor+footHeight(p.size,p.joy);
+ p.pace=safe?clamp(d*step/max(.001,dt)*.42):0;
+}
+// Friends follow the direction of travel. Turning the camera in place
+// must not drag them through the world.
 function escortStep(e,dt){
  const speed=e.speed/(g.bay?chartMetres:1);
  const l=g.level,prev=e.previous||e,dx=e.x-prev.x,ds=e.s-prev.s;
@@ -356,7 +384,8 @@ function escortStep(e,dt){
    if(pals[key])delete pals[key];
    continue;
   }
-  if(id==='pip')swimBeside(e,dt);
+  if(id==='pip'||g.bay&&swimmer(id))swimBeside(e,dt,id,key);
+  else if(g.bay&&onFoot(id))walkBeside(e,dt,id,key);
   else if(key==='guide')follow(id,key,1.98,.18,.448,true);
   else if(id==='owl')follow(id,key,-1.98,.41,.356);
   else follow(id,key,-1.24,-.49,.329);

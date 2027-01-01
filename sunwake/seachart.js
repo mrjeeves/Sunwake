@@ -107,7 +107,7 @@ function bayDraw(a,e){
  skipBeat.hidden=!v.beat;
  updateStreetSign(v,e,a.closeUp);
  if(a.closeUp){hideRideAction();closeUpHud(v,e);return}
- const shower=max(v.front?.rain||0,ramp(.12,.28,g.gale)*g.gale);
+ const shower=v.front?.rain||0;
  if(shower>.001)rain(a,shower*.62);
  if(abs(g.wind)>.04)windTrails(a);
  slipstream(a);effects(a);
@@ -499,6 +499,22 @@ function waterfallView(source,chart){
  const X=x-c*distance*d,S=s+n*distance*d;
  return {x:X,s:S,y:max(y,chart.floorAt(X,S,false,true,true)+1.4),heading};
 }
+// Pick an approach outside shops, within conversation range and with a
+// clear sightline. This also keeps the conversation camera off the hillside.
+function meetingEntry(v,p,chart){
+ let best,cost=Infinity;
+ for(const turn of [0,1,-1,2,-2,3,-3,4]){
+  const heading=p.angle+turn*PI/4,u=sin(heading),w=cos(heading);
+  const x=p.x-4.6*u,s=p.s-4.6*w;
+  const y=max(p.y,1.22,chart.floorAt(x,s,true,true,true)+.84);
+  const entry={x,s,y,heading};
+  let score=y-p.y+.18*abs(turn)+(shopAt(v,entry)?50:0);
+  for(let d=1;d<4.6;d++)score+=max(0,chart.floorAt(p.x-u*d,p.s-w*d,true,true,true)+.4-mix(p.y,y,d/4.6));
+  if(score<cost){cost=score;best=entry}
+  if(cost<.01)break;
+ }
+ return best;
+}
 $('#nearby').onclick=()=>{
  const v=g.bay,e=g.coast,site=v.choice,p=bayPoint(v,site);
  const vista=site.kind==='vista';
@@ -514,8 +530,7 @@ $('#nearby').onclick=()=>{
  if(site.folio!=null)return startApproach(site,scenicEntry(site));
  if(visitTarget(v,site)){
   if(atGiver(v,e,site)){closeBayMap();talk(site);return}
-  const back=site.inn?5.43:4.7,side=site.inn?3.19:0;
-  startApproach(site,{x:p.x-back*sin(p.angle)+side*cos(p.angle),s:p.s-back*cos(p.angle)-side*sin(p.angle),y:p.y,heading:p.angle});return;
+  startApproach(site,meetingEntry(v,p,e.chart));return;
  }
  if(site.id==='express')return interceptTrain();
  if(site.roost!=null){

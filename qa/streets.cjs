@@ -90,7 +90,16 @@ function audit(){
  }
  function checkPorch(id,t,lot,mask){
   const tag=t.name+' plot '+t.lots.indexOf(lot),quads=[];
-  pavePorch({inlay(...q){quads.push(q)},quad(){},masonry(){}},lot,t.ground,'');
+  const caps=[];
+  pavePorch({inlay(...q){quads.push(q)},quad(){},masonry(){},block(kind,...p){
+   check(kind===89,'Unfinished handrail cap '+tag);
+   caps.push(p);
+  }},lot,t.ground,'','');
+  check(caps.length===(lot.y?4:0),'Missing or misplaced handrails '+tag);
+  for(let i=0;i<caps.length;i+=2){
+   const [x,y,z]=caps[i],[X,Y,Z]=caps[i+1];
+   check(abs(hypot(X-x,Z-z)-1.8)<.001&&y===Y&&y>t.ground+.85,'Blocked stair '+tag);
+  }
   const up=(a,b,c)=>(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
   const [left,,,right]=quads[0];
   for(const [x,,z] of [left,right]){

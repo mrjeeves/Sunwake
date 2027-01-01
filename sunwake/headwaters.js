@@ -222,7 +222,7 @@ function islandSpring(T,sky,coast,i,isle,current,spray){
  springWater(T,group,{width,h:height,length:2.1,seed,mark:marsh?'w':i%2?'f':''},rand,current,spray,6);
 }
 function springWater(T,group,p,r,current,spray,steps){
- const verts=[],uv=[],index=[],dots=[],seed=[],W=p.width,L=p.length;
+ const verts=[],uv=[],head=[],index=[],dots=[],seed=[],W=p.width,L=p.length;
  const spring=L<3,fallSteps=spring?12:34;
  // Converge the upstream ribbons just before the lip, keeping the same
  // continuous UV strips. Spray follows their individual landing points.
@@ -253,6 +253,7 @@ function springWater(T,group,p,r,current,spray,steps){
     const y=brookY(p,x)*(1-t*t)+.073*sin(4*k+z+i*.52)-.13*t*t;
     verts.push(x-down+drift*t+.067*k,y,z+.27*t*sin(k*13+t*6));
     uv.push(k*2+(side<0?0:1),phase);
+    head.push((i+steps)/steps*(spring?1.4:min(6,L*.32))*(1+.25*sin(k*3.7)));
    }
    if(i>-steps)index.push(j-2,j-1,j,j-1,j+1,j);
   }
@@ -264,6 +265,7 @@ function springWater(T,group,p,r,current,spray,steps){
  }
  const water=new T.BufferGeometry(),cloud=new T.BufferGeometry();
  water.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ water.setAttribute('head',new T.Float32BufferAttribute(head,1));
  water.setAttribute('uv',new T.Float32BufferAttribute(uv,2));water.setIndex(index);
  cloud.setAttribute('position',new T.Float32BufferAttribute(dots,3));
  cloud.setAttribute('seed',new T.Float32BufferAttribute(seed,3));

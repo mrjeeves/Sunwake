@@ -187,21 +187,31 @@ const canopyOverlap=phonePlants?8:14;
 const twigEnd=phonePlants?30:39,branchEnd=phonePlants?54:68;
 const crownRange=(kind,size)=>kind===4||kind===5?148:min(148,(kind===6?56:81)+size*20)+canopyOverlap;
 // Keep full detail at the same distance and taper individual tips longer.
-const treeReach=phonePlants?2.42:2.55;
+const treeReach=phonePlants?4:4.25;
+// Rounded sprays are also used to build large street and landmark trees.
+// Only compact bushes should finish the transition in the short grass band.
+const detailReach=(shrub,span)=>shrub?mix(2.45,treeReach,ramp(1.65,3.75,span)):treeReach;
+const leafFade=`
+ // Fixed geometry. Stagger the opacity by spray while preserving both
+ // endpoints, including when reversing or pausing during a transition.
+ float sprayOpacity(float weight,float phase){
+  return weight+.72*(fract(phase)-.5)*weight*(1.-weight);
+ }
+`;
 // A large branch can still span forty pixels over the next hill. Keep
 // its supporting sprays until then, without sending the twigs, individual
 // leaves or flowers that far. Small plants still follow the grass.
 function crownSupport(body,dist2,span,rank,shrub){
  if(body===1||span<.78)return body;
  const range=min(shrub?74:116,(shrub?34:39)+span*16)*(phonePlants?.76:1)*(.88+.12*rank);
- const end=shrub?range:1.23*range;
+ const end=min(crownRange(0,span),(shrub?1.29:1.48)*range);
  if(dist2>=end*end)return body;
  return max(body,ramp(end,.69*range,sqrt(dist2)));
 }
 const crownBlend=`
  float paintedShare(float k,float span,float depth){
   float reach=min(148.,(k==6.?56.:81.)+span*20.);
-  return smoothstep((k==6.?.81:.62)*reach,reach+${canopyOverlap}.,depth);
+  return smoothstep((k==6.?.58:.43)*reach,reach+${canopyOverlap}.,depth);
  }
 `;
 
@@ -210,8 +220,11 @@ const crownBlend=`
 // retained at all 3D ranges. The fine spray fades in gradually on approach.
 function branchForm(T,type){
  const p=[],brush=[],faces=[],r=random(519+type*533),fine=type===1||type===3;
+ // One phase per spray, shared by all its vertices, including buds.
+ const phases=[];
+ let timing=0;
  const point=(x,y,z,u,v,key,tip)=>{
-  p.push(x,y,z);brush.push(u,v,key,tip);return p.length/3-1;
+  p.push(x,y,z);brush.push(u,v,key,tip);phases.push(timing);return p.length/3-1;
  };
  function limb(x,y,z,a,length,rise,curl,width,roll,key,segments=2){
   const X=cos(a),Z=sin(a),tx=-Z*cos(roll),tz=X*cos(roll),ty=sin(roll);
@@ -238,6 +251,7 @@ function branchForm(T,type){
    const t=(j+.21+.36*r())/count;
    const a=j*2.399+.48*r()+(veil?3.85:detail?1.7:0),dx=cos(a),dz=sin(a);
    const y=shrub?-.425:-.093;
+   if(veil||detail)timing=(j+.5)/count;
    const reach=(shrub?.51:.62)*(1-.57*t*t)*(.87+.24*r());
    const rise=(shrub?.51+.422*t:-.115+.859*t)+.127*(r()-.5);
    const width=(shrub?.282:.369)*(.83+.28*r())*(1-.18*t)*(veil?1.22:1)*(phonePlants?1.28:1);
@@ -279,9 +293,11 @@ function branchForm(T,type){
     // The last few leaves break out of the painted branch. Two folded
     // shoulders roll away from a ridge so they read in profile too.
     for(const side of (coarse?[1]:[-1,1])){
-     const start=pointAt(side===1?.79:.65,.24*side);
+     // Root the small leaves near the opaque centre of the spray.
+     // The transparent gaps around its margins can leave large tips adrift.
+     const start=pointAt(side===1?.68:.54,.075*side);
      const angle=a+side*(.46+.56*r()),X=cos(angle),Z=sin(angle);
-     const L=.125+.086*r(),w=.46*L,H=.026+.067*r();
+     const L=.071+.059*r(),w=.37*L,H=.016+.046*r();
      const leaf=(u,t,lift)=>point(start[0]+X*t*L-Z*u*w,start[1]+H*t+w*lift,
       start[2]+Z*t*L+X*u*w,u,t,7,t);
      const b=leaf(0,0,0),l=leaf(-1,.42,.13),m=leaf(0,.5,.46),q=leaf(1,.53,.03);
@@ -299,6 +315,7 @@ function branchForm(T,type){
   const count=plantCount(type===14?8:fine?14:13);
   for(let j=0;j<count;j++){
    const t=(j+.43)/count,a=j*2.399+.4*r()+(type===14?1.39:0),h=.47-.616*t;
+   if(fine||type===14)timing=t;
    const L=(.076+.457*t)*(.84+.27*r());
    limb(0,h,0,a,L,-.038-t*.17,.037+r()*.075,L*(fine?.59:.85)*(phonePlants?1.24:1),
         (r()-.5)*1.12,1,fine||type===14?2:1);
@@ -325,10 +342,12 @@ function branchForm(T,type){
    }
    if(!phonePlants||j===0||j===3){
     const t=.132+.43*r(),[x,y,z]=pt(t,0);
+    timing=(j+.5)/4;
     const d=j%2?-1:1,l=.078+.053*r(),tilt=.032+.041*r();
     const edge=(f,v,fold)=>point(x+f*d*l+v*.047,y-f*tilt+v*.034*d,z+f*l*.63+fold,v,f,7,t+f*.08);
     const a=edge(0,0,0),b=edge(.38,1,0),m=edge(.41,0,.037),c=edge(.38,-1,0),e=edge(1,0,-.022);
     faces.push(a,b,m,b,e,m,a,m,c,m,e,c);
+    timing=0;
    }
   }
  }else if(type===5){
@@ -339,13 +358,17 @@ function branchForm(T,type){
    limb(0,-.36,0,a,.49-.26*t,.27+t*.53,.14,.11+r()*.089,(r()-.5)*1.35,0,3);
   }
  }else if(type===10){
-  // Sorrel, hosta and canyon rosettes. Two rows of bent leaves, each
-  // one creased down its centre. Growth habit comes from the root.
-  for(let i=0;i<plantCount(10);i++){
+  // A loose fan of dock leaves. Low blades bow out while young ones
+  // still point up. Vary their lengths and curl around the midrib.
+  for(let i=0;i<plantCount(8);i++){
    const a=i*2.4+.36*r(),x=cos(a),z=sin(a);
-   const h=.17+.62*r(),len=(1-.62*h)*(.47+.31*r()),w=(.118+.127*r())*(phonePlants?1.19:1);
-   const tip=(t,d,fold)=>point(t*len*x-d*w*z,h*t+fold,t*len*z+d*w*x,d,t,7,t);
-   const k=tip(0,0,0),l=tip(.46,1,.13),m=tip(.51,0,.2),q=tip(.54,-1,.11),end=tip(1,0,-.018);
+   const h=.19+.56*r(),len=(1-.62*h)*(.54+.38*r()),w=(.072+.092*r())*(phonePlants?1.19:1);
+   const bend=(r()-.5)*.36;
+   const tip=(t,d,fold)=>{
+    const lead=t*len,side=d*w+bend*t*t;
+    return point(lead*x-side*z,h*t+fold,lead*z+side*x,d,t,7,t);
+   };
+   const k=tip(0,0,0),l=tip(.38,1,.103),m=tip(.46,0,.153),q=tip(.49,-1,.09),end=tip(1,0,-.085*len);
    faces.push(k,l,m,m,l,end,k,m,q,m,end,q);
   }
  }else if(type===7){
@@ -400,6 +423,7 @@ function branchForm(T,type){
  const geo=new T.InstancedBufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
  geo.setAttribute('brush',new T.Float32BufferAttribute(brush,4));
+ geo.setAttribute('leafPhase',new T.Float32BufferAttribute(phases,1));
  geo.setIndex(faces);
  return geo;
 }

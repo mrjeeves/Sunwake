@@ -13,6 +13,7 @@ function roadsideLot(T,sky,id,i){
  const [X,S,Y,a,kind]=postRoads[id].lots[i],seed=addressSeed(id,830,i),r=random(seed);
  const group=new T.Group(),b=facets(T,true),lit=facets(T),trees=woodland(T,sky,waters[id].book,b,seed);
  const estate=kind==='estate',shop=kind==='shop',snow=id===9||id===2;
+ b.expose(siteWear(id,seed,Y<1),.52);
  const wood='#5b3840',oak='#784038',gold='#ffbd52',linen='#ffefc0',stone='#766070';
  const tile=['#27596b','#ac493a','#427362','#a24653','#59497c'][(i+id)%5];
  const wall=['#ffdfae','#ffefd0','#f1c498','#ffdbb3','#e7dad4'][(3*i+id)%5];
@@ -20,7 +21,7 @@ function roadsideLot(T,sky,id,i){
  const A=estate?8.2:shop?6.85:5.3+.89*r(),B=estate?6.54:4.68+.53*r();
  // Allow a full nameboard below the balcony without lowering the flight lane.
  const H=estate?6.64:shop?6.38:5.36,rows=estate?2:shop||r()>.53?1:0;
- const box=(...args)=>b.box(...args),beam=(p,q,w,c=wood)=>timber(b,p,q,w,c);
+ const beam=(p,q,w,c=wood)=>timber(b,p,q,w,c);
  group.position.set(X,Y,-S);group.rotation.y=a;
  const shell=flightShell(id,'lane'+i,X,S,Y,-a);
  const panel=shell?.panels();
@@ -46,18 +47,19 @@ function roadsideLot(T,sky,id,i){
     for(let k=0;k<3;k++){
      const a=span[k],c=span[k+1],tex=t=>.5+t/(2*span[3]);
      b.inlay(p(a,.18),p(c,.18),q(c,.18),q(a,.18),(id+i)%2?10:14,tex(a),u,tex(c),v,snow?'#e2e4fe':'#ffffff');
-     b.quad(p(a),q(a),q(c),p(c),wood);
+     b.masonry(19);b.quad(p(a),q(a),q(c),p(c),wood);
      if(j===courses-1){
       b.quad(q(a),q(a,.18),q(c,.18),q(c),wood);
       beam(q(a,.092),q(c,.092),.24,tile);
      }
+     b.masonry(0);
     }
     for(const side of [-1,1]){
      const t=B*side;
      if(j<courses-1){
       b.masonry(11);
       b.quad([x+d*u*w,y,z+t],[x+d*v*w,y,z+t],q(t),p(t),wall);
-      b.masonry(0);
+      b.masonry(19);
       beam(p(t,.01),q(t,.01),.173,oak);
      }else if(side===1){
       b.masonry(11);
@@ -68,11 +70,15 @@ function roadsideLot(T,sky,id,i){
       const a=f(side*span[3],h+.08);a[2]+=dz;return a;
      });
      const l=verge(p),m=verge(q);
+     b.masonry(19);
      for(let k=0;k<4;k++)b.quad(l[k],l[(k+1)%4],m[(k+1)%4],m[k],tile);
      if(j===courses-1)b.quad(...m,tile);
+     b.masonry(0);
     }
    }
+   b.masonry(94);
    beam([x,y,z+B*d],[x,y+R,z+B*d],.27,wood);
+   b.masonry(19);
    for(const side of [-1,1])beam([x+side*A*.57,y,z+B*d],[x+side*.103,y+R*.74,z+B*d],.16,oak);
    if(A>4){
     // Paired fanlights share the king post and rest on the tie beam.
@@ -84,14 +90,15 @@ function roadsideLot(T,sky,id,i){
      if(k%2===0&&k>0&&k!==6)beam(fan(k,0,.14),fan(k,1,.14),.052);
     }
     beam(fan(0,1.14,.12),fan(12,1.14,.12),.16);
-    b.stone(...fan(0,0,.225),.126,.256,gold,8);
+    b.masonry(89);b.stone(...fan(0,0,.225),.126,.256,gold,8);
    }
+   b.masonry(0);
   }
-  box(x-.02,y+R+.06,z,.44,.38,2*B+2.59,tile);
-  for(const d of [-1,1])b.drum(x,y+R+.23,z+d*(B+1.13),.23,.05,.81,gold,8);
+  b.block(19,x-.02,y+R+.06,z,.44,.38,2*B+2.59,tile);
+  for(const d of [-1,1])b.brass(x,y+R+.23,z+d*(B+1.13),.23,.05,.81,gold,8);
  }
- b.masonry(38);box(0,-2.6,0,A*2+.47,2.96,B*2+.34,stone);b.masonry(19);
- box(0,.36,0,A*2+.23,.16,B*2+.27,'#b27851');b.masonry(0);
+ b.block(38,0,-2.6,0,A*2+.47,2.96,B*2+.34,stone);
+ b.block(19,0,.36,0,A*2+.23,.16,B*2+.27,'#b27851');
  const room=shopPieces(b,seed^0x102183,accent);
  room.cloth(0,.538,0,estate?5.6:shop?3.34:3.86,B*1.41,6);
  for(const d of [-1,1]){
@@ -101,15 +108,17 @@ function roadsideLot(T,sky,id,i){
    casement(b,b,lit,(u,v,w)=>[x+u,base+v,d*(B+w)],W,H-.62,wall,wood,accent,1,shop,shop?null:tile,panel);
    shell?.block(side*J,d*B,.27,.36,.49,H-.05);
    shell?.block(side*A,d*B,.33,.42,.47,H+.23);
-   box(side*J,.49,d*B,.27,H-.54,.36,wood,'open');
-   box(side*A,.47,d*B,.33,H-.24,.42,wood);
+   b.block(94,side*J,.49,d*B,.27,H-.54,.36,wood,'open');
+   b.block(94,side*A,.47,d*B,.33,H-.24,.42,wood);
+   b.masonry(19);
    beam([side*J,3.48,d*B],[side*(J-1.03),H-.44,d*B],.24,oak);
+   b.masonry(0);
   }
   for(const side of [-1,1])casement(b,b,lit,(u,v,w)=>[d*(A+w),base+v,side*B/2+u],B,H-.62,wall,wood,accent,0,false,linen,panel);
   shell?.block(0,d*B,2*A+.85,.56,H-.54,H+.04);
-  box(0,H-.54,d*B,2*A+.85,.58,.56,wood);
-  box(0,H-.16,d*B,2*A+.89,.113,.6,accent);
-  for(let j=0;j<3;j++)box(0,-.42,d*(B+.35+j*.52),2*J+.77+j*.49,.9-j*.176,.538,'#bc926d');
+  b.block(19,0,H-.54,d*B,2*A+.85,.58,.56,wood);
+  b.block(19,0,H-.16,d*B,2*A+.89,.113,.6,accent);
+  for(let j=0;j<3;j++)b.block(38,0,-.42,d*(B+.35+j*.52),2*J+.77+j*.49,.9-j*.176,.538,'#bc926d');
   // Fitted cupboards below a working ledge. Keep the same ten
   // address rolls for the roof, signs and garden.
   const shelf=d*(A-.92),span=B*1.31,z=-B*.14;
@@ -145,40 +154,45 @@ function roadsideLot(T,sky,id,i){
  }
  // One continuous lining at the collision ceiling. The next storey's
  // rounded slab already owns the plane at H+.15.
- b.masonry(19);box(0,H-.08,0,A*2+.42,.23,B*2+.46,'#bf7952','bottom');b.masonry(0);
+ b.block(19,0,H-.08,0,A*2+.42,.23,B*2+.46,'#bf7952','bottom');
  if(rows)tenement(b,b,lit,trees,{x:0,y:H+.15,z:0,w:A*2,l:B*2,h:4.36,rows,front:0,id,seed,shell,oak:wood,wall,trimColor:accent,roof:tile,shop:i%4});
  const top=H+.15+rows*4.36;
  roof(0,top,0,A,B,estate?5.32:3.86);
  shell?.roof(0,0,A+.94,B+1,top,q=>(estate?5.32:3.86)*(1-q)+.27*q*q+.23);
- b.masonry(38);box(A*.61,top+.6,-1.92,1.36,4.78,1.13,stone);b.masonry(0);
- box(A*.61,top+5.31,-1.92,1.66,.29,1.44,wood);
- for(let d of [-1,1])b.drum(A*.61+d*.33,top+5.59,-1.92,.22,.31,.66,accent,8);
+ b.block(38,A*.61,top+.6,-1.92,1.36,4.78,1.13,stone);
+ b.coping(A*.61,top+5.31,-1.92,1.66,.29,1.44,wood);
+ for(const d of [-1,1])b.ceramic(A*.61+d*.33,top+5.59,-1.92,.22,.31,.66,accent,8);
  // Roadside shop has a shaded counter on each side and a clear central aisle.
  const front=shopFront(H-.11,6.79,.46,.32);
  if(shop){
   for(let j=0;j<13;j++){
    const x=-A+2*A*j/13,X=x+2*A/13;
    const p=(x,t)=>[x,mix(front.seam,front.edge,t),B+.31+t*2.87];
-   const dye=j%2?linen:accent;
-   b.quad(p(x,0),p(x,1),p(X,1),p(X,0),dye);
-   b.quad(p(x,1),p(X,1),[X,front.edge-.23,B+3.18],[x,front.edge-.23,B+3.18],dye);
-   b.tri([x,front.edge-.23,B+3.18],[X,front.edge-.23,B+3.18],[(x+X)/2,front.hem,B+3.2],dye);
+   const dye=j%2?linen:accent,bolt=.82*landHash(seed,13)+.18*landHash(seed,j);
+   b.canvas(p(x,0),p(X,0),p(X,1),p(x,1),dye,bolt);
+   const hem=u=>[mix(x,X,u),mix(front.edge-.18,front.hem,sin(PI*u)),B+3.2];
+   for(let k=0;k<4;k++){
+    const u=k/4,v=u+.25;
+    b.hem(p(mix(x,X,u),1),p(mix(x,X,v),1),hem(v),hem(u),dye,bolt,u,v);
+   }
   }
   for(const d of [-1,1]){
    const x=d*(A-2);
-   box(x,-.52,B+1.42,3.44,1.75,1.42,oak);
-   box(x,1.23,B+1.42,3.66,.17,1.59,gold);
+   b.block(94,x,-.52,B+1.42,3.44,1.75,1.42,oak);
+   b.block(89,x,1.23,B+1.42,3.66,.17,1.59,gold);
+   b.masonry(99);
    for(let j=0;j<12;j++){
     const X=x+(j%4-1.5)*.76,z=B+1.03+floor(j/4)*.42;
     if(d<0)b.stone(X+(floor(j/4)%2?.167:-.167),1.41,z,.26,.43,j%3?'#df502c':'#ffd158',7);
     else b.ceramic(X,1.39,z,.216,.18,.31+.36*r(),j%3?tile:linen,8);
    }
-   box(d*(A-.22),-.37,B+2.89,.18,front.edge+.395,.18,wood);
+   b.masonry(0);
+   b.block(94,d*(A-.22),-.37,B+2.89,.18,front.edge+.395,.18,wood);
    lamp(d*(A-.87),front.edge-.75,B+2.79,.87);
   }
  }else{
   for(const d of [-1,1]){
-   box(d*2.63,-.2,B+2.29,.27,4.37,.28,wood);
+   b.block(94,d*2.63,-.2,B+2.29,.27,4.37,.28,wood);
    lamp(d*2.39,3.19,B+2.26,.84);
   }
   roof(0,H-1.39,B+1.37,2.89,1,1.49);
@@ -198,38 +212,47 @@ function roadsideLot(T,sky,id,i){
   b.post(x,15.89,z,3.16,3.63,.48,wood,16);
   b.brass(x,16.37,z,3.63,3.72,.18,gold,16);
   shrineCap(b,x,16.69,z,4.32,6.98,(id+i)%2);
-  b.drum(x,24.07,z,.132,.067,2.51,gold,8);
-  b.tri([x,26.31,z],[x,24.94,z],[x+3.18,25.67,z-.29],accent);
-  box(A+2.43,-.86,0,4.62,1.53,8.27,stone);
-  for(let j=-2;j<=2;j++)box(A+4.66,.67,j*1.91,.28,4.16,.24,wood);
+  b.brass(x,24.07,z,.132,.067,2.51,gold,8);
+  b.pennant([x,26.31,z],[x,24.94,z],[x+3.18,25.67,z-.29],accent,landHash(seed,36));
+  b.block(38,A+2.43,-.86,0,4.62,1.53,8.27,stone);
+  for(let j=-2;j<=2;j++)b.block(94,A+4.66,.67,j*1.91,.28,4.16,.24,wood);
   roof(A+2.49,4.73,0,2.27,4,1.66);
   for(let j=0;j<7;j++)trees.flowers(A+3.1,.71,j-3,1.46);
  }
  if(estate||shop){
   const signs=signPainter(T,group,1,1);
   const z=B+(shop?.386:2.62),h=shop?front.centre:H+.34,w=shop?front.width:6.44;
-  box(0,h-.805,z,w+.19,1.62,.2,wood);
+  b.block(19,0,h-.805,z,w+.19,1.62,.2,wood);
   signs.sign(roadsideName(id,i),0,h,z+.116,w,0,shop?'#843743':'#174353');signs.finish();
  }
- // Leave a gap exactly on the drive. Step each wooden rail down the bank.
+ // Leave a gap exactly on the drive. Follow the bank between posts.
  const R=estate?14.6:10.15;
  const bed=(x,z)=>localGround(id,X+cos(a)*x+sin(a)*z,S+sin(a)*x-cos(a)*z)-Y;
  for(const d of [-1,1]){
   for(let j=0;j<=3;j++){
    const x=d*(3.33+(R-4)*j/3),z=R-(shop?.74:1.14),y=bed(x,z);
-   box(x,y-.36,z,.24,1.88,.25,wood);
+   b.block(94,x,y-.36,z,.24,1.88,.25,wood);
+   b.block(19,x,y+1.52,z,.285,.085,.295,oak);
    if(j<3)for(const k of [.5,1.19]){
-    const u=x+d*(R-4)/3;beam([x,y+k,z],[u,bed(u,z)+k,z],.169,estate?linen:oak);
+    // Shear a bevelled board to meet the next post, keeping grain
+    // continuous over the rail and the two ends flush with the posts.
+    const u=x+d*(R-4)/3,slope=(bed(u,z)-y)/(u-x),set=b.plot();
+    b.block(19,(x+u)/2,y+k-.092,z,abs(u-x),.184,.145,estate?'#e2c48e':oak,'both');
+    set((v,n)=>{v[n+1]+=(v[n]-x)*slope});
    }
    if(!j)lamp(x,y+2.11,z,.87);
    if(j)trees.flowers(x,y+.21,z+.43,1.17);
   }
   const u=d*(R-1.23),z=d*(R-2.94);
   const treeHeight=snow?10.54:7.3+3*r();
-  const treeKey=roadKey(X+cos(a)*u+sin(a)*z,S+sin(a)*u-cos(a)*z);
-  if(!lanternSurvey(waters[id]).bed.get(treeKey)?.clear){
-   if(snow)trees.firTree(u,bed(u,z)-.16,z,treeHeight,true,true);
-   else trees.tree(u,bed(u,z)-.26,z,treeHeight,true);
+  const tx=X+cos(a)*u+sin(a)*z,ts=S+sin(a)*u-cos(a)*z;
+  const reach=d>0?.14*max(8.3,H+2.1-bed(u,z)):(snow?.046:.128)*treeHeight;
+  const soil=treeBed(id,tx,ts,reach);
+  if(soil!==null&&!lanternSurvey(waters[id]).bed.get(roadKey(tx,ts))?.clear){
+   const base=soil-Y;
+   if(d>0)trees.avenue(u,base,z,max(8.3,H+2.1-base),estate?7.1:6.25,.77,i%3===1,undefined,snow);
+   else if(snow)trees.firTree(u,base-.16,z,treeHeight,true,true);
+   else trees.tree(u,base-.26,z,treeHeight,true);
   }
   if(d===1||!estate)for(let j=0;j<5;j++){
    const x=d*(R-1.32),s=j*2.1-5;
@@ -241,6 +264,7 @@ function roadsideLot(T,sky,id,i){
 }
 function packBridge(T,sky,id,path,start,end){
  const o=new T.Group(),b=facets(T),lit=facets(T),wood='#643643',honey='#b47243',brass='#ffcb65';
+ b.expose(siteWear(id,start,true),path[start][2]);
  b.masonry(19);
  const rail=(a,z,w,c,h=w)=>timber(b,a,z,w,c,h);
  function rim(i,d){
@@ -403,14 +427,16 @@ function crownFork(T,sky){
  const group=new T.Group(),b=facets(T),light=facets(T),text=signPainter(T,group,1,2);
  const {x,s}=crownForkSite;
  group.position.set(x,localGround(0,x,s),-s);group.rotation.y=PI;
- b.drum(0,-1.73,0,1.12,.76,2.44,'#935d4e',8);
- b.drum(0,.7,0,.33,.21,6.74,'#552e38',8);
+ b.masonry(38);b.drum(0,-1.73,0,1.12,.76,2.44,'#935d4e',8);
+ b.masonry(19);
+ b.post(0,.7,0,.33,.21,6.74,'#552e38',8);
  for(let j=0;j<2;j++){
   const d=j?1:-1,y=5.6-1.74*j,tone=j?'#245060':'#8c3434';
   b.box(1.21*d,y-.847,.38,7.61,1.694,.31,'#ca873e');
   b.tri([d*5,y-.86,.518],[d*5,y+.86,.518],[d*6.03,y,.518],tone);
   text.sign(j?'Saltglass Quay':'Plover Point',d*1.21,y,.58,7.3,0,tone);
  }
+ b.masonry(0);
  b.brass(0,6.83,0,.64,.64,.18,'#efb24e',8);
  light.glass(0,7.01,0,.46,.58,.93,'#fff3af',8);light.ember(0,7.4,0,7,1.5,0);
  b.hood(0,7.94,0,.83,.12,.68,'#1d5662',8);

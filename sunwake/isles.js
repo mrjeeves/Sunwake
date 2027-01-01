@@ -20,6 +20,13 @@ function triangleNormals(p,n,packed){
  }
  return out;
 }
+// The high bits describe the site, the low five the age of this address.
+// Freeze, blowing dust, salt spray and inland damp leave different marks.
+// Even a newly repainted house has some exposed footing. Zero is untagged.
+function siteWear(id,seed,water=false){
+ const site=id===2||id===9?4:id===4?3:id===3||id===5?1:water?2:id===8?1:0;
+ return site*32+1+floor(31*landHash(seed,id+37));
+}
 function facets(T,soft=false,packed=soft){
  const fires=[];
  function ember(x,y,z,r,power=1,id=-1,accent=0){fires.push(x,y,z,r,power,id,accent)}
@@ -50,6 +57,18 @@ function facets(T,soft=false,packed=soft){
  const masonry=i=>wall=Number(i);
  const cache=new Map();
  let used=0,vertices=facetArray(1152),colors=facetArray(1152),surfaces;
+ // Keep the house and its roof in their ordinary shared batches. Record
+ // boundaries here, and measure the finished vertices after plot rotations.
+ let sites;
+ function expose(key,base=0){
+  (sites??=[]).push([used/3,key,base]);
+ }
+ function shelter(){
+  const last=sites?.[sites.length-1];
+  if(!last)return;
+  expose(0);
+  return ()=>expose(last[1],last[2]);
+ }
  function grow(buf){
   if(!(buf instanceof Float32Array)){const next=new buf.constructor(buf.length*2);next.set(buf);return next}
   const n=buf.length,next=facetArray(n*2);next.set(buf);
@@ -185,6 +204,12 @@ function facets(T,soft=false,packed=soft){
   const previous=wall;
   wall=kind;drum(...args);wall=previous;
  }
+ // An isolated piece of joinery should neither inherit the previous
+ // surface nor change the finish of the next wall, window or prop.
+ function block(kind,...args){
+  const previous=wall;
+  wall=kind;box(...args);wall=previous;
+ }
  // For architectural boxes, encode local distances to the four edges
  // in four normalised bytes. No extra vertices or bevels on the far LOD.
  function chamfer(i,w,h,r){
@@ -230,12 +255,49 @@ function facets(T,soft=false,packed=soft){
   drum(x,y+dy*.57,z,r,r*.544,dy*.43,col,n,r*.13);
   wall=restore;
  }
+ // A cut coping with a few real, unequal knocks along its upper lip.
+ // Its footprint, centre height and bearing surface remain unchanged.
+ function coping(x,y,z,w,h,l,col){
+  const previous=wall,r=min(.17,w*.12,l*.12,h*.48);
+  wall=38;
+  const outer=[],inner=[];
+  for(let i=0;i<4;i++){
+   const u=i===0||i===3?1:-1,v=i<2?1:-1;
+   const k=landHash(round(x*31)+i,round(z*23)+round(y*13));
+   const bite=r*(.18+.81*k);
+   for(let j=0;j<2;j++){
+    const a=x+u*(w*.5-(j===i%2?0:bite)),c=z+v*(l*.5-(j===i%2?bite:0));
+    const cut=r*(.12+.42*k);
+    outer.push([a,y+h-cut,c]);inner.push([a-u*cut,y+h,c-v*cut]);
+   }
+  }
+  for(let i=0;i<8;i++){
+   const k=(i+1)%8,a=outer[i],c=outer[k];
+   quad([a[0],y,a[2]],a,c,[c[0],y,c[2]],col);
+   quad(a,inner[i],inner[k],c,col,1.05);
+   tri([x,y+h,z],inner[k],inner[i],col);
+   tri([x,y,z],[a[0],y,a[2]],[c[0],y,c[2]],col,.85);
+  }
+  wall=previous;
+ }
  function mesh(mat){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.BufferAttribute(vertices.slice(0,used),3));
   if(!packed)geo.setAttribute('color',new T.BufferAttribute(colors.slice(0,used),3));
   if(uv)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   if(surfaces)geo.setAttribute('masonry',new T.BufferAttribute(surfaces.slice(0,used/3),1));
+  if(sites){
+   const site=new Uint8Array(used/3*2);
+   for(let i=0;i<sites.length;i++){
+    const [start,key,base]=sites[i],end=sites[i+1]?.[0]??used/3;
+    if(!key)continue;
+    for(let j=start;j<end;j++){
+     site[2*j]=key;
+     site[2*j+1]=clamp(round((vertices[3*j+1]-base)*8)+16,0,255);
+    }
+   }
+   geo.setAttribute('site',new T.BufferAttribute(site,2));
+  }
   const normals=triangleNormals(vertices,used,packed);
   if(!packed)geo.setAttribute('normal',new T.BufferAttribute(normals,3));
   // Blend only the seams around rounded solids, after any town rotation.
@@ -312,7 +374,7 @@ function facets(T,soft=false,packed=soft){
   const previous=wall;
   wall=9;drum(...args);wall=previous;
  }
- return {shell,polish,bank,ember,wash,tri,quad,cable,inlay,box,drum,limb,stone,mesh,masonry,plot,panel,
+ return {shell,polish,bank,ember,wash,tri,quad,cable,inlay,box,block,drum,limb,stone,coping,expose,shelter,mesh,masonry,plot,panel,
   canvas:(...p)=>cloth(96,...p),hem:(...p)=>cloth(98,...p),
   pennant:(a,b,c,col,bolt)=>cloth(97,a,b,c,null,col,bolt),
   post:(...p)=>fitting(19,...p),brass:(...p)=>fitting(89,...p),satin:(...p)=>fitting(90,...p),
@@ -430,19 +492,18 @@ function* archipelago(T,light,book,bay=false,coast=region,background=false,progr
    if(cover>.29&&!planted(cap[0],cap[2],shrub))grove.bush(cap[0],cap[1]-.107,cap[2],shrub*(.64+.71*cover));
    if(k%3===1){
     const width=.78+detail(),len=.58+detail()*min(1.771,H*.64);
-    if(cover>.31&&!onWalk(cap[0],cap[2],width*.5))grove.ivy(cap[0]*1.025,cap[1],cap[2]*1.025,width,len);
+    if(cover>.57&&!onWalk(cap[0],cap[2],width*.5))grove.ivy(cap[0]*1.025,cap[1],cap[2]*1.025,width*.79,len);
    }
-   if(bay&&!ice&&k%2===0&&cover>.35&&!onWalk(shelf[0],shelf[2],1.25)){
-    const len=min(2.86,shelf[1]+.12),angle=atan2(cs,sn);
-    if(lush>.52&&shelf[1]>1.08)
-     hangingGarden(b,grove,...shelf,angle,1.42+lush,len,lush>.8?'#85a741':'#367555',lush);
-    else grove.ivy(shelf[0]*1.043,shelf[1]+.13,shelf[2]*1.043,1.19+lush*.86,len,angle);
+   // A shelf can carry ivy only where it breaks sharply over a wet face.
+   if(bay&&!ice&&shelf[1]>1.08&&cover+.32*lush>.89&&!onWalk(shelf[0],shelf[2],1.25)){
+    const len=min(shelf[1]-.19,.58+1.77*lush);
+    grove.spray(shelf[0],shelf[1]-.47*len,shelf[2],.57+.51*cover,len,'#367555',6,false,atan2(cs,sn));
    }
    const blossom=.259+detail()*.496;
    if(!planted(cap[0]*.877,cap[2]*.877,.47))grove.flowers(cap[0]*.877,H-.004,cap[2]*.877,blossom);
    if(lush<.689){
     const width=.49+.602*detail();
-    if(cover>.26&&!onWalk(shelf[0],shelf[2],width))grove.bush(shelf[0]*.963,shelf[1]-.037,shelf[2]*.963,width);
+    if(cover>.49&&!onWalk(shelf[0],shelf[2],width))grove.bush(shelf[0]*.963,shelf[1]-.037,shelf[2]*.963,width*.82);
    }
    // Group trees on the windward banks and leave a view of the village.
    const clear=sn>-.15&&cs*side<.459;

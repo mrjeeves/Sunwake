@@ -179,10 +179,10 @@ function storyDye(T,sky,palette){
    }`});
  return {paint,U};
 }
-function paintedFriend(T,scene,sky,id){
+function paintedFriend(T,scene,sky,id,walking=false){
  const palette=animalBooks[id],[species,fur,paper,vest]=palette;
  const {paint,U}=storyDye(T,sky,palette),{profile}=sculpt(T);
- const root=new T.Group(),joints=[];
+ const root=new T.Group(),joints=[],feet=[];
  scene.add(root);
  const mammal=species<6,fly=species>=5&&species<=7,bee=species===6,moth=species===7,turtle=species===8,inky=species===9;
  function batch(parent=root,x=0,y=0,z=0){
@@ -359,7 +359,11 @@ function paintedFriend(T,scene,sky,id){
  }
  for(const d of [-1,1]){
   if(inky)break;
-  if(!fly)body.bead(d*.244,-.856,.087,.169,.12,.217,turtle?fur:0x553342,0,0,19);
+  if(!fly){
+   const foot=walking?batch(body.mesh):body;
+   if(walking)feet.push(foot.mesh);
+   foot.bead(d*.244,-.856,.087,.169,.12,.217,turtle?fur:0x553342,0,0,19);
+  }
   const wing=batch(body.mesh,d*.428,-.347,fly?-.327:.072);paws.push(wing.mesh);
   if(fly){
    for(let i=0;i<(species===5?1:2);i++){
@@ -389,8 +393,12 @@ function paintedFriend(T,scene,sky,id){
   }
  }
  for(const bake of joints)bake();
- function animate(t,joy,roll){
+ function animate(t,joy,roll,walk){
   if(quiet)t=1.6;
+  for(let j=0;j<feet.length;j++){
+   const phase=(walk?.stride||0)+j*PI,pace=quiet?0:walk?.pace||0;
+   feet[j].position.set(0,.111*pace*max(0,sin(phase)),.16*pace*cos(phase));
+  }
   const u=t+species*.853;
   U.gaze.value=.76*sin(1.373*u);
   U.blink.value=ramp(.127,.012,abs(u%4.46-2.151));

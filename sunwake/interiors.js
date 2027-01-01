@@ -123,8 +123,10 @@ function shopPieces(b,seed,accent){
  function letter(x,y,z,k){
   box(x,y,z,.74*k,.049*k,.5*k,cream);
   const P=(u,v,h)=>[x+u*k,y+h*k,z+v*k];
+  b.masonry(90);
   b.tri(P(-.37,-.25,.051),P(.37,-.25,.051),P(0,.098,.051),'#d99457');
   b.tri(P(-.36,-.25,.053),P(.36,-.25,.053),P(0,.065,.053),'#ffefc6');
+  b.masonry(0);
   disk(x,y+.054*k,z+.029*k,.076*k,.064*k,.023*k,'#b82735');
  }
  function parcel(x,y,z,k){
@@ -146,6 +148,8 @@ function shopPieces(b,seed,accent){
   b.ceramic(x,y+.292*k,z,.245*k,.12*k,.29*k,accent,10,.5,1);
   disk(x,y+.582*k,z,.14*k,.164*k,.074*k,brass);
   const at=(u,v,w)=>[x+k*u,y+k*v,z+k*w];
+  // Use the produce's fine speckle and dew on the cut stems and petals.
+  b.masonry(99);
   for(let i=0;i<7;i++){
    const a=i*2.4,X=.33*cos(a),Z=.36*sin(a),h=.94+.42*r();
    const p=at(X,h,Z);
@@ -165,6 +169,7 @@ function shopPieces(b,seed,accent){
    }
    disk(...p,.055*k,.043*k,.074*k,brass,5);
   }
+  b.masonry(0);
  }
  function buns(x,y,z,k){
   box(x,y,z,.93*k,.073,.89*k,wood,19);

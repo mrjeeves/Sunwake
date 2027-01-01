@@ -217,9 +217,12 @@ function stationLane(T,sky,call,track){
   const h=signHalfHeight(w);
   signs.sign(label,...at(0,y),w,angle,dye,.127);
   for(const s of [-1,1]){
+   b.masonry(19);
    timber(b,at(0,y),at(s*w/2,y),.21,black,h*2+.08);
+   b.masonry(89);
    for(const d of [-1,1])timber(b,at(0,y+d*h),at(s*w*.51,y+d*h),.256,brass,.067);
   }
+  b.masonry(0);
  }
  plank(call.name,5.22,6.12,blue);
  plank('Station',3.96,3.45,'#843241');
@@ -227,16 +230,20 @@ function stationLane(T,sky,call,track){
   const x=1.84*d;
   b.post(...at(x,-.39),.139,.112,4.92,blue,12);
   for(const y of [.21,.86,2.93,4.32])b.brass(...at(x,y),.181,.177,.117,brass,10);
+  b.masonry(19);
   timber(b,at(x,3.2),at(2.92*d,4.58),.127,black);
+  b.masonry(89);
   timber(b,at(1.15*d,4.29),at(1.15*d,4.61),.055,brass);
   b.glass(...at(2.68*d,5.92),.211,.24,.36,cream,8);
   b.ember(...at(2.68*d,6.1),2.21,.73,call.id);
   b.hood(...at(2.68*d,6.28),.3,.07,.22,blue,8);
-   b.masonry(89);b.stone(...at(2.68*d,6.47),.076,.16,brass);b.masonry(0);
+  b.stone(...at(2.68*d,6.47),.076,.16,brass);
+  b.masonry(19);
   for(let i=0;i<9;i++){
    const tip=j=>at(d*j*.29,5.93+.54*(1-j/9)**2);
    timber(b,tip(i),tip(i+1),.17,blue,.128);
   }
+  b.masonry(89);
   for(let i=0;i<16;i++){
    const p=(k,r,z)=>location(r*cos(k*PI/8),6.19+r*sin(k*PI/8),z*d);
    b.tri(p(0,0,.171),p(i,.498,.171),p(i+1,.498,.171),blue);
@@ -244,6 +251,7 @@ function stationLane(T,sky,call,track){
    const ray=k=>p(k,k%2?.129:k%4?.212:.39,.19);
    b.tri(ray(i),ray(i+1),p(0,0,.215),i%2?cream:brass);
   }
+  b.masonry(0);
  }
  const m=b.mesh(sky.rock);m.layers.enable(1);group.add(m);signs.finish();
  group.userData.entrance={centre,angle,name:call.name};

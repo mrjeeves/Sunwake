@@ -257,9 +257,10 @@ function* growBellsong(T,sky,scene,camera){
  const crowns=[],drapes=[],beds=[],stones=[],batches=[];
  // Fog and scattering vary slowly across a spray. Interpolate them at
  // the same rate as skylight, keeping the cutout and brushwork per texel.
- const sprayVertex=`
+ const sprayVertex=leafFade+windField+`
+  uniform vec2 chartOffset;
   attribute vec4 place,spread,dye;
-  attribute float tier;
+  attribute float leafPhase;
   varying vec2 st;
   varying vec3 P,colour;
   varying vec4 light,air;
@@ -267,20 +268,21 @@ function* growBellsong(T,sky,scene,camera){
   void main(){
    float a=place.w;
    vec3 p=position;
+   float tier=floor(leafPhase);
+   opacity=tier==0.?1.:tier==1.?spread.w:dye.w;
+   if(opacity<1.)opacity=sprayOpacity(opacity,a*.75488+leafPhase);
    mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
    p.xz=spin*p.xz;
    vec3 norm=normalize(vec3(p.x,p.y*1.38+.163,p.z));
    float hang=step(spread.z,0.);
    float tip=mix(uv.y,.5-p.y,hang);
    vec3 at=place.xyz;
-   float breeze=sin(.52*at.x+.32*at.z-clock*1.46);
-   p.x+=.039*breeze*(.72+tip)*(.34+gust);
-   p.z+=.021*sin(p.y*2.+a+clock*1.91)*tip;
-   // All tiers share their mature position and wind phase.
-   opacity=tier==0.?1.:tier==1.?spread.w:dye.w;
+   float sway=branchSway(at.xz+chartOffset,clock,gust);
+   p.xz+=windFront.xy*sway*(.58+.75*tip);
+   if(sway>0.&&tier>1.)p.y+=.46*sway*sin(p.y*2.+a+clock*3.8)*tip;
    // The last bough used to stay entirely opaque up to the batch cull.
    float end=mix(166.,100.,hang)-8.*fract(a*1.29);
-   opacity*=1.-smoothstep(end-mix(40.,28.,hang),end,distance(at,cameraPosition));
+   opacity*=1.-smoothstep(end-mix(80.,50.,hang),end,distance(at,cameraPosition));
    P=at+p*vec3(spread.x,spread.y,spread.x);
    float vis=1.-occlusion(P+vec3(0.,.11,0.));
    float form=dot(norm,sunDir);
@@ -300,7 +302,9 @@ function* growBellsong(T,sky,scene,camera){
   varying float opacity;
   void main(){
    vec4 dab=texture2D(sprigs,st);
-   if(opacity<.012||dab.a<light.w||hidesPilot(P,gl_FragCoord.xy))discard;
+   float aa=clamp(fwidth(dab.a)*.55,.045,.29);
+   float alpha=opacity*smoothstep(light.w-aa,light.w+aa,dab.a);
+   if(alpha<.003||hidesPilot(P,gl_FragCoord.xy))discard;
    float paint=dab.r/max(.51,dab.a);
    // Keep the pigment attached to the waving spray.
    float paper=texture2D(grain,st*.83).r;
@@ -315,9 +319,14 @@ function* growBellsong(T,sky,scene,camera){
    col*=.82+.36*paint;
    col+=vec3(.148,.119,.036)*max(0.,dab.g-.42)*(.37+.63*sun);
    col*=mix(vec3(.79,.953,1.09),vec3(1.1,1.038,.87),smoothstep(.19,.85,.38*paper+.62*paint));
-   gl_FragColor=vec4(applyAir(col,air),opacity);
+   gl_FragColor=vec4(applyAir(col,air),alpha);
   }`);
  softenGrass(T,leafMat);
+ // Keep the core in a single depth-writing batch. Faint overlays can
+ // blend over it without hiding the next spray or reordering the core.
+ const accents=new T.ShaderMaterial({side:T.DoubleSide,uniforms,depthWrite:false,
+  vertexShader:leafMat.vertexShader,fragmentShader:leafMat.fragmentShader});
+ mats.push(accents);softenGrass(T,accents);
  // Cast the silhouette of the same cut leaves into the game's shadow atlas.
  const leafShadow=material(sprayVertex.replace('1.-occlusion(P+vec3(0.,.11,0.))','1.'),`
   uniform sampler2D sprigs;
@@ -335,10 +344,12 @@ function* growBellsong(T,sky,scene,camera){
   if(shrub)row.shrub=true;
   a.push(row);
  };
- function branches(hanging,skip=1,shadow=false){
-  const p=[],uv=[],tier=[],ix=[],noise=random(78);
+ function branches(hanging,level=2,shadow=false){
+  const p=[],uv=[],phases=[],ix=[],noise=random(78);
   const count=plantCount(hanging?5:tiny?12:16);
   for(let j=0;j<count;j++){
+   const tier=shadow||j%4===0?0:j%2===0?1:2;
+   const include=hanging||(shadow?j%2===0:tier===level);
    const f=(j+.5)/count,a=j*2.4+.55*noise(),ca=cos(a),sa=sin(a);
    const width=(hanging?.24:(.39+.24*noise())*(1-.35*f))*(phonePlants?1.24:1);
    const spread=hanging?.17:(1.15-.79*f*f)*(.74+.33*noise());
@@ -351,12 +362,12 @@ function* growBellsong(T,sky,scene,camera){
      const y=rise*v+(hanging?.49:-.134+.195*sin(v*PI))+.16*(noise()-.5)+tilt*b;
      const n=p.length/3;
      p.push(ca*x-sa*b,y,sa*x+ca*b);uv.push((side+1)*.5,v);
-     tier.push(shadow||j%4===0?0:j%2===0?1:2);
-     if(k&&side>0&&j%skip===0)ix.push(n-3,n-2,n,n-3,n,n-1);
+     if(k&&side>0&&include)ix.push(n-3,n-2,n,n-3,n,n-1);
     }
    }
+   for(let k=0;k<6;k++)phases.push(tier+f);
   }
-  return geometry({position:[p,3],uv:[uv,2],tier:[tier,1]},ix,true);
+  return geometry({position:[p,3],uv:[uv,2],leafPhase:[phases,1]},ix,true);
  }
  // One submission per visible plant type and detail level. Group tests
  // reject entire stretches of the stream before individual frustum tests.
@@ -393,25 +404,34 @@ function* growBellsong(T,sky,scene,camera){
    for(const row of g.rows){
     packed.set(row,i);
     // Bake the static tint once, leaving two floats in each instance
-    // for the main and fine growth factors.
+    // for the main and fine opacity weights.
     if(mat===leafMat)for(let j=8;j<=10;j++)packed[i+j]*=.63+.37*row[11];
     packed[i+12]=swarms?2:1.86*max(row[4],row[5])+.1;
     // Leaf batches use this slot for their fade reach. Only hard
     // surfaces need the squared geometry-switch distance.
-    packed[i+13]=mat===leafMat?(rows===crowns&&!row.shrub?treeReach:grassReach):(range*(.81+.38*row[7]))**2;
+    packed[i+13]=mat===leafMat?(rows===crowns?detailReach(row.shrub,max(row[4],row[5])):grassReach):(range*(.81+.38*row[7]))**2;
     i+=14;
    }
    bins.push({bounds:sphere,rows:packed});
   }
-  const make=g=>g&&pool(g,mat,name,rows.length);
-  const full=make(template),mid=make(thin),distant=make(far);
-  batches.push({bins,full,mid,distant,reach});
+  const overlay=mat===leafMat&&far?accents:mat;
+  const full=pool(template,overlay,name,rows.length);
+  const mid=thin&&pool(thin,overlay,name,rows.length);
+  const distant=far&&pool(far,mat,name,rows.length);
+  if(overlay===accents){mid.obj.renderOrder=2;full.obj.renderOrder=3}
+  batches.push({bins,full,mid,distant,reach,leaf:mat===leafMat});
+ }
+ function submit(target,rows,i,body,tips){
+  const data=target.buf.array,dst=target.count++*12;
+  for(let k=0;k<12;k++)data[dst+k]=rows[i+k];
+  if(body!==undefined)data[dst+7]=body;
+  if(tips!==undefined)data[dst+11]=tips;
  }
  function detail(){
   const scale=((tiny?.86:1)*(1-.145*sky.quality))**2;
   for(const b of batches){
-   const {full,mid,distant,reach}=b;
-   const leaf=full.obj.material===leafMat,herb=full.obj.material===fringe;
+   const {full,mid,distant,reach,leaf}=b;
+   const herb=full.obj.material===fringe;
    for(const bin of b.bins){
     const {bounds,rows}=bin;
     if(eye.distanceToSquared(bounds.center)>(reach+bounds.radius)**2||!frustum.intersectsSphere(bounds))continue;
@@ -428,13 +448,14 @@ function* growBellsong(T,sky,scene,camera){
       if(herb&&!body)continue;
       if(leaf){
        tips=plantFade(max(dist,d2*plantFineFloor**2),bands.fine,rank,outer);
-       if(mid&&!tips)target=body?mid:distant;
+       if(distant){
+        submit(distant,rows,i,body,tips);
+        if(body)submit(mid,rows,i,body,tips);
+        if(!tips)continue;
+       }
       }
      }else if(mid&&d2>=rows[i+13]*scale)target=mid;
-     const data=target.buf.array,dst=target.count++*12;
-     for(let k=0;k<12;k++)data[dst+k]=rows[i+k];
-     if(leaf){data[dst+7]=body;data[dst+11]=tips}
-     if(herb)data[dst+7]=body;
+     submit(target,rows,i,leaf||herb?body:undefined,leaf?tips:undefined);
     }
    }
    flush(full);if(mid)flush(mid);if(distant)flush(distant);
@@ -451,8 +472,11 @@ function* growBellsong(T,sky,scene,camera){
   const base=at(u,t,-.16),a=r()*TAU,side=Math.sign(u);
   const yew=style===1,amber=style===2,rose=style===3;
   const bark=yew?'#936254':old?'#694443':'#694947';
+  // A lower outer skirt breaks the wall of straight poles along the road.
+  // Use the tree's own phase so no other plant moves when the crown changes.
+  const rim=ramp(7,17,abs(u)),rise=old?.96:.95-rim*(.08+.13*sin(a*2)**2);
   const W=H*(old?.064:.039),lean=(r()-.5)*H*.25;
-  const trunk=base.clone().add(V(lean*.66,H*(1.01+.19*r()),sin(a)*H*.069));
+  const trunk=base.clone().add(V(lean*.66,H*rise*(.93+.19*r()),sin(a)*H*.069));
   const shoulder=base.clone().lerp(trunk,.55).add(V(-W*.5,.02,W*.43));
   root.stems.push(...base.toArray(),...shoulder.toArray(),1.36*W,.9*W,
    ...shoulder.toArray(),...trunk.toArray(),.9*W,.71*W);
@@ -474,14 +498,17 @@ function* growBellsong(T,sky,scene,camera){
   for(let j=0;j<heads;j++){
    const angle=a+j*2.4+.31*r(),reach=(.13+.34*r())*H*(yew?.57:1);
    const x=cos(angle)*reach,z=sin(angle)*reach;
-   const end=base.clone().add(V(lean+x,H*(j?1.56+.42*r():2.04),z));
+   const end=base.clone().add(V(lean+x,H*rise*(j?1.5+.41*r():1.97),z));
    if(abs(end.x+44-bellBend(-end.z-392))<3.6)end.y=max(end.y,bellLevel(t)+6.2);
    const knee=trunk.clone().lerp(end,.34).add(V(x*.34,(r()-.51)*.2*H,-.18*z));
    const wrist=trunk.clone().lerp(end,.78).add(V(-.13*x,.014*H,.13*z));
    const R=W*(j?.39+.19*r():.68);
    tube([trunk.clone().lerp(shoulder,.095),knee,wrist,end],[R,R*.81,R*.44,.06*R],bark,old?9:5,old?7:5,.32);
+   // Keep the original branch reach. Overlap the inner leaves at the
+   // fork with larger, deeper fans on the existing instanced geometry.
    const width=H*(yew?.126:.184)*(.92+.45*r())*1.065;
-   instance(crowns,end,width,width*(yew?1.79:1.09),1+floor(3*r()),colours[2],1);
+   const head=width*(old?1.49:1.76);
+   instance(crowns,end,head,head*(yew?1.41:.94),1+floor(3*r()),colours[2],1);
    for(let k=0;k<(old?5:3);k++){
     const join=k===0?knee:wrist,theta=angle+k*2.4+r()*.86,d=width*(.57+.93*r());
     const tip=join.clone().add(V(cos(theta)*d,(k?.32:.08)*width+.47*width*r(),sin(theta)*d));
@@ -490,7 +517,8 @@ function* growBellsong(T,sky,scene,camera){
     const middle=join.clone().lerp(tip,.62).add(V(.123*d,-.25*d,-.09*d));
     tube([join,middle,tip],[.45*R,.26*R,.014],bark,old?4:2,4);
     const q=width*(.59+.37*r()),level=k===0?0:1;
-    instance(crowns,tip,q,q*(yew?1.6:.89),1+floor(3*r()),colours[level],.78+.21*r());
+    const mass=q*(k?1.63:1.99);
+    instance(crowns,tip.clone().lerp(join,.21),mass,mass*(yew?1.39:.96),1+floor(3*r()),colours[level],.78+.21*r());
     if(old){
      const fork=tip.clone().add(V(-.54*q*sin(theta),.35*q,.64*q*cos(theta)));
      tube([middle,fork],[R*.19,.012],bark,2,3);
@@ -832,7 +860,7 @@ function* growBellsong(T,sky,scene,camera){
   }
   if(kind===0)for(let j=0;j<plantCount(8);j++){
    const a=j*2.4+.42*rng(),h=.098+.78*rng(),l=(1-.55*h)*(.53+.45*rng());
-   blade(0,0,0,a,.102+.119*rng(),l,h,.21,0,.7+.3*rng());
+   blade(0,0,0,a,.084+.087*rng(),l,h,.21,0,.7+.3*rng());
   }
   if(kind===1)for(let j=0;j<plantCount(4);j++){
    const a=j*2.4,dx=cos(a),dz=sin(a),l=.38+.62*rng(),h=.96-.66*l;
@@ -843,7 +871,7 @@ function* growBellsong(T,sky,scene,camera){
     u=add(x-w*dz,y,z+w*dx,t,1,0);add(x+w*dz,y,z-w*dx,t,1,0);
     if(i)ix.push(u-2,u,u+1,u-2,u+1,u-1);
     if(i>1&&i<8)for(const d of [-1,1])
-     blade(x,y,z,a+d*(1.34-.54*t),.041*(1.24-.55*t),(.24-.12*t)*(.75+.32*rng()),.2-.25*t,.021,0,.66+t*.32);
+     blade(x,y,z,a+d*(1.24-.54*t),.031*(1.24-.55*t),(.24-.12*t)*(.75+.32*rng()),.14-.18*t,.021,0,.66+t*.32);
    }
   }
   if(kind===2)for(let j=0;j<plantCount(2);j++){
@@ -872,7 +900,9 @@ function* growBellsong(T,sky,scene,camera){
   const size=.32+.54*plants();
   // In the fringe shader spread.z carries the plant's flexibility.
   if(j%5===1)instance(ferns,p,size*1.33,size*1.24,.48,plants()<.5?'#acdc41':'#72dd87');
-  else instance(dock,p,size*.8,size,.22,colony>.08?'#72d337':colony<-.43?'#439f86':'#2eaa51');
+  else if(off<1.36||colony<-.13||j%7===0)
+   instance(dock,p,size*.68,size*.87,.22,colony>.08?'#72d337':colony<-.43?'#439f86':'#2eaa51');
+  else{r();r()} // Preserve the angle and seed sequence of the rest of the grove.
   if(colony>.26||j%8===0){
    const ink=sin(t*.47+u*.19)>.53?'#ff8b65':cos(t*.35)>.2?'#9ea8ff':sin(t*.71)>.1?'#ffe07f':'#fffade';
    for(let i=0;i<5;i++){
@@ -932,13 +962,15 @@ function* growBellsong(T,sky,scene,camera){
   finishTimber();
  }
  yield;
- const brass=material(`
+ const brass=material(windField+`
+  uniform vec2 chartOffset;
   attribute vec4 place,spread,dye;
   varying vec3 tint;
   void main(){
    vec3 p=position;
    float band=p.y;
-   p.x+=p.y*.125*sin(clock*1.91+place.x);
+   float force=windPressure(place.xz+chartOffset,3.8);
+   if(force>0.)p.x+=force*p.y*.125*sin(clock*1.91+place.x);
    vec3 P=place.xyz+p*vec3(spread.x,spread.y,spread.x);
    float light=.5+.5*cos(4.*p.x+.54);
    vec3 c=mix(vec3(.741,.227,.05),vec3(1.36,.981,.37),light);
@@ -999,12 +1031,12 @@ function* growBellsong(T,sky,scene,camera){
   }
   plant(geometry({position:[p,3]},ix,true),pairs,butterflies,'swallowtails');
  }
- plant(branches(false),crowns,leafMat,'boughs',166,branches(false,2),0,branches(false,4));
+ plant(branches(false),crowns,leafMat,'boughs',166,branches(false,1),0,branches(false,0));
  yield;
  plant(branches(true),drapes,leafMat,'cascades',100);
  // Shadows must include trees behind the pilot. This fixed batch is
  // independent of the view and uploaded once, even as the player turns.
- const shadeBatch=pool(branches(false,2,true),leafShadow,'leaf shadows',crowns.length,3);
+ const shadeBatch=pool(branches(false,0,true),leafShadow,'leaf shadows',crowns.length,3);
  for(const row of crowns)shadeBatch.buf.array.set(row,shadeBatch.count++*12);
  flush(shadeBatch);
  scene.add(root);

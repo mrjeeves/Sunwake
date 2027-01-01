@@ -247,6 +247,34 @@ const paintGLSL=`
  }
 `;
 
+// A site belongs to the structure, not to the camera's current region.
+// Read the three noise channels together. Broken patches settle into
+// the shadowed joints of the painted tiles, preserving their silhouettes.
+const roofWearGLSL=`
+ varying vec2 siteData;
+ float years(float key){return key<.5?.43:mod(key,32.)/31.;}
+ vec3 seasonTiles(vec3 tiles,vec2 p,float fall,float value,float d){
+  if(d>124.)return tiles;
+  float key=floor(siteData.x+.5),age=years(key),zone=floor(key/32.);
+  vec2 q=p+vec2(.37,.69)*key;
+  vec3 patchwork=texture2D(grain,q/256.).rgb;
+  vec3 speck=texture2D(grain,q*vec2(6.7,4.6)/256.).rgb;
+  float valley=1.-smoothstep(.19,.56,value);
+  float drip=smoothstep(.61,1.,fall);
+  float cover=.47*patchwork.g+.27*speck.r+.19*valley+.13*drip+.2*age;
+  float crust=smoothstep(.69,.81,cover+(zone==1.?.07:0.));
+  float repair=smoothstep(.68,.79,patchwork.r+.16*speck.b)*(.35+.65*age);
+  vec3 fresh=tiles*vec3(.81,.82,.91)+vec3(.014,.021,.053);
+  vec3 stain=zone==4.?vec3(.81,.9,1.):
+    zone==3.?vec3(.94,.63,.39):zone==2.?vec3(.37,.64,.54):vec3(.46,.58,.26);
+  vec3 col=mix(tiles,fresh,repair);
+  col*=1.-age*(.21*patchwork.b+.19*drip*speck.r);
+  col+=vec3(.18,.134,.092)*age*smoothstep(.53,.94,patchwork.b+speck.g*.19)*value;
+  col=mix(col,stain*(.26+.79*value),crust*(.19+.55*age));
+  return mix(tiles,col,1.-smoothstep(56.,124.,d));
+ }
+`;
+
 // Material relief in world units. The screen derivatives supply a local
 // tangent plane even for mirrored UVs, animated sleeves and curved panels.
 // Height comes from the existing colour plates and procedural brushwork.

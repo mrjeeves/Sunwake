@@ -109,6 +109,8 @@ function rig(){
  // Check every instance attribute, not just the number of stems.
  window.steadyMeadow=()=>{
   const {scene,sky}=world,initial=sky.fieldScale,tier=sky.quality;
+  for(let i=0;i<160&&sky.terrain.uniforms.apron.value>0;i++)draw();
+  if(sky.terrain.uniforms.apron.value>0)throw Error('Still streaming the meadow');
   const plots=['meadow1','meadow2','meadow3','meadow4','meadow5',
    'meadow2 outer','meadow3 outer','meadow4 outer','meadow5 outer','sorrel','florets',
    'shrubs','brush','shoots','bough','sprays','tips','fir','fans','needles','ivy','fern','flowers','bracken'].map(name=>
@@ -136,6 +138,20 @@ function rig(){
     sky.fieldScale=scale;sky.quality=scale<1?2:0;draw();
     for(const [i,geo] of plots.entries()){
      const a=planted(geo),b=baseline[i];
+     // Under load the finest blades, shoots and tips have a shorter
+     // fade radius. Every survivor must be an original root, with the
+     // same shape and pigment. Only its fade weight may decrease.
+     if(scale<1&&[4,8,13,16,19].includes(i)){
+      if(b.length&&(!a.length||a.length>b.length))throw Error('Invalid fine batch '+i);
+      let k=0;
+      for(let j=0;j<a.length;j+=12){
+       while(k<b.length&&(b[k]!==a[j]||b[k+1]!==a[j+1]))k+=12;
+       if(k>=b.length||a.subarray(j,j+11).some((v,l)=>v!==b[k+l])||
+          a[j+11]>b[k+11]||a[j+11]<0)throw Error('Moved detail root '+[i,j,k]);
+       k+=12;
+      }
+      continue;
+     }
      if(a.length!==b.length||a.some((v,j)=>v!==b[j]))throw Error('Meadow shifted under load in patch '+i);
     }
    }
@@ -157,6 +173,7 @@ function rig(){
   shader(gl.VERTEX_SHADER,meadowFootprint+grassBend+`
    out vec3 p;
    uniform float offsetX;
+   uniform vec2 weatherPoint;
    void main(){
     int i=gl_VertexID%3;
     vec2 lean;
@@ -178,6 +195,8 @@ function rig(){
      float d=bedReach(sqrt(meadowRange2(289.,22.)),sqrt(773.),fine);
      p=vec3(r,d,fullBedFade(d,r));
     }
+    if(gl_VertexID==192)p=vec3(windPressure(weatherPoint,0.),
+     branchSway(weatherPoint,1.,0.),length(meadowBreeze(weatherPoint,.63,1.,.5).xy));
     gl_Position=vec4(p,1.);
    }`);
   shader(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(1.);}');
@@ -191,7 +210,7 @@ function rig(){
   gl.bindTexture(gl.TEXTURE_2D,tex);
   for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])
    gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);
-  const points=new Float32Array(9*64),buffer=gl.createBuffer();
+  const points=new Float32Array(9*64+3),buffer=gl.createBuffer();
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
   gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ);
   gl.enable(gl.RASTERIZER_DISCARD);
@@ -278,6 +297,9 @@ function rig(){
    fly(1,2,start+life*2+2,4);
    if(map.version!==cleared)throw Error('Uploading a recovered meadow');
   }
+  const front=gl.getUniformLocation(program,'windFront'),train=gl.getUniformLocation(program,'windTrain');
+  gl.uniform4f(front,.8,.6,2.,1);
+  gl.uniform4f(train,26,.6,.3,1);
   function motion(cross,power){
    gl.uniform2f(gl.getUniformLocation(program,'meadowWind'),cross,power);
    probe(false,'Wind profile');
@@ -298,13 +320,44 @@ function rig(){
   const [low,fine,head,coarse,clover,pressed]=normal;
   if(!(clover<low&&low*1.5<coarse&&coarse<fine*.85&&head>1.25*fine&&pressed<low))
    throw Error('Grass profiles lost their different responses '+normal);
+  // Probe the same wave at successive points on the ground and in the
+  // foliage. Fixed world positions must see the echoes travel past them.
+  const A=new THREE.Vector4(),B=new THREE.Vector4();
+  const weather={windFront:{value:A},windTrain:{value:B}};
+  const pos=gl.getUniformLocation(program,'weatherPoint');
+  function sample(t,d,quiet=false){
+   valleyWind(weather,t,0,quiet);
+   gl.uniform4fv(front,A.toArray());gl.uniform4fv(train,B.toArray());
+   gl.uniform2f(pos,A.x*d,A.y*d);
+   probe(false,'Weather');
+   return points.slice(-3);
+  }
+  gl.uniform2f(gl.getUniformLocation(program,'meadowWind'),0,1);
+  const waves=[];
+  for(let cycle=0;cycle<6;cycle++){
+   const t=26*cycle+6;
+   valleyWind(weather,t,0,false);
+   const centre=A.z,peak=A.w,delay=B.x/A.speed;
+   const head=sample(t,centre),lee=sample(t,centre+47),echo=sample(t+delay,centre);
+   const following=sample(t+1,centre+A.speed);
+   if(abs(head[0]-peak)>.0001||!head[1]||!head[2]||lee.some(Boolean)||
+      abs(echo[0]-peak*B.y)>.001||abs(following[0]-peak)>.0001)throw Error('Broken wind train '+[head,lee,echo,following]);
+   if(sample(t,centre,true).some(Boolean))throw Error('Reduced motion');
+   for(const lull of [25.1,25.5,25.9]){
+    const at=26*cycle+lull;
+    valleyWind(weather,at,0,false);
+    if(A.w||sample(at,A.z).some(Boolean))throw Error('Wind never rests');
+   }
+   waves.push([+peak.toFixed(2),+delay.toFixed(2),+A.finish.toFixed(2)]);
+  }
+  if(new Set(waves.map(w=>w[1])).size<3)throw Error('Repetitive echo timing');
   gl.deleteTexture(tex);gl.deleteBuffer(buffer);gl.deleteProgram(program);
   let err=0;
-  for(let i=0;i<points.length;i+=9){
+  for(let i=0;i<points.length-3;i+=9){
    const [x,y,z,u,v,w,a,b,c]=points.subarray(i,i+9);
    err=Math.max(err,Math.hypot(x,y,z),Math.abs(Math.hypot(u,v,w)-.54),Math.abs(Math.hypot(a-u,b-v,c-w)-.46));
   }
-  return {err,normal,gust};
+  return {err,normal,gust,waves};
  };
  window.woodViews=Object.entries(woodWalks).map(([id,w])=>[w.x,w.s,1.1,4,.09,.14,+id]);
  // A flat field isolates changes of direction or height caused by the
@@ -399,6 +452,20 @@ function rig(){
    if(uv.getY(base+6))throw Error('Wrapped cap');
   }
   pier.dispose();
+  // Check the actual batched houses, including fences and upper storeys.
+  // Glass lights, labels and foliage have their own shaders.
+  for(const [id,plan] of postRoads.entries())for(const i of plan.lots.keys()){
+   const lot=roadsideLot(T,world.sky,id,i);
+   const walls=lot.children.find(m=>m.material===world.sky.rock);
+   const tag=id+'/'+i+' '+roadsideName(id,i);
+   const finish=walls?.geometry.attributes.masonry;
+   if(!finish||finish.count!==walls.geometry.attributes.position.count||finish.array.includes(0))
+    throw Error('Unfinished roadside surface at '+tag);
+   for(const kind of [19,38,94])if(!finish.array.includes(kind))throw Error('Missing finish '+kind+' at '+tag);
+   if(plan.lots[i][4]==='shop'&&(!finish.array.includes(96)||!finish.array.includes(98)))
+    throw Error('Unfinished awning at '+tag);
+   walls.geometry.dispose();
+  }
   for(const seed of [0,1,2,3]){
    const b=facets(T,true),shop=shopPieces(b,seed,'#934328');
    for(const side of [-1,1]){
@@ -483,8 +550,9 @@ function rig(){
   const joinery=process.argv[2]==='joinery',verge=process.argv[2]==='verge';
   if(joinery)assert.equal(await p.evaluate(()=>checkJoinery()),4);
   if(verge){
-   const {err,normal,gust}=await p.evaluate(()=>checkBend());
+   const {err,normal,gust,waves}=await p.evaluate(()=>checkBend());
    assert(err<.00001,'Wind must bend the grass at fixed segment lengths');
+   console.log('Wind peak, echo delay, calm onset',waves);
    console.log('RMS tip offset in blade lengths',normal.map((x,i)=>x.toFixed(3)+' / '+gust[i].toFixed(3)));
   }
   const organs=process.argv[2]==='organs';

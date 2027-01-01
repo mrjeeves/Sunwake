@@ -86,14 +86,17 @@ function goods(b,light,x,y,z,S,kind,sign){
   b.ceramic(...pt(0,0,0),.29*S,.409*S,.35*S,clay,10,0,.64);
   b.ceramic(...pt(0,.35,0),.409*S,.23*S,.196*S,jade,10,.64,1);
   b.brass(...pt(0,.546,0),.28*S,.055*S,.172*S,gold,10);
-  b.drum(...pt(0,.19,0),.189*S,.087*S,.31*S,clay,7,0,.596*S);
+  b.satin(...pt(0,.19,0),.189*S,.087*S,.31*S,clay,7,0,.596*S);
+  b.masonry(19);
   for(let i=0;i<8;i++){
    const p=(j,k)=>pt(.031*cos(k*PI/2),.32+(.23+.039*sin(k*PI/2))*cos(j*PI/8),-.22-(.37+.039*sin(k*PI/2))*sin(j*PI/8));
    for(let k=0;k<4;k++)b.quad(p(i,k),p(i+1,k),p(i+1,k+1),p(i,k+1),wood);
   }
+  b.masonry(0);
   for(const d of [-1,1])b.ceramic(...pt(.48,0,.44*d),.087*S,.149*S,.211*S,linen,8);
  }else if(kind===2){
   // A brick oven, arched mouth and hot coals.
+  b.masonry(38);
   box(0,0,0,.854,.61,1.46,'#b35539');
   b.stone(...pt(0,.48,0),.692*S,.75*S,'#d37643',10);
   const p=(r,i,k)=>pt(k,.16+r*sin(i*PI/12),r*cos(i*PI/12));
@@ -101,15 +104,21 @@ function goods(b,light,x,y,z,S,kind,sign){
    b.tri(p(0,0,.471),p(.464,i,.471),p(.464,i+1,.471),ink);
    b.quad(p(.464,i,.474),p(.581,i,.476),p(.581,i+1,.476),p(.464,i+1,.474),i%2?linen:'#e49a6a');
   }
+  b.masonry(19);
   box(.54,.057,0,.26,.096,1.27,wood);
+  b.masonry(0);
   for(let j=-2;j<=2;j++)light.tri(pt(.489,.159,j*.14-.066),pt(.489,.159,j*.14+.066),pt(.489,.33+.06*cos(j*3),j*.14+.039),j%2?gold:'#ff7231');
  }else{
   for(let i=0;i<5;i++){
    const a=.211*i-.358,h=.749+.081*sin(i*2.2);
+   b.masonry(90);
    box(0,0,a,.56,h,.197,[ink,'#c35241','#224763',jade,wood][i]);
+   b.masonry(89);
    for(const y of [.091,h-.153])box(.286,y,a,.016,.042,.174,gold);
   }
+  b.masonry(90);
   const p=(u,v)=>pt(.14+u,.91+abs(v)*.18-.12*u,v);
   for(const d of [-1,1])b.quad(p(-.41,0),p(-.41,.56*d),p(.41,.56*d),p(.41,0),linen);
+  b.masonry(0);
  }
 }

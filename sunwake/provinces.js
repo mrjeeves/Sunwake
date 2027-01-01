@@ -104,11 +104,41 @@ function placeBay(family,coast){
  }
 
 }
+// The scenery cull is per landmark. Fade its crowns in the last stretch
+// before that switch, including the detailed sprays of very wide groves.
+// Cache mesh references outside userData so clones never retain the originals.
+const coastCrowns=new WeakMap();
+function coastWeight(mesh,weight){
+ const mat=mesh.material;
+ mat.uniforms.canopyWeight.value=weight;
+ mat.uniformsNeedUpdate=true;
+}
+function blendCoastCrowns(obj,weight){
+ let crowns=coastCrowns.get(obj);
+ if(!crowns){
+  if(weight===1)return;
+  crowns=[];
+  obj.traverse(m=>{
+   const kind=m.material?.userData;
+   if(kind?.foliage||m.geometry?.attributes.branchTier||kind?.timberFade&&m.geometry.attributes.masonry?.array.includes(9)){
+    crowns.push(m);
+    // Shared with streamed forests. Restore the default after each draw.
+    m.onBeforeRender=()=>{if(m.userData.canopyWeight<1)coastWeight(m,m.userData.canopyWeight)};
+    m.onAfterRender=()=>{if(m.userData.canopyWeight<1)coastWeight(m,1)};
+   }
+  });
+  coastCrowns.set(obj,crowns);
+ }
+ if(crowns.weight===weight)return;
+ crowns.weight=weight;
+ for(const m of crowns)m.userData.canopyWeight=weight;
+}
 function visibleCoast(family,f){
  const close=(obj,limit)=>{
   const dx=obj.position.x-f.x,ds=obj.position.z+f.s;
   const d=dx*dx+ds*ds;
   obj.visible=d<limit*limit;
+  if(obj.visible)blendCoastCrowns(obj,ramp(limit,limit-54,sqrt(d)));
   // The sea carries only a faint, broken reflection. Reserve the mirror
   // pass for near silhouettes and keep the main scene fully detailed.
   const near=d<min(85,limit-99)**2;
@@ -121,7 +151,7 @@ function visibleCoast(family,f){
   }
  };
  for(const a of family.retreats)close(a,232);
- for(const a of family.gardens)close(a,a.userData.river?232:153);
+ for(const a of family.gardens)close(a,a.userData.river?286:153);
  for(const town of family.towns)close(town,300);
  for(const a of family.isles)close(a.group,162);
  for(const obj of family.falls)close(obj,214);

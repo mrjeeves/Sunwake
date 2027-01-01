@@ -4,17 +4,19 @@ function* cataracts(T,light,book,coast,isles){
  const U=light.U;
  const current=new T.ShaderMaterial({uniforms:U,transparent:true,side:T.DoubleSide,depthWrite:false,
   vertexShader:`
-   varying vec2 st;varying float dist,seed;
+   attribute float head;
+   varying vec2 st;varying float dist,seed,source;
    void main(){
     // Two UV units per ribbon. Decode at vertices for a continuous
     // texture within the ribbon and a different current in each one.
     seed=floor(uv.x*.5);
+    source=head;
     st=vec2(uv.x-2.*seed,uv.y);vec4 w=modelMatrix*vec4(position,1.);
     dist=length(w.xyz-cameraPosition);
     gl_Position=projectionMatrix*viewMatrix*w;
    }`,
   fragmentShader:`
-   varying vec2 st;varying float dist,seed;
+   varying vec2 st;varying float dist,seed,source;
    uniform sampler2D grain;uniform float night,clock;
    float rng(vec2 p){return texture2D(grain,p/256.).g;}
    void main(){
@@ -27,6 +29,7 @@ function* cataracts(T,light,book,coast,isles){
     float silk=.48*fold+.34*thread+.18*spray;
     float crest=1.-smoothstep(.0,.115,abs(st.y+.054*(.47-spray)));
     float edge=1.-smoothstep(.29,.50,abs(u-.5)+.15*(.53-silk));
+    edge*=smoothstep(.02,.94,source*(.75+.5*silk));
     edge*=1.-smoothstep(.952,1.,y+.037*(.55-spray));
     float froth=smoothstep(.43,.81,silk+.16*drift+.15*crest+.2*y*y*y*y);
     vec3 colour=mix(vec3(.116,.46,.565),vec3(.479,.827,.861),fold);
@@ -35,6 +38,8 @@ function* cataracts(T,light,book,coast,isles){
     float fog=smoothstep(68.,193.,dist);
     gl_FragColor=vec4(colour,(1.-fog)*edge*(.39+.25*silk+.32*froth));
    }`});
+ // Legacy falls begin at the lip and have no upstream channel.
+ current.defaultAttributeValues={...current.defaultAttributeValues,head:[1.4]};
  const spray=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
   vertexShader:`
    uniform float clock;attribute vec3 seed;varying float opacity;

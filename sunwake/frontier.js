@@ -61,49 +61,37 @@ function rimLights(T,sky,group,id){
 }
 // Seamless, sea-specific ridges. Tile vertices are sampled in world space,
 // so the same valley returns after a turn, a crossing or a saved flight.
-// Low, chipped shelves that run along a contour. The back is buried
-// in the bank. Keep the entire lip inside the existing plant envelope.
-function hangingGarden(b,grove,x,y,z,angle,span,drop,tint,seed){
- const dx=sin(angle),dz=cos(angle),r=random(1+floor(seed*166321));
- const at=(u,h,out)=>[x+dz*u+dx*out,y+h,z-dx*u+dz*out];
- const reach=.24+.21*seed,tip=1.08+1.33*seed,tilt=(r()-.5)*.54,cut=(r()-.5)*.63;
- let prev;
- b.masonry(10);
- for(let j=0;j<=7;j++){
-  // The root of each spur continues down the slope. Tuck both ends
-  // into the wall to avoid a row of floating, horizontal planters.
-  const t=j/3.5-1,w=1-t*t,u=t*span*.57;
-  const f=reach*(.87+.49*r())*w-.52*t**6,v=tilt*t+.144*r()-.29*t*t;
-  const root=tip*w*(.73+.39*r());
-  const edge=[at(u,v+.18,-.76),at(u,v+.046,f-.126),at(u,v-.04,f),
-   at(u+.067*cut,v-.12-.27*root,f+.058),at(u+cut*.53*w,v-.25-.53*root,f*.76),
-   at(u+cut*w,-.5-root,-.46)];
-  if(prev)for(let k=0;k<5;k++)
-   b.quad(prev[k],edge[k],edge[k+1],prev[k+1],k<2?tint:k===2?'#9b827e':k===3?'#6d6076':'#44415b',.78+.31*r());
-  prev=edge;
- }
- b.masonry(0);
- // Pin the roots and the crown independently. Splay a handful of
- // folded fern blades towards the light to break the outline in profile.
- for(const side of [-1,1]){
-  const t=side*.39,f=.87+.28*r(),len=drop*(side<0?.53+.41*r():1);
-  grove.spray(...at(t*span*.44,.096+tilt*t-len*.5,reach*1.27),span*f*.68,len,tint,6,false,angle+.42*t);
- }
- for(let i=-2;i<=2;i++){
-  const t=i*.36,u=span*t*.5,size=(.32+.28*r())*span;
-  grove.spray(...at(u,.098+tilt*t-.14*t*t,reach*.59),size,size*.7,i?tint:'#7da14e',i===1&&seed>.72?7:1,true);
- }
- if(seed>.68)grove.flowers(...at(.07,.19,reach*.53),.57*span);
- const u=(r()-.5)*span*.66,start=at(u,.01,reach*.56);
- for(let j=-3;j<=3;j++){
-  const len=.29+.37*r(),a=j*.46;
-  const q=u+sin(a)*len*.51,h=len*(.93-.064*abs(j)),out=reach*.57+.166*cos(a);
-  const mid=at(q,h*.87,out+.09),end=at(2*q-u,h*(.7+.6*r()),out+.19);
-  for(const d of [-1,1]){
-   const edge=at(q+d*.084,h*.76,out);
-   b.quad(start,edge,end,mid,d===1?'#679849':'#abbf59');
+// Thin seams of leaves cling to the surveyed surface. The same wet fold
+// can cross tile boundaries, but each root stays on its own triangle.
+function cliffPlants(grove,id,x,s,stride,h,east,north,far,nx,nz,dx,ds,seed,wet){
+ const angle=atan2(nx,nz),c=cos(angle),a=sin(angle);
+ const slope=hypot(nx,nz)/(2*stride);
+ const ink=underwood[id][0],size=(.46+.43*seed)*(.65+.54*wet);
+ const root=(along,down)=>{
+  const u=dx+(c*along+a*down)/stride,v=ds+(a*along-c*down)/stride;
+  if(u<0||v<0||u>1||v>1)return;
+  const y=landHeight(h,east,north,far,u,v);
+  if(y>.36)return [x+u*stride,y,-s-v*stride];
+ };
+ const foot=root(0,0);
+ if(!foot)return false;
+ const hanging=slope>1.22&&wet>.52;
+ const direction=dx>.5?-1:1;
+ for(let j=0;j<(hanging?3:2);j++){
+  const p=j?root(direction*j*size*.55,(ds-.5)*j*.24):foot;
+  if(!p)continue;
+  const span=size*(1-.27*j);
+  const [X,Y,Z]=p;
+  // A shallow fringe of shaded leaves follows the contour. Only the
+  // steeper wet seams have room for ivy to spill below their roots.
+  grove.spray(X,Y+.037,Z,span*1.56,span*.41,j?ink:'#427454',1,true,angle);
+  if(hanging){
+   const drop=min(Y-.19,span*(1.05+1.73*seed)*min(1,slope*.46));
+   const out=min(.24,.19*drop/slope);
+   grove.spray(X+a*out,Y+.06-drop*.5,Z+c*out,span*.9,drop,ink,6,false,angle);
   }
  }
+ return true;
 }
 const logBank=16;
 function highlands(T,sky,group,id){
@@ -126,6 +114,7 @@ function highlands(T,sky,group,id){
   origin=o;lastX=Infinity;relief=null;
  }
  const bed=terrainPigment(T);
+ const hills=railway.hills;
  function top(x,s){
   return worldGround(x+origin.x-6,s+origin.s-35);
  }
@@ -137,11 +126,20 @@ function highlands(T,sky,group,id){
  function* planting(i,j,origin,top){
   const key=(i+origin.x/size)+','+(j+origin.s/size);
   if(plots.has(key))return plots.get(key);
-  const heights=new Float32Array(side*side),mask=new Uint8Array(n*n),sites=new Array(n*n);
+  const floorGrid=new Float32Array(side*side),mask=new Uint8Array(n*n),sites=new Array(n*n);
+  // Keep the rail floor for flight beneath the vault. Roots, fallen
+  // trunks and both levels of foliage follow the visible hillside.
+  let heights=floorGrid;
   const roots=[],standing=[],candidates=[];
   for(let t=0;t<=n;t++){
    if(t%6===0)yield;
-   for(let r=0;r<=n;r++)heights[t*side+r]=top(i*size+r*stride,j*size+t*stride+1);
+   for(let r=0;r<=n;r++){
+    const k=t*side+r,x=i*size+r*stride,s=j*size+t*stride+1;
+    floorGrid[k]=top(x,s);
+    const h=hills.surface(x+origin.x-6,s+origin.s-35,floorGrid[k]);
+    if(h!==floorGrid[k]&&heights===floorGrid)heights=floorGrid.slice();
+    heights[k]=h;
+   }
   }
   for(let t=0;t<n;t++)for(let r=0;r<n;r++){
    if(!r&&t%6===0)yield;
@@ -150,6 +148,9 @@ function highlands(T,sky,group,id){
    const X=x+origin.x-6,S=s+origin.s-35,u=X/stride,v=S/stride;
    const h=heights[k],m=landHash(u,v);
    const east=heights[k+1],north=heights[k+side],far=heights[k+side+1];
+   // The cut cells have two ground levels. Only the portal gardener
+   // plants there, with the same clearing in the near and distant plots.
+   if(hills.mouth(X,S))continue;
    if(max(h,east,north,far)<.09||h>40)continue;
    // Trains need a clear canopy. The low meadow can still grow under
    // trestles and along the cutting, away from the ballast and portals.
@@ -164,10 +165,15 @@ function highlands(T,sky,group,id){
    if(o){
     const R=waters[o.id],lx=X-o.x+6,ls=S-o.s+35;
     if(!o.id&&bellsongPlot(lx+1,ls+1))continue;
+    if(!o.id&&abs(lx-lanternQuay.x)<13&&abs(ls-lanternQuay.s)<13){
+     const d=(lx+1-lanternQuay.x)**2+(ls+1-lanternQuay.s)**2;
+     if(d<9.5**2)continue;
+     if(d<12**2)cleared=true;
+    }
     const key=roadKey(lx,ls),lane=roadBed(o.id).get(key);
     // Keep the surveyed setbacks for trees, building pads and abutments.
     // In mixed meadow/road cells let individual shoots meet the track.
-    cleared=!!lane?.clear;
+    cleared=cleared||!!lane?.clear;
     roadside=lane?.bridge!==undefined&&lane.rank<7.5;
     if(cleared&&(!roadside||lane.rank<-2.83))continue;
     const walk=stationMargins(o.id).get(key);
@@ -241,7 +247,8 @@ function highlands(T,sky,group,id){
     }
    }
    mask[cell]|=wooded;
-   const west=r?heights[k-1]:top(x-stride,s),south=t?heights[k-side]:top(x,s-stride);
+   const west=r?heights[k-1]:hills.surface(X-stride,S,top(x-stride,s));
+   const south=t?heights[k-side]:hills.surface(X,S-stride,top(x,s-stride));
    const grade=max(abs(west-h),abs(south-h),abs(east-h),abs(north-h));
    const jitter=landHash(v+13,u);
    let H,form,shape,twin=0;
@@ -336,7 +343,7 @@ function highlands(T,sky,group,id){
     sky.ridges.plant(roots,id,X+other.x,height,-S-other.s,h*(fir?id===9?.84:.93:1),form,seed,habitat,fir?'fir':'bough');
    }
   }
-  const plot={heights,mask,sites,falls,roots:new Float32Array(roots)};
+  const plot={heights:floorGrid,surface:heights,mask,sites,falls,roots:new Float32Array(roots)};
   plots.set(key,plot);
   // Bound the CPU cache even if a map preview is cancelled.
   if(plots.size>320)plots.delete(plots.keys().next().value);
@@ -346,45 +353,106 @@ function highlands(T,sky,group,id){
   const top=(x,s)=>worldGround(x+origin.x-6,s+origin.s-35);
   const parts=[];
   for(let u=0;u<2;u++)for(let v=0;v<2;v++){
-   const plan=yield* planting(i*2+u-origin.x/size,j*2+v-origin.s/size,origin,top);
+   const a=i*2+u-origin.x/size,b=j*2+v-origin.s/size;
+   const plan=yield* planting(a,b,origin,top);
    parts.push(plan.roots);
+   // The planting survey already has every two-unit height. Finish the
+   // distant surface on that grid in the same incremental work queue.
+   const patch=yield* make(a,b,origin,top,plan);
+   tile.land.push(patch);
+   tile.mesh.add(patch);
   }
   sky.ridges.seed(tile.mesh,parts);
+  // Only the bounding sphere and tree data are needed from here on.
+  // Release the temporary index buffers even if the pilot stays nearby.
+  tile.mesh.layers.disable(0);
+  tile.mask=0;tile.quarters=null;
+  const geo=tile.mesh.geometry;
+  geo.dispose();geo.setDrawRange(0,0);geo.setIndex(null);
+  for(const name in geo.attributes)if(name!=='position')geo.deleteAttribute(name);
  }
- // Beyond the trees we can read a whole valley. These shelves sample
- // the original world grid every six metres, without any extra islands.
- // The low-detail ring batches four neighbouring tiles per draw.
- const farSize=2*size,horizonRadius=()=>392-32*sky.quality;
+ // A cold jump can put a whole valley on screen at once. Keep a light
+ // survey underneath unfinished plots while the height cache fills.
+ const farSize=2*size,coarse=3*stride,horizonRadius=()=>392-32*sky.quality;
  function skyline(i,j,origin,top){
-  const pos=[],col=[],meadow=[],climate=[],faces=[],nx=farSize/6+1;
-  const ids=new Uint8Array(nx*nx);
-  for(let v=0;v<nx;v++)for(let u=0;u<nx;u++){
-   const x=i*farSize+6*u-origin.x,s=j*farSize+6*v+1-origin.s,h=top(x,s),k=v*nx+u;
-   ids[k]=bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0,h);
+  const hill=(x,s)=>hills.surface(x+origin.x-6,s+origin.s-35,top(x,s));
+  const pos=[],col=[],meadow=[],climate=[],quarters=[[],[],[],[]],nx=farSize/coarse+1;
+  const ids=[],rim=new Map();
+  function vertex(x,s,h){
+   const k=ids.length;
+   ids.push(bed(col,meadow,climate,x+origin.x-6,s+origin.s-35,0,h));
    pos.push(x,h,-s);
-   if(v&&u)faces.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
+   return k;
+  }
+  for(let v=0;v<nx;v++)for(let u=0;u<nx;u++){
+   const x=i*farSize+coarse*u-origin.x,s=j*farSize+coarse*v+1-origin.s;
+   vertex(x,s,hill(x,s));
+  }
+  // Stitch the temporary perimeter to the two-unit survey. Any one
+  // quarter can finish first, even across the edge of a neighbouring tile.
+  const steps=size/coarse;
+  for(let v=0;v<nx-1;v++)for(let u=0;u<nx-1;u++){
+   const k=v*nx+u,ix=quarters[(u>=steps?2:0)+(v>=steps?1:0)];
+   const edges=[v%steps===0,(u+1)%steps===0,(v+1)%steps===0,u%steps===0];
+   if(!edges.some(Boolean)){ix.push(k,k+1,k+nx+1,k,k+nx+1,k+nx);continue}
+   const corners=[k,k+1,k+nx+1,k+nx];
+   const mid=vertex(pos[k*3]+coarse*.5,-pos[k*3+2]+coarse*.5,(pos[k*3+1]+pos[(k+nx+1)*3+1])*.5);
+   for(let side=0;side<4;side++){
+    const a=corners[side],b=corners[(side+1)%4];
+    let last=a;
+    if(edges[side])for(let t=stride;t<coarse;t+=stride){
+     const x=mix(pos[3*a],pos[3*b],t/coarse),s=-mix(pos[3*a+2],pos[3*b+2],t/coarse);
+     const key=x+','+s;
+     if(!rim.has(key))rim.set(key,vertex(x,s,hill(x,s)));
+     const p=rim.get(key);ix.push(last,p,mid);last=p;
+    }
+    ix.push(last,b,mid);
+   }
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
-  geo.setAttribute('masonry',new T.Float32BufferAttribute(new Float32Array(nx*nx).fill(2),1));
-  geo.setIndex(faces);geo.computeVertexNormals();
+  geo.setIndex(quarters.flat());geo.computeVertexNormals();
   geo.setAttribute('climate',new T.Float32BufferAttribute(climate,3));
   geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
-  geo.setAttribute('garden',new T.BufferAttribute(ids,1));
+  geo.setAttribute('garden',new T.BufferAttribute(new Uint8Array(ids),1));
   const mesh=new T.Mesh(geo,sky.terrain);
-  // The far mesh sinks underneath the near one in the overlap. Let the
-  // finished ground reject hidden fragments before running relief twice.
   mesh.renderOrder=.5;
-  return {mesh};
+  const keys=quarters.map((_,q)=>(2*i+(q>>1))+','+(2*j+(q&1)));
+  return {mesh,keys,quarters,land:[],mask:15};
  }
- function* make(i,j,origin,top){
-  const {heights,mask,sites,falls}=yield* planting(i,j,origin,top);
-  const pos=[],normals=[],tints=[],meadow=[],climate=[],faces=[],trees=facets(T,false,true);
-  const branches=branchWood(T,bark);
-  trees.limb=branches.limb;
-  const grove=woodland(T,sky,books[0],trees,17329+(i+origin.x/size)*293+(j+origin.s/size)*2161,true);
+ // Exactly one mesh owns each quarter. The six-unit fallback only fills
+ // cold, unsurveyed patches. A finished slope never moves with the camera.
+ function selectGround(tile){
+  const {land,keys,quarters,mesh}=tile;
+  let mask=0;
+  for(let q=0;q<4;q++){
+   const show=!tiles.has(keys[q]);
+   if(land[q])land[q].visible=show;
+   else if(show)mask|=1<<q;
+  }
+  if(mask===tile.mask)return;
+  tile.mask=mask;
+  const geo=mesh.geometry;
+  // Keep gathering the ridge trees even when the coarse draw is retired.
+  if(mask)mesh.layers.enable(0);else mesh.layers.disable(0);
+  let n=0;
+  for(let q=0;q<4;q++)if(mask&(1<<q)){
+   geo.index.array.set(quarters[q],n);n+=quarters[q].length;
+  }
+  geo.setDrawRange(0,n);
+  if(n)geo.index.needsUpdate=true;
+ }
+ function* make(i,j,origin,top,survey){
+  const landOnly=!!survey;
+  const {heights:floorGrid,surface:heights,mask,sites,falls}=survey||(yield* planting(i,j,origin,top));
+  const pos=[],normals=[],tints=[],meadow=[],climate=[],faces=[],wide=[];
+  const trees=landOnly?null:facets(T,false,true);
+  const branches=landOnly?null:branchWood(T,bark);
+  if(trees)trees.limb=branches.limb;
+  const grove=trees&&woodland(T,sky,books[0],trees,17329+(i+origin.x/size)*293+(j+origin.s/size)*2161,true);
   const seedBank=[],gardens=[];
+  const moisture=[],thickets=[];
   function rootBed(x,z){
    const u=(x-i*size)/stride,v=(-z-j*size-1)/stride;
    const a=floor(u),b=floor(v),k=b*side+a;
@@ -393,34 +461,51 @@ function highlands(T,sky,group,id){
   }
   let planted=false,leafy=false;
   for(let t=0;t<=n;t++)for(let r=0;r<=n;r++)pos.push(i*size+r*stride,heights[t*side+r],-j*size-t*stride-1);
-  const centres=[],shore=[];
+  const centres=[],shore=[],portals=[];
+  // Match the Float32 survey even on the first uncached neighbour read.
+  const edge=(x,s)=>hills.surface(x+origin.x-6,s+origin.s-35,Math.fround(top(x,s)));
   for(let t=0;t<=n;t++)for(let r=0;r<=n;r++){
    const x=i*size+r*stride,s=j*size+t*stride+1,k=t*side+r;
    if(r===0&&t%5===0)yield;
    const X=x+origin.x-6,S=s+origin.s-35,u=X/stride,v=S/stride;
    const h=heights[k],m=landHash(u,v);
-   const west=r?heights[k-1]:top(x-stride,s),east=r<n?heights[k+1]:top(x+stride,s);
-   const south=t?heights[k-side]:top(x,s-stride),north=t<n?heights[k+side]:top(x,s+stride);
+   const west=r?heights[k-1]:edge(x-stride,s),east=r<n?heights[k+1]:edge(x+stride,s);
+   const south=t?heights[k-side]:edge(x,s-stride),north=t<n?heights[k+side]:edge(x,s+stride);
    const grade=max(abs(west-h),abs(south-h),abs(east-h),abs(north-h));
    const nx=west-east,nz=north-south,scale=1/hypot(nx,2*stride,nz);
    normals.push(nx*scale,2*stride*scale,nz*scale);
    const bowl=clamp((east+west+north+south-4*h)*.065,-.055,.27);
+   // Wider derivatives describe the distant folds. The same samples on
+   // either side of a tile boundary keep lighting continuous across it.
+   const dx6=(r>=3?heights[k-3]:edge(x-coarse,s))-(r<=n-3?heights[k+3]:edge(x+coarse,s));
+   const dz6=(t<=n-3?heights[k+3*side]:edge(x,s+coarse))-(t>=3?heights[k-3*side]:edge(x,s-coarse));
+   const m6=1/hypot(dx6,2*coarse,dz6);
+   wide.push(dx6*m6,2*coarse*m6,dz6*m6,bowl);
    const patch=detailHill(X+12,S,13);
    const id=bed(tints,meadow,climate,X,S,bowl,h,patch);
    gardens.push(id);
    if(r===n||t===n)continue;
+   const gate=hills.mouth(X,S);
+   if(gate){portals.push([k,gate]);continue}
    const far=heights[k+side+1];
    const lift=centreLift(h,east,north,far),mid=(h+far)*.5+lift;
    // Carry the lakebed beyond the depth fade so the reflected depth
    // doesn't run off a square cell edge while the shallows are visible.
    const peak=max(h,north,east,far,mid);
    if(peak>-.43){
+    // Keep every shared edge and the Hermite shore. Out past the fade,
+    // omit only interior fans whose diagonal misses by under .04 units.
+    if(landOnly&&abs(lift)<.04&&min(h,north,east,far,mid)>.12){
+     faces.push(k,k+1,k+side+1,k,k+side+1,k+side);
+     continue;
+    }
     const j=pos.length/3;
     pos.push(x+stride*.5,mid,-s-stride*.5);
     centres.push(k);
     const target=peak>0&&min(h,north,east,far,mid)<=0?shore:faces;
     target.push(k,k+1,j,k+1,k+side+1,j,k+side+1,k+side,j,k+side,k,j);
    }
+   if(landOnly)continue;
    const cell=t*n+r,use=mask[cell],site=sites[cell];
    if(!use)continue;
    const roadside=!!(use&verge);
@@ -436,15 +521,38 @@ function highlands(T,sky,group,id){
    const shelter=patch+.14*flow;
    const tileSlope=max(abs(h-east),abs(h-north),abs(east-far),abs(north-far));
    const grassLine=ice?18:id===7?24:sandstone?27:37+3*shelter;
-   if(tileSlope<3.75&&max(h,east,north,far)>.17&&base<grassLine&&(!sandstone||shelter>.55||base<2)){
+   if(tileSlope<2.58&&max(h,east,north,far)>.17&&base<grassLine&&(!sandstone||shelter>.55||base<2)){
     // Each patch keeps all four terrain heights. A vertex is rooted on
     // exactly the same folded surface used for the ground and collisions.
-    const power=(id===2?.42:id===9?.93:sandstone?.59:id===3?1.16:id===6?1.08:1)*(.98+.248*flow+.12*jitter)*ramp(4.1,1.87,tileSlope);
+    const power=(id===2?.42:id===9?.93:sandstone?.59:id===3?1.16:id===6?1.08:1)*(.98+.248*flow+.12*jitter)*ramp(2.58,1.28,tileSlope);
     // Sign bit flags a possible shoulder without growing the instance buffer.
     // A negative seed identifies ground beside a log. Omit large
     // rosettes and flowers there without another instance attribute.
-    const bank=use&logBank;
-    seedBank.push(x,-s,bank?-m:m,(roadside?-power:power)*(bank?.64:1)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
+    const bank=use&logBank,ledge=tileSlope>1.45;
+    seedBank.push(x,-s,bank||ledge?-m:m,(roadside?-power:power)*(bank?.64:1)*ramp(grassLine,grassLine-8,base),h,east,north,far,meadow[k*3],meadow[k*3+1],meadow[k*3+2],id);
+    // Survey colonies once. A damp hollow can support several kinds of
+    // undergrowth without giving every two-unit cell its own rosette.
+    const wet=soilWater(id,base,bowl,patch),drift=detailHill(X-371,S+83,5);
+    const pocket=.48*wet+.42*drift+.1*patch;
+    moisture.push(round(255*pocket));
+    // Low, spreading scrub below the tree line, with open ground between
+    // runs. The woodland mask reserves rail cuts, buildings and paths.
+    if(!site&&(use&wooded)&&!bank&&!roadside&&tileSlope<.94&&
+       base>1.03&&base<(ice?9:sandstone?8:18)&&!(id===6&&abs(patch-.51)<.093)){
+     const fringe=ramp(.13,.36,patch)*ramp(.78,.5,patch);
+     const stand=ramp(.43,.76,drift+.16*(wet-.46));
+     const odds=(.14+.49*fringe)*stand*(ice?.51:sandstone?.32:1);
+     if(jitter<odds){
+      const flora=underwood[id],kind=flora[2+floor(2.99*detailHill(X,S+161,9))];
+      const size=(.61+.57*stand+.51*ds)*(ice||sandstone?.71:1);
+      const a=.19+.62*dx,b=.19+.62*ds;
+      thickets.push([x+2*a,landHeight(h,east,north,far,a,b),-s-2*b,size,flora[flow>.48?1:0],0,kind]);
+      if(stand>.63&&m>.55){
+       const u=1-a,v=b>.5?.1:.9;
+       thickets.push([x+2*u,landHeight(h,east,north,far,u,v),-s-2*v,size*(.42+.27*dx),flora[0],0,kind]);
+      }
+     }
+    }
    }
    if(use&aisle){
     const o=zoneAt(X,S),walk=woodWalks[o.id];
@@ -469,22 +577,13 @@ function highlands(T,sky,group,id){
    }
    if(!(use&wooded))continue;
    if(use&logBank&&!site)continue;
-   // Long curtains break up the silhouette of the exposed river walls.
-   if(!ice&&!sandstone&&grade>1.21&&base>1&&base<28&&shelter>.33){
-    const len=min(base+.52,1.92+3.25*jitter+.8*flow);
-    // Follow the actual fall line. Reach past the lip of shallower
-    // banks and let longer curtains gather only on the sheer faces.
-    const steep=hypot(nx,nz)*scale,drop=min(base-.09,len*clamp(steep-.18,.24,.92));
-    const tint=underwood[id][shelter>.57?1:0];
-    if(steep>.67&&m>.46&&jitter>.23){
-     hangingGarden(trees,grove,xx,base,z,atan2(nx,nz),1.53+1.81*dx,drop,tint,jitter);
-     planted=leafy=true;
-    }else if(m>.2){
-     // Root a whole crown on the bank. A wide, low spray disappears
-     // into a tilted face and leaves just a thin fringe above the rock.
-     grove.bush(xx,base,z,.83+.81*jitter,tint,jitter>.92?7:1,underwood[id][2+floor(2.99*dx)]);
-     leafy=true;
-    }
+   if(!site&&!ice&&!sandstone&&grade>1.21&&base>1&&base<32){
+    // Favour a sheltered hollow or a break in slope under a runoff seam.
+    // Exposed spurs, dry summits and sheer faces keep only the rock's lichen.
+    const wet=soilWater(id,base,bowl,patch);
+    const pocket=.53*wet+.33*patch+.14*detailHill(X,S,5);
+    const cover=ramp(.39,.77,pocket)*ramp(32,12,base)*ramp(6.8,2,grade);
+    if(m<cover*.61&&cliffPlants(grove,id,x,s,stride,h,east,north,far,nx,nz,dx,ds,jitter,wet))leafy=true;
    }
    if(site?.young){
     const {H,form}=site;
@@ -531,9 +630,6 @@ function highlands(T,sky,group,id){
     planted=true;
    }
    if(grade>(ice?2.44:1.93)||sandstone||h>(ice?24:20)){
-    if(!ice&&!sandstone&&grade>1.92&&base<19&&patch>.49&&m>.61&&jitter<=.23){
-     grove.ivy(xx+nx*scale*.22,base+.08,z+nz*scale*.22,1.62+dx*.98,min(base+.26,1.85+2.26*jitter),atan2(nx,nz));leafy=true;
-    }
     // A few deep-rooted trees follow the washes, leaving the dunes open.
     if(site){
      wildTree(trees,grove,id,xx,base,z,site.H,m,site.form,false,0,rootBed,null,site.wet,site.age);
@@ -597,7 +693,7 @@ function highlands(T,sky,group,id){
    if(site.shape==='fir'){grove.firTree(xx,base,z,H,false);continue}
    const lean=sin(u*.85+v*.38)*.154*H,twist=cos(jitter*13)*.142*H;
    const rootX=xx+lean*.64,rootZ=z+twist*.44;
-   const raise=H*(.83+.44*treeHabits[kind][1]*treeHabits[kind][2]);
+   const raise=H*(.64+.44*treeHabits[kind][1]*treeHabits[kind][2]);
    if(id!==5){
     const trunk=jitter>.66?'#85594b':jitter>.24?'#684651':'#704c40';
     const fork=H*.38+raise;
@@ -639,7 +735,7 @@ function highlands(T,sky,group,id){
     for(let k=0;k<4;k++){
      const q=m*13+k*2.41,reach=arm*H*(.93-.29*k*taper)*(.93+.29*sin(q+v));
      const ox=cos(q)*reach+lean*.36+wind*H*k*.19,oz=sin(q)*reach+twist*.56;
-     const Y=base+raise+H*(mix(start,.87,k/3)+.049*sin(q+v));
+     const Y=base+raise+H*(mix(start-.095,1.025,k/3)+.049*sin(q+v));
      if(k<3){
       const joint=raise+H*(.272+.098*k+.046*cos(q)),fork=raise+.38*H;
       const f=clamp((joint-fork)/(.477*H));
@@ -647,8 +743,8 @@ function highlands(T,sky,group,id){
       const Z=joint<fork?mix(z,rootZ,joint/fork):rootZ+.56*f*twist;
       trees.limb(X,base+joint,Z,H*(.021+.004*dx),.011,Y-base-joint,'#704952',4,rootX+ox-X,rootZ+oz-Z);
      }
-     const width=H*cap*(1.16+.21*sin(u+q))*spread*1.065;
-     const height=H*(cap*tall)*(.96+.34*dx+.11*cos(q));
+     const width=H*cap*(1.16+.21*sin(u+q))*spread*1.16;
+     const height=H*(cap*tall)*(1.22+.34*dx+.11*cos(q));
      const tone=leaf[k===0?0:k===3?2:1];
      grove.spray(rootX+ox,Y,rootZ+oz,width,height,tone,kind==='cherry'?7:k%2,false,null,leavesByName[kind]);
     }
@@ -660,7 +756,7 @@ function highlands(T,sky,group,id){
      flora[2+floor(((patch+.11*flow+.21*dx+1)%1)*3)]);
    }
   }
-  for(let id=1;id<origins.length;id++){
+  if(!landOnly)for(let id=1;id<origins.length;id++){
    const walk=woodWalks[id],other=origins[id];
    if(!walk||abs(walk.x+other.x-origin.x-i*size-30)>46||abs(walk.s+other.s-origin.s-j*size-30)>87)continue;
    const at={x:other.x-origin.x,s:other.s-origin.s};
@@ -668,17 +764,74 @@ function highlands(T,sky,group,id){
    if(walk.x<left-15||walk.x>left+size+15||walk.s<bottom-56||walk.s>bottom+size+36)continue;
    if(oldGrowth(trees,grove,id,walk,left,bottom,at))planted=leafy=true;
   }
-  for(const fall of falls){
+  if(!landOnly)for(const fall of falls){
    fallenTree(trees,grove,fall,i*size,j*size+1,heights,n,mask,wooded);
    planted=leafy=true;
   }
+  // Keep the seed sequence of the established trees and windfalls intact.
+  for(const bush of thickets){grove.bush(...bush);leafy=true}
   for(const k of centres){
    gardens.push(gardens[k]);
    const a=k*3,b=(k+side)*3,y=heights[k],p=heights[k+1],q=heights[k+side],d=heights[k+side+1];
    const dx=y+q-p-d,dz=q+d-y-p,m=1/hypot(dx,2*stride,dz);
    normals.push(dx*m,2*stride*m,dz*m);
+   for(let i=0;i<4;i++){
+    const t=k*4+i,b=t+side*4;
+    wide.push(.25*(wide[t]+wide[t+4]+wide[b]+wide[b+4]));
+   }
    for(const arr of [tints,climate,meadow])for(let i=0;i<3;i++)
     arr.push((arr[a+i]+arr[a+3+i]+arr[b+i]+arr[b+3+i])*.25);
+  }
+  // A portal cuts a square into a high half above the vault and a low
+  // half approaching the track. End both polygons exactly at the masonry.
+  for(const [k,gate] of portals){
+   const corners=[k,k+1,k+side+1,k+side],cuts=[];
+   const depths=corners.map(a=>gate.depth(pos[3*a]+origin.x-6,-pos[3*a+2]+origin.s-35));
+   for(let j=0;j<4;j++){
+    const next=(j+1)%4;
+    if((depths[j]>=0)===(depths[next]>=0))continue;
+    const a=corners[j],b=corners[next],t=depths[j]/(depths[j]-depths[next]);
+    const x=mix(pos[3*a],pos[3*b],t),z=mix(pos[3*a+2],pos[3*b+2],t);
+    cuts.push({j,x,z,u:gate.side(x+origin.x-6,-z+origin.s-35),a,b,t,low:mix(floorGrid[a],floorGrid[b],t),hill:mix(heights[a],heights[b],t)});
+   }
+   if(!cuts.length){faces.push(k,k+1,k+side+1,k,k+side+1,k+side);continue}
+   const [a,b]=cuts;
+   function lip(u,above){
+    const t=a.u===b.u?0:(u-a.u)/(b.u-a.u),x=mix(a.x,b.x,t),z=mix(a.z,b.z,t);
+    const v=abs(u),base=mix(a.low,b.low,t);
+    const high=mix(gate.y+tunnelLip(v),mix(a.hill,b.hill,t),ramp(5,6.5,v));
+    const h=above?high:mix(base,high,ramp(3.3,5,v));
+    const index=pos.length/3;
+    pos.push(x,h,z);
+    for(const arr of [normals,wide]){
+     const count=arr===wide?4:3;
+     for(let j=0;j<count;j++){
+      const at=p=>mix(arr[p.a*count+j],arr[p.b*count+j],p.t);
+      arr.push(mix(at(a),at(b),t));
+     }
+    }
+    gardens.push(bed(tints,meadow,climate,x+origin.x-6,-z+origin.s-35,wide[4*index+3],h));
+    return index;
+   }
+   for(const above of [false,true]){
+    const loop=[];
+    for(let j=0;j<4;j++){
+     if((depths[j]>=0)===above)loop.push(corners[j]);
+     if(j!==a.j&&j!==b.j)continue;
+     const [p,q]=j===a.j?[a,b]:[b,a];
+     loop.push(lip(p.u,above));
+     if((depths[j]>=0)===above){
+      const knots=[-5,-3.3,-2.7,2.7,3.3,5];
+      if(p.u>q.u)knots.reverse();
+      for(const u of knots)if((u-p.u)*(u-q.u)<0)loop.push(lip(u,above));
+     }
+    }
+    // Fan from the deepest corner. A corner grazing the wall would
+    // squeeze the whole change in slope into a paper-thin strip.
+    const anchor=corners[depths.indexOf(above?max(...depths):min(...depths))];
+    const start=loop.indexOf(anchor),count=loop.length;
+    for(let j=2;j<count;j++)faces.push(anchor,loop[(start+j-1)%count],loop[(start+j)%count]);
+   }
   }
   // Only split edges that cross the water. The endpoint slopes give
   // the Hermite midpoint on both sides of a shared edge, even between
@@ -695,6 +848,7 @@ function highlands(T,sky,group,id){
     pos.push(pos[i]+dx*.5,(pos[i+1]+pos[j+1])*.5+curve,pos[i+2]+dz*.5);
     for(const arr of [normals,tints,meadow,climate])for(let q=0;q<3;q++)
      arr.push((arr[i+q]+arr[j+q])*.5);
+    for(let q=0;q<4;q++)wide.push(.5*(wide[a*4+q]+wide[b*4+q]));
     gardens.push(gardens[pos[i+1]>0?a:b]);
     splits.set(key,k);
     return k;
@@ -713,11 +867,15 @@ function highlands(T,sky,group,id){
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
   geo.setIndex(faces);geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  const slopes=new Int8Array(wide.length);
+  for(let i=0;i<wide.length;i++)slopes[i]=round(wide[i]*127);
+  geo.setAttribute('wideSlope',new T.BufferAttribute(slopes,4,true));
   geo.setAttribute('climate',new T.Float32BufferAttribute(climate,3));
   geo.setAttribute('meadow',new T.Float32BufferAttribute(meadow,3));
   geo.setAttribute('garden',new T.BufferAttribute(new Uint8Array(gardens),1));
   const mesh=new T.Mesh(geo,sky.terrain);
-  if(seedBank.length)geo.sprouts={cells:new Float32Array(seedBank)};
+  if(landOnly){mesh.renderOrder=.5;return mesh}
+  if(seedBank.length)geo.sprouts={cells:new Float32Array(seedBank),moisture:new Uint8Array(moisture)};
   let wood=null,limbs=null,crowns=null;
   if(planted){
    yield;
@@ -730,7 +888,7 @@ function highlands(T,sky,group,id){
   // Keep the outer slopes in the main view. Water carries only the
   // nearest silhouettes, and trunks disappear into their crowns first.
   if(leafy)mesh.add(crowns=grove.mesh());
-  return {heights,mesh,i,j,wood,limbs,crowns};
+  return {heights:floorGrid,mesh,i,j,wood,limbs,crowns};
  }
  // During a map crossing, survey the landing area without changing the
  // live origin or adding foreign scenery to the current render graph.
@@ -800,8 +958,8 @@ function highlands(T,sky,group,id){
   }
   return groundOnly?max(0,height):clearance(origin.id,x,s,height);
  }
- // Resolve the ground under the player immediately. While the next
- // tiles grow, draw the continuous six-metre terrain closer to the eye.
+ // Resolve the ground under the player immediately. The remaining
+ // survey distance is also used by the distant tree silhouettes.
  // A recentre drops any unfinished generator before changing coordinates.
  let lastX=Infinity,lastS=Infinity,waiting=[],lastQuality=-1;
  const apron=sky.terrain.uniforms.apron;
@@ -809,6 +967,9 @@ function highlands(T,sky,group,id){
  // streaming updates. Load before fading in, fade out before unloading.
  const ridgeEnd=sky.ridges.ridgeEnd,margin=22;
  let lastRange=0,lastTime=time;
+ function selectAll(){
+  for(const tile of distant.values())selectGround(tile);
+ }
  // Build exact distant plots incrementally. Leave a loaded buffer around
  // the visible woods and finish a partially surveyed plot before moving on.
  const queued=[];
@@ -817,10 +978,22 @@ function highlands(T,sky,group,id){
   const deadline=performance.now()+budget;
   do{
    const tile=queued[queued.length-1];
+   const before=tile.land.length;
    if(tile.work.next().done){tile.work=null;queued.pop()}
+   if(tile.land.length!==before)selectGround(tile);
   }while(queued.length&&performance.now()<deadline);
  }
+ // Normally the queued trees are ready before their distance fade starts.
+ // After a jump or slow load, ease in any that are already within view.
+ // Keep their birth time through turns, queue rebuilds and field changes.
+ const arriving=[];
  function stream(x,s){
+  const now=sky.ridges.forestTime.value;
+  for(let i=arriving.length-1;i>=0;i--){
+   const tile=arriving[i],weight=ramp(0,2,now-tile.plantedAt);
+   blendCoastCrowns(tile.mesh,weight);
+   if(weight===1)arriving.splice(i,1);
+  }
   if(!waiting.length){apron.value=0;return}
   const deadline=performance.now()+3;
   do{
@@ -828,7 +1001,13 @@ function highlands(T,sky,group,id){
    item.work??=make(item.i,item.j,origin,top);
    const result=item.work.next();
    if(result.done){
-    group.add(result.value.mesh);tiles.set(item.key,tileDetail(result.value,x,s));waiting.pop();
+    const tile=tileDetail(result.value,x,s);
+    if(tile.crowns&&sqrt(item.d)-hypot(x-lastX,s-lastS)<191){
+     tile.plantedAt=now;
+     blendCoastCrowns(tile.mesh,0);
+     arriving.push(tile);
+    }
+    group.add(tile.mesh);tiles.set(item.key,tile);waiting.pop();
    }
   }while(waiting.length&&performance.now()<deadline);
   let edge=187;
@@ -843,7 +1022,9 @@ function highlands(T,sky,group,id){
   ridgeEnd.value=lastRange?clamp(target-margin,ridgeEnd.value-step,ridgeEnd.value+step):target-margin;
   const range=ridgeEnd.value>target-margin?lastRange:target;
   if(hypot(x-lastX,s-lastS)<13&&lastQuality===sky.quality&&lastRange===range){
+   const pending=waiting.length;
    stream(x,s);
+   if(pending!==waiting.length)selectAll();
    extend(waiting.length?1.4:3.5);
    return;
   }
@@ -887,11 +1068,12 @@ function highlands(T,sky,group,id){
   queued.sort((a,b)=>b.d-a.d);
   extend(3.5);
   for(const [key,tile] of distant)if(!horizon.has(key)){
-   group.remove(tile.mesh);tile.mesh.geometry.dispose();distant.delete(key);
+   group.remove(tile.mesh);tile.mesh.traverse(m=>m.geometry.dispose());distant.delete(key);
   }
   for(const [key,tile] of tiles)if(!wanted.has(key)){
    group.remove(tile.mesh);tile.mesh.traverse(m=>m.geometry.dispose());tiles.delete(key);
   }
+  selectAll();
  }
  // Cache a small swatch of relief under the compass. It follows the
  // world grid even when the pilot is flying far beyond the paper map.

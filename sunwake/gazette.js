@@ -168,9 +168,10 @@ function wonderRise(id,j){
  return 0;
 }
 function castleHill(x,z){
- // A high bailey above town, with a continuous cart road up the middle.
- const uphill=ramp(53,6,z),side=ramp(6,-10,z);
- return crownBase+1.34+8*mix(uphill,side,ramp(7.76,12.61,abs(x)));
+ // The raised carriageway meets Lantern Walk on the level. Confine the
+ // crossfall to the terrain cells underneath the masonry stairs.
+ const uphill=clamp((35-z)/30),side=ramp(6,-10,z);
+ return crownBase+1.34+8*mix(uphill,side,ramp(8,10,abs(x)));
 }
 function wonderSites(r){
  const id=r.id;

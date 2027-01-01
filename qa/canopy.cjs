@@ -66,33 +66,51 @@ function rig(){
    const factor=1-.76*max(0,1-sky.fieldScale);
    const blade=scene.getObjectByName('Garden meadow5').material.uniforms;
    if(abs(blade.fineScale.value-factor)>.0001)throw Error('Blade and leaf ranges diverged');
-   bands.fine*=factor;
+   // Adaptive meadow density must not change leaf weights while hovering.
    const shrub=name==='shrubs';
    const layers=[[evergreen?'needles':shrub?'shoots':'tips',bands.fine,plantFineFloor],
                  [evergreen?'fans':shrub?'brush':'sprays',bands.body,plantBodyFloor]];
    const weight=(d,base,vertical)=>{
+    if(d>=end)return 0;
     const dist=sqrt(max(meadowRange2(d*d*(1-back.y**2),d*back.y),(d*vertical)**2));
     const range=base*mix(plantRankMin,1,rank);
-    const body=ramp(shrub?1.69:phonePlants?2.42:2.55,1.38,dist/range);
+    const reach=phonePlants?4:4.25;
+    const body=ramp(shrub?mix(2.45,reach,ramp(1.65,3.75,span)):reach,1.38,dist/range);
     return base===bands.body?crownSupport(body,d*d,span,rank,shrub):body;
    };
    if(name==='bough'&&span>=3&&weight(phonePlants?38:51,bands.body,plantBodyFloor)<.98)
     throw Error('Missing supporting branches at mid distance');
    // Measure the new partial weights on both sides of the former cutoff.
-   // The full-detail point and the shrub response stay fixed.
+   // Keep the full-detail point and the compact shrub response fixed.
    const fine=bands.fine*mix(plantRankMin,1,rank);
-   for(const factor of [1.38,1.56,1.69,1.85,2.02,2.16,2.32,2.42,2.55])distances.push(fine*factor);
+   for(const factor of [1.38,1.56,1.69,1.85,2.02,2.16,2.32,2.42,2.55,2.8,3.1,3.4,3.7,4,4.25])distances.push(fine*factor);
    // Include the two half-open poses, even if the camera is pitched.
+   const halfOpen=[];
    for(const [,base,vertical] of layers){
     let lo=0,hi=end;
     for(let j=0;j<18;j++){
      const d=(lo+hi)*.5;
      if(weight(d,base,vertical)>.5)lo=d;else hi=d;
     }
-    distances.push((lo+hi)*.5);
+    halfOpen.push((lo+hi)*.5);
    }
+   // Hover across the old cutoff and the midpoint, moving only a
+   // fraction of a unit, then revisit exactly the same positions.
+   for(const d of [fine*2.55,...halfOpen])distances.push(d-.02,d,d+.02);
    distances.sort((a,b)=>a-b);
    const tmp=new T.Vector3();
+   function checkDetail(d){
+    for(const [layer,base,vertical] of layers){
+     const detail=scene.getObjectByName('Garden '+layer).geometry;
+     const {root,tone}=detail.attributes;
+     let value=0;
+     const orientation=layer==='needles'?angle+2.51:angle;
+     for(let j=0;j<detail.instanceCount;j++)if(abs(root.getW(j)-orientation)<.00004&&tmp.fromBufferAttribute(root,j).distanceTo(point)<.001)
+      value+=tone.getW(j);
+     const expected=weight(d,base,vertical);
+     if(abs(value-expected)>.001)throw Error(layer+' at '+d+': '+value+' vs '+expected);
+    }
+   }
    try{
     for(const d of [...distances,...distances.reverse()]){
      camera.matrixWorld.setPosition(point.clone().addScaledVector(back,d));
@@ -105,29 +123,23 @@ function rig(){
       found++;
      }
      if(found!==Number(d<end))throw Error(name+' count '+found+' at '+d+' of '+end+' actual '+tmp.setFromMatrixPosition(camera.matrixWorld).distanceTo(point));
-     for(const [layer,base,vertical] of layers){
-      const detail=scene.getObjectByName('Garden '+layer).geometry;
-      const {root,tone}=detail.attributes;
-      let value=0;
-      const orientation=layer==='needles'?angle+2.51:angle;
-      for(let j=0;j<detail.instanceCount;j++)if(abs(root.getW(j)-orientation)<.00004&&tmp.fromBufferAttribute(root,j).distanceTo(point)<.001)
-       value+=tone.getW(j);
-      const expected=weight(d,base,vertical);
-      if(abs(value-expected)>.001)throw Error(layer+' at '+d+': '+value+' vs '+expected);
-     }
+     checkDetail(d);
      checked++;
     }
     // The anchor can leave either side before the outside leaves do.
-    // Slide it one crown span beyond each clipping plane, then turn back.
-    const d=.72*end,half=Math.atan(1/camera.projectionMatrix.elements[0]);
-    const eye=point.clone().addScaledVector(back,d);
-    for(const side of [-1,1])for(const f of [0,.5,1,.5,0]){
-     camera.matrixWorld.copy(saved).multiply(new T.Matrix4().makeRotationY(side*(half+Math.asin(span*f/d)))).setPosition(eye);
-     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
-     const a=geo.attributes.root;
-     let found=false;
-     for(let j=0;j<geo.instanceCount;j++)if(a.getW(j)===angle&&tmp.fromBufferAttribute(a,j).distanceTo(point)<.001){found=true;break}
-     if(!found)throw Error('Early cull on '+name+' at edge '+side+' extent '+f);
+    // Cross both sides and turn back at each half-open pose as well.
+    const half=Math.atan(1/camera.projectionMatrix.elements[0]);
+    for(const d of [.72*end,...halfOpen]){
+     const eye=point.clone().addScaledVector(back,d);
+     for(const side of [-1,1])for(const f of [0,.5,1,.5,0]){
+      camera.matrixWorld.copy(saved).multiply(new T.Matrix4().makeRotationY(side*(half+Math.asin(min(1,span*f/d))))).setPosition(eye);
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
+      const a=geo.attributes.root;
+      let found=false;
+      for(let j=0;j<geo.instanceCount;j++)if(a.getW(j)===angle&&tmp.fromBufferAttribute(a,j).distanceTo(point)<.001){found=true;break}
+      if(!found)throw Error('Early cull on '+name+' at edge '+side+' extent '+f);
+      checkDetail(d);
+     }
     }
    }finally{
     camera.matrixWorld.copy(saved);camera.matrixWorldInverse.copy(saved).invert();closePlants();
@@ -139,14 +151,23 @@ function rig(){
   const flowers=scene.getObjectByName('Garden florets').geometry;
   const samples=[];
   const stem=(a,i)=>[a.root.getX(i),a.root.getZ(i),a.root.getW(i)].join(',');
-  for(let i=0;i<flowers.instanceCount&&samples.length<12;i++){
-   const a=flowers.attributes,w=a.tone.getW(i);
-   if(w>.15&&w<.83)samples.push({key:stem(a,i),w,point:new T.Vector3().fromBufferAttribute(a.root,i),
-    width:a.dimensions.getX(i),height:a.dimensions.getY(i)});
-  }
+  // In the glade the chase camera can be so close to the ground that
+  // every flower in frame is fully open. Back up along the same sightline.
+  const start=new T.Vector3().setFromMatrixPosition(saved);
   try{
+   for(const offset of [0,30]){
+    start.addScaledVector(back,offset);
+    camera.matrixWorld.setPosition(start);
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
+    for(let i=0;i<flowers.instanceCount&&samples.length<12;i++){
+     const a=flowers.attributes,w=a.tone.getW(i);
+     if(w>.15&&w<.83)samples.push({key:stem(a,i),w,point:new T.Vector3().fromBufferAttribute(a.root,i),
+      width:a.dimensions.getX(i),height:a.dimensions.getY(i)});
+    }
+    if(samples.length)break;
+   }
    for(const sample of samples){
-    camera.matrixWorld.setPosition(new T.Vector3().setFromMatrixPosition(saved).lerp(sample.point,.55));
+    camera.matrixWorld.setPosition(start.clone().lerp(sample.point,.55));
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();closePlants();
     const a=flowers.attributes;
     let j=0;
@@ -205,7 +226,7 @@ function rig(){
  window.device=()=>[debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),gl.drawingBufferWidth,gl.drawingBufferHeight];
  // Measure a single distant tree over black and white. Their difference
  // recovers coverage after the actual atlas, fog, depth and blend operations.
- window.checkTreeline=()=>{
+ window.checkTreeline=async()=>{
   const T=window.THREE,tree=scene.getObjectByName('Garden ridge'),tier=sky.quality;
   const view=new T.OrthographicCamera(-10,10,17,-3,.1,500),patch=new T.Scene();
   const geo=new T.InstancedBufferGeometry(),offset=U.chartOffset.value;
@@ -241,6 +262,18 @@ function rig(){
   scene.traverseVisible(obj=>{if(obj.geometry?.ridge)terrain=obj.parent});
   const tiles=()=>new Set(terrain.children.map(m=>m.geometry?.ridge).filter(Boolean));
   let loaded=tiles(),changes=0;
+  // After a warp, the distant survey can outlast the ground apron.
+  // Late arrivals must start invisible. Then test budget changes in a
+  // settled scene, where no visible plots may be swapped at all.
+  for(let i=0;window.pendingForest();i++){
+   if(i>=300)throw Error('Distant survey did not settle');
+   const before=tree.material.uniforms.forestTime.value;
+   await wait();time+=1/60;info.reset();draw();
+   const next=tiles();
+   for(const data of next)if(!loaded.has(data)&&data.plantedAt!==before)
+    throw Error('A late tree arrived already visible');
+   loaded=next;
+  }
   // Rotate the actual batch culler, including both sides of the screen.
   // A tree visible at the edge must already be in the shared draw buffer.
   function sweep(){
@@ -299,26 +332,31 @@ function rig(){
    const full=measure(180);
    if(full.peak<254||!full.area||measure(146).area!==full.area)throw Error('Resized inner silhouette');
    let last=0,partialSteps=0;
-   for(let d=84;d<=172;d+=2){
+   for(let d=62;d<=172;d+=2){
     const {peak}=measure(d);
-    if(peak<last||peak-last>13)throw Error('Abrupt midrange crown fade at '+d);
+    if(peak<last||peak-last>10)throw Error('Abrupt midrange crown fade at '+d);
     if(peak>5&&peak<250)partialSteps++;
     last=peak;
    }
-   if(partialSteps<24||last<254)throw Error('Missing intermediate crown blend');
+   if(partialSteps<34||last<254)throw Error('Missing intermediate crown blend');
    // A plot that finishes after the camera has turned must still arrive gently.
    const arrivals=geo.attributes.plantedAt,now=tree.material.uniforms.forestTime.value;
    let previous=0;
-   for(let step=0;step<=22;step++){
+   for(let step=0;step<=50;step++){
     arrivals.setX(0,now-step*.05);arrivals.needsUpdate=true;
     const {peak}=measure(180);
-    if((!step&&peak)||peak<previous||peak-previous>27)throw Error('Abrupt late tree at step '+step);
+    if((!step&&peak)||peak<previous||peak-previous>12)throw Error('Abrupt late tree at step '+step);
     previous=peak;
    }
    if(previous!==full.peak)throw Error('Late tree never reached full coverage');
    arrivals.setX(0,-2);arrivals.needsUpdate=true;
-   const poses=Array.from({length:31},(_,i)=>edge.value-4*i);
+   const poses=Array.from({length:40},(_,i)=>max(180,edge.value-4*i));
    const samples=poses.map(d=>measure(d)),weights=samples.map(m=>m.peak);
+   for(const d of [93,130,163,edge.value-66,edge.value-22]){
+    const a=measure(d),b=measure(d+.02),c=measure(d);
+    if(a.peak!==c.peak||a.mass!==c.mass||abs(a.peak-b.peak)>2||abs(a.mass-b.mass)>full.mass*.005)
+     throw Error('Unstable crown during tiny movement at '+d);
+   }
    // Peak alpha alone misses a tree growing from a speck to full size.
    const widths=samples.map(m=>round(100*m.area/full.area));
    const cover=samples.map(m=>round(100*m.mass/full.mass));
@@ -498,9 +536,97 @@ function rig(){
      throw Error('Exposed elder '+[id,p.index]+' branches '+wood+' crown '+canopy+' overhead '+over);
     results.push(min(...canopy));
    }
+   // Include the actual parent visibility switch. The isolated material
+   // measurements above cannot detect a bare elder at its plot boundary.
+   const stand=new T.Group(),source=plots[0];
+   stand.userData.river=true;
+   for(const mat of [sky.rock,sky.foliage]){
+    const m=source.children.find(child=>child.material===mat);
+    stand.add(new T.Mesh(m.geometry,mat));
+   }
+   const family={gardens:[stand],towns:[],isles:[],crossings:[],retreats:[],falls:[]};
+   for(const d of [287,285.99,268,259,250,232,226,259,285.99,286.01]){
+    visibleCoast(family,{x:0,s:d});
+    if(stand.visible!==(d<286))throw Error('Early landmark cull');
+    if(!stand.visible)continue;
+    for(const m of stand.children){
+     m.onBeforeRender();
+     const weight=m.material.uniforms.canopyWeight.value;
+     m.onAfterRender();
+     if(abs(weight-ramp(286,232,d))>1e-6||U.canopyWeight.value!==1)
+      throw Error('Mismatched elder at '+d+' with '+weight);
+    }
+   }
    if(results.length!==3||gl.getError())throw Error('Riverbank render failed in '+id);
+   if(!id){
+    // Look back from the Whalesong rail approach. Isolate the upper
+    // branches above Shellsong's stone ribs and sample through its last LOD.
+    const a=region.hollows[0];
+    let patchwork;
+    scene.traverse(o=>{
+     if(o.position.x===a.x&&o.position.z===-a.s&&o.children.some(m=>m.material===sky.foliage))patchwork=o;
+    });
+    if(!patchwork)throw Error('Missing Shellsong');
+    const eye=new T.OrthographicCamera(-24,24,10,-10,.1,300);
+    const measure=d=>{
+     const tree=patchwork.children.find(o=>o.material===sky.foliage);
+     const sample=new T.Mesh(tree.geometry,tree.material);
+     sample.rotation.y=-a.angle;patch.add(sample);
+     eye.position.set(.6*d,20,-.8*d);eye.lookAt(0,20,0);
+     info.reset();r.setRenderTarget(target);r.render(patch,eye);
+     r.readRenderTargetPixels(target,0,0,size,size,pixels);patch.remove(sample);
+     let lit=0;
+     for(let j=0;j<pixels.length;j+=4)if(pixels[j]+pixels[j+1]+pixels[j+2]>210)lit++;
+     return lit;
+    };
+    const shell=[146,162,184,210,231].map(measure);
+    if(min(...shell)<max(180,.65*max(...shell)))throw Error('Bare Shellsong branches '+shell);
+    results.push(min(...shell));
+   }
    return results;
   }finally{r.setRenderTarget(null);target.dispose()}
+ };
+ window.checkMeridians=async()=>{
+  const id=region.id;
+  if(!gazette[id].some(o=>o[1]==='orbit'))return;
+  const night=g.N;
+  for(let i=0;i<120;i++){
+   const view=pose(-27,15,.01,-.36,10,'orrery');
+   if(view.gl)throw Error('WebGL at compass '+view.gl);
+   if(!view.streaming&&scene.getObjectByName('Compass meridian'))break;
+   await new Promise(requestAnimationFrame);
+  }
+  g.N=night;
+  const bands=[];
+  scene.traverse(o=>{
+   if(o.name!=='Compass meridian')return;
+   const {position:p,masonry:m,bevel:uv}=o.geometry.attributes;
+   if(o.material!==sky.rock||!m||!uv)throw Error('Unpainted compass');
+   let lo=Infinity,hi=0,glaze=0,metal=0;
+   for(let i=0;i<p.count;i++){
+    const radius=hypot(p.getX(i),p.getY(i),p.getZ(i));
+    lo=min(lo,radius);hi=max(hi,radius);
+    const k=m.getX(i);
+    if(k===84)metal++;
+    else if(k===75||k===76)glaze++;
+    else throw Error('Unexpected compass finish '+k);
+   }
+   if(!glaze||!metal||!(hi<o.position.y-3.16))throw Error('Compass strikes base or lost finish '+hi);
+   bands.push([lo,hi]);
+  });
+  bands.sort((a,b)=>a[0]-b[0]);
+  if(bands.length!==4||bands.some(([r],i)=>i&&r<=bands[i-1][1]))
+   throw Error('Missing or intersecting compass rings '+JSON.stringify(bands));
+  const group=scene.getObjectByName('Compass meridian').parent,finishes=new Set();
+  for(const m of group.children){
+   if(m.name==='Compass meridian'||(m.material!==sky.rock&&m.material!==sky.bright))continue;
+   const layer=m.geometry.attributes.masonry;
+   if(!layer)throw Error('Missing dial or lantern finish');
+   for(let i=0;i<layer.count;i++)finishes.add(layer.getX(i));
+  }
+  if(finishes.has(0)||![38,86,87,89,90].every(k=>finishes.has(k)))
+   throw Error('Unpainted plinth or waylight '+[...finishes]);
+  return bands.length;
  };
  window.checkCapital=()=>{
   const [X,S]=wonderSurvey[0][0],{lane,cross,market,street}=crownPlan;
@@ -537,6 +663,17 @@ function rig(){
   if(!(inside>23&&inside<lane-2.65&&outside>lane+2.65&&outside<36))
    throw Error('Pinched shopping street '+[inside,outside]);
   for(const d of [-1,1]){
+   // Walk the lower shopfronts both ways, then sample the stair collision
+   // surface and the clear headroom above it between the handrails.
+   const x=X+12.05*d;
+   sweep(x,S-8,crownBase+2.8,0,-28,'Shop walk');
+   sweep(x,S-36,crownBase+2.8,0,28,'Shop walk return');
+   for(let z=9;z<35;z+=.3){
+    if(abs(localGround(0,x,S-z)-crownBase-1.34)>.13)throw Error('Uneven walk '+z);
+    const hit={t:2},u=X+9.36*d,y=castleHill(8,z);
+    airContact(chart.cells,u,S-z,y+1.6,0,0,-2.7,hit);
+    if(!(hit.t<=1&&hit.t>.2))throw Error('Missing stair or blocked landing '+[d,z,hit.t]);
+   }
    for(const z of [14,29,49,70])if(streetBelow(dir,X+d*lane,S-z,20)?.name!==street(d))throw Error('Missing '+street(d));
   }
   for(const offset of [-2.5,0,2.5]){
@@ -611,13 +748,311 @@ function rig(){
   if(closed.size!==ledges.length)throw Error('Missing underside below the noon bell');
   return {boards,panes,beds:beds.size,ledges:closed.size};
  };
+ // Compare the same cobbles in sun and shade as the glider pulls back.
+ // Read visibility through the game's shader, before haze or exposure.
+ window.checkSky=()=>{
+  const e=g.coast,points=g.bay.byId.heights.points;
+  const hits=[];
+  for(const p of points){
+   pose(p.s-7,p.y,0,0,p.x,'shore');
+   const gardens=flightChart(region.id).cells.gardens;
+   const c=cos(p.angle),n=sin(p.angle);
+   function sweep(x,y,z,dx,dy,dz,blocked){
+    const hit={t:2};
+    gardenContact(gardens,p.x+c*x-n*z,p.s-n*x-c*z,p.y+y,c*dx-n*dz,-n*dx-c*dz,dy,hit,.1);
+    if((hit.t<=1)!==blocked)throw Error('Island '+p.index+' '+[x,y,z,dx,dy,dz,hit.t]);
+    return hit;
+   }
+   const down=sweep(0,1,0,0,-20,0,true);
+   const up=sweep(0,-19,0,0,19,0,true);
+   if(down.y<.9||up.y>=0)throw Error('Bad support normals');
+   for(const d of [-1,1]){
+    sweep(0,-5,8*d,0,0,-16*d,true);
+    sweep(0,0,8*d,0,0,-16*d,false);
+    sweep(0,-21,11*d,0,0,-22*d,false);
+   }
+   const glider={x:p.x,s:p.s,chart:e.chart};
+   const y=clearPassage(glider,{x:p.x,s:p.s,y:p.y},p.y-16,true);
+   if(y<p.y-3.53||y>p.y-3.1||!glider.blocked)throw Error('Unprotected island '+y+' '+p.y);
+   const pilot={x:p.x,s:p.s,y:y+.2,chart:e.chart};
+   const arm=clearChase(pilot,{sine:n,c},2,-.85,.16,gardens);
+   if(arm.D>=1||arm.D<=.15)throw Error('Camera entered floating island');
+   sweep(0,pilot.y-p.y,0,0,arm.D*(sin(arm.dip)+.16*cos(arm.dip)),arm.D*(cos(arm.dip)-.16*sin(arm.dip)),true);
+   hits.push(gardens[p.index].shelves.length);
+  }
+  return hits;
+ };
+ window.checkChase=()=>{
+  // Walk the full sightline, including a ridge between two clear endpoints.
+  let checks=0;
+  function check(floorAt,y,dip,offset=.17){
+   const e={x:0,s:0,y,chart:{floorAt}},frame={sine:0,c:1};
+   const view=clearChase(e,frame,1.6,dip,offset);
+   if(!Number.isFinite(view.dip)||!(view.D>0&&view.D<=1.6))throw Error('Lost chase framing');
+   const run=view.D*(cos(view.dip)-offset*sin(view.dip));
+   const rise=view.D*(sin(view.dip)+offset*cos(view.dip));
+   for(let j=1;j<=100;j++){
+    const t=j/100;
+    if(y+rise*t<=floorAt(0,-run*t))throw Error('Clipped at '+[dip,y,j,view.dip,run,rise]);
+   }
+   checks++;
+   return view;
+  }
+  for(const slope of [.3,1,3,9])for(const y of [.055,.31,.78,1.33])for(const pitch of [-1,-.4,.17,.56,1.1]){
+   check((x,s)=>-s*slope,y,pitch);
+   check((x,s)=>max(0,slope*(.32-abs(.61+s))),y,pitch);
+  }
+  if(check(()=>0,4,-.61).dip!==-.61)throw Error('Camera pushed in open sky');
+  if(check(()=>0,.49,-.96).dip!==-.96)throw Error('Lost upward view above water');
+  // Both endpoints and every point on the sightline clear these banks.
+  // The old near plane still cut a diagonal hole across the viewport.
+  for(const side of [-1,1])for(const aspect of [.6,1.8,3.2]){
+   const pilot={x:0,s:0,y:.2,chart:{floorAt:x=>max(0,side*x*3)}};
+   const near=chaseClip(pilot,{sine:0,c:1},1.5,.2,0,.4,aspect);
+   if(!(near>0&&.2-1.2*near/sqrt(3)>near*aspect*3/sqrt(3)))throw Error('Bank in near plane '+[near,side,aspect]);
+   checks++;
+  }
+  const e=g.coast;
+  for(let k=0;k<32;k++){
+   const a=k*TAU/32,c=cos(a),n=sin(a);
+   const floor=(x,s)=>e.chart.floorAt(e.x+n*s,e.s+c*s,true,true,false,e.y);
+   check(floor,floor(0,0)+.13,-.66);
+  }
+  // Cross actual banks at grazing angles and at full zoom-out. Sample
+  // the interior too, independently of the renderer's corner probes.
+  const height=(x,s)=>max(0,localGround(region.id,x,s));
+  let crossed=0,best=0;
+  window.bankPose=null;
+  for(let j=0;j<144;j++){
+   const x=e.x+17*sin(j*.73),s=e.s+28*cos(j*1.26),y=height(x,s)+.11;
+   if(y<.5)continue;
+   const heading=j*2.4,n=sin(heading),c=cos(heading),frame={sine:n,c};
+   const pilot={x,s,y,chart:{floorAt:height}},pitch=j%3===0?-.44:j%3===1?.34:.89;
+   const {D,dip}=clearChase(pilot,frame,j%2?1.54:3.44,pitch,.18);
+   const C=cos(dip),S=sin(dip),boom=D*(C-.18*S),eye=y+D*(S+.18*C);
+   const near=chaseClip(pilot,frame,boom,eye,dip,.41,w/h);
+   function coverage(z){
+    let nHit=0;
+    for(let j=0;j<=6;j++)for(let i=-6;i<=6;i++){
+     const up=z*(.82-j/3)/sqrt(3),right=z*i/6*w/h/sqrt(3);
+     const ahead=z*C+up*S-boom;
+     if(eye+up*C-z*S<=height(x+n*ahead+c*right,s+c*ahead-n*right))nHit++;
+    }
+    return nHit;
+   }
+   if(coverage(near))throw Error('Terrain inside projection '+[x,s,y,heading,dip,near,eye]);
+   const clipped=coverage(.73*D);
+   if(clipped)crossed++;
+   const score=clipped*hypot(height(x+.5,s)-height(x-.5,s),height(x,s+.5)-height(x,s-.5));
+   if(score>best&&j%2&&pitch>0){best=score;window.bankPose=[s,y,.16-pitch,heading,x,'shore']}
+   checks++;
+  }
+  return {checks,crossed};
+ };
+ window.bankShots=()=>{
+  const result=checkChase(),p=g.bay.byId.heights.points[0];
+  const shots=[['garden',p.s-21*cos(p.angle),p.y+3,-.17,p.angle,p.x-21*sin(p.angle),'shore']];
+  if(window.bankPose)shots.push(['bankClip',...window.bankPose]);
+  const t=region.towns.find(o=>o.ground&&o.lots.some(l=>l.y>1));
+  if(t){
+   const l=t.lots.find(l=>l.y>1),a=townWorld(t,0,l.z+9),b=townWorld(t,l.x,l.z);
+   shots.push(['stairs',a.s,t.ground+3.1,.08,atan2(b.x-a.x,b.s-a.s),a.x,'shore']);
+  }
+  const mills=[];
+  scene.traverse(o=>{if(o.userData.mill)mills.push(o)});
+  for(const [i,o] of mills.entries()){
+   const a=o.rotation.y+.24;
+   shots.push(['mill'+i,-o.position.z-17*cos(a),o.position.y+6.8,.08,-a,o.position.x+17*sin(a),'shore']);
+  }
+  return {result,shots};
+ };
+ window.checkWear=()=>{
+  const id=region.id;
+  const seen=new Set(),walls=new Set(),roofs=new Set();
+  let bytes=0;
+  scene.traverse(o=>{
+   const a=o.geometry?.attributes.site;
+   if(!a||seen.has(a))return;
+   seen.add(a);
+   if(!(a.array instanceof Uint8Array)||a.itemSize!==2||a.count!==o.geometry.attributes.position.count)
+    throw Error('Invalid surface exposure attribute');
+   bytes+=a.array.byteLength;
+   const keys=o.material===sky.shop?roofs:walls;
+   for(let i=0;i<a.count;i+=3){
+    const key=a.getX(i);
+    if(key!==a.getX(i+1)||key!==a.getX(i+2)||key>159||key&&!(key%32))
+     throw Error('Mixed weather keys on a triangle');
+    if(key)keys.add(key);
+   }
+  });
+  const shared=[...roofs].filter(key=>walls.has(key));
+  if(shared.length<10)throw Error('Missing roof or wall age variation '+shared);
+  for(const [index,t] of region.towns.entries()){
+   const expected=[t.ground?0:2,0,4,1,3,1,0,0,t.ground?1:2,4][id];
+   for(let lot=0;lot<t.lots.length;lot++){
+    const key=siteWear(id,addressSeed(id,832746+id*425+index*4359,lot),!t.ground);
+    if(floor(key/32)!==expected||!shared.includes(key))throw Error('Incorrect local wear in '+t.name+' lot '+lot);
+   }
+  }
+  return {bytes,shared:shared.length,climates:[...new Set(shared.map(key=>floor(key/32)))]};
+ };
+ window.checkTreeBeds=()=>{
+  const id=region.id,point=new THREE.Vector3();
+  let town=0,verge=0,planters=0;
+  function check(group,x,y,z){
+   point.set(x,y,z).applyMatrix4(group.matrixWorld);
+   const s=-point.z,p=surveyPosition({x:point.x,s},id),track=railway.trackside(p.x,p.s);
+   const gap=point.y-localGround(id,point.x,s);
+   if(gap>.01||track?.d<6.2)throw Error('Unsupported tree or rail conflict '+[id,point.x,s,gap,track?.d]);
+  }
+  scene.traverse(node=>{
+   const stems=node.geometry?.stems,group=node.parent;
+   if(!stems||node.geometry.streamedPlot)return;
+   const at=group.position;
+   const village=region.towns.find(t=>hypot(t.x-at.x,t.s+at.z)<.01);
+   if(!village&&!postRoads[id].lots.some(([x,s])=>hypot(x-at.x,s+at.z)<.01))return;
+   node.updateWorldMatrix(true,false);
+   for(let i=0;i<stems.length;i+=8){
+    const x=stems[i],z=stems[i+2];
+    if(stems[i+7]<.01)continue; // secondary leader atop a pine
+    // Lagoon towns only have stone tubs raised above the pier.
+    if(village&&abs(z)===25&&(abs(x)===18||abs(abs(x)-23.57)<.001)){
+     const rim=village.ground?village.ground+.37:1.29;
+     if(stems[i+1]>rim||stems[i+1]<rim-.6)throw Error('Detached planter tree in '+village.name);
+     planters++;continue;
+    }
+    check(node,x,stems[i+1],z);
+    if(village)town++;else verge++;
+   }
+  });
+  if(!town&&!planters)throw Error('Missing town tree sample in zone '+id);
+  return {town,verge,planters};
+ };
+ window.checkWhalesong=()=>{
+  const phase=g.bay.phase,night=g.N;
+  try{
+   const phases=[0,15.75,175,180,282,359.9,40.25];
+   for(const ph of phases){
+    g.bay.phase=ph;time+=.2;
+    pose(7,44,.12,0,0,ph===180?'bell':'day');
+    const now=daylightMinute(ph)+(ph*4)%1;
+    for(const [hand,period] of [['minute',60],['hour',720]]){
+     const m=scene.getObjectByName('Suncrown '+hand);
+     if(!m||!(abs(1-cos(m.rotation.z+TAU*now/period))<1e-9))
+      throw Error('Suncrown '+hand+' out of time at '+ph);
+    }
+   }
+   const court=scene.getObjectByName('Suncrown hour').parent;
+   const [cx,cs]=wonderSurvey[0][0];
+   const row=court.userData.orchard.filter(([x])=>abs(x)>93);
+   for(const [x,y,z,h] of row){
+    const site=surveyPosition({x:cx+x,s:cs-z},0);
+    const track=railway.trackside(site.x,site.s);
+    if(track&&(track.tunnel||track.d<6.2+.15*h))throw Error('Tree on Suncrown line '+[x,z,track.d]);
+    for(let j=0;j<5;j++){
+     const a=j*2.4+x+z;
+     const soil=localGround(0,cx+x+cos(a)*h*.108,cs-z-sin(a)*h*.108);
+     if(crownBase+y-.06>soil+.01)throw Error('Suspended orchard root '+[x,z,j]);
+    }
+   }
+   if(row.filter(([x])=>x>0).length<12)throw Error('Lost the eastern grove');
+   const trees=court.children.find(o=>o.geometry?.stems)?.geometry;
+   let standards=0;
+   for(let i=0;i<trees.stems.length;i+=8){
+    const [x,y,z,,top]=trees.stems.subarray(i,i+8);
+    if(top-y<8.8||crownPlan.rows.some(row=>abs(z-row)<4))
+     throw Error('Tree in front of a sign '+[x,y,z,top]);
+    if(abs(x-61)<11&&abs(z-46)<7)throw Error('Tree in a mooring tower');
+    standards++;
+   }
+   if(standards<25)throw Error('Missing avenue trees');
+   const p=riverTower(g.bay.byId.horizon.points[2],0),o=origins[0];
+   let setback=Infinity,crossing=Infinity;
+   for(const road of postRoads[0].paths)for(const [x,s,y,w] of road){
+    const distance=hypot(p.x-x,p.s-s);
+    if(distance>35)continue;
+    setback=min(setback,distance-w);
+    const rail=railway.trackside(x+o.x-6,s+o.s-35);
+    if(rail?.d<w)crossing=min(crossing,rail.y-y);
+   }
+   if(!(setback>8&&setback<10&&crossing>6&&crossing<8))
+    throw Error('Lantern quay or viaduct clearance '+[setback,crossing]);
+   return {standards,orchard:row.length,phases:phases.length,setback,crossing};
+  }finally{g.bay.phase=phase;g.N=night}
+ };
+ window.royalShade=()=>{
+  const T=window.THREE,[X,S]=wonderSurvey[0][0],width=64,height=96;
+  const ground=[],uv=[],quad=new T.BufferGeometry(),stage=new T.Scene(),lens=new T.Camera();
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+   const x=(i+.5)*12/width-6,z=10+(j+.5)*56/height;
+   ground.push(X+x,castleHill(x,z)+.32,z-S);
+   uv.push((i+.5)*2/width-1,(j+.5)*2/height-1);
+  }
+  quad.setAttribute('position',new T.Float32BufferAttribute(ground,3));
+  quad.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const mat=new T.ShaderMaterial({uniforms:U,
+   vertexShader:'varying vec3 wp;void main(){wp=position;gl_Position=vec4(uv,0.,1.);gl_PointSize=1.;}',
+   fragmentShader:sky.common+'\nvarying vec3 wp;void main(){gl_FragColor=vec4(vec3(occlusion(wp)),1.);}'});
+  const points=new T.Points(quad,mat);points.frustumCulled=false;stage.add(points);
+  const output=new T.WebGLRenderTarget(width,height),bytes=new Uint8Array(width*height*4);
+  const result=[];
+  let reference;
+  try{
+   for(const d of [42,70,105,145,162]){
+    time+=1;pose(-d,9,-.07,-.16,0,'royal');
+    info.reset();r.setRenderTarget(output);r.render(stage,lens);
+    r.readRenderTargetPixels(output,0,0,width,height,bytes);r.setRenderTarget(null);
+    reference??=bytes.slice();
+    let shade=0,error=0;
+    for(let i=0;i<bytes.length;i+=4){shade+=bytes[i];error+=abs(bytes[i]-reference[i])}
+    const scale=1/(255*width*height);
+    result.push([d,+(shade*scale).toFixed(3),+(error*scale).toFixed(3)]);
+   }
+   if(U.wideMix){
+    // Move one street block. The wide update runs between fine updates,
+    // and must hold the old projection until the new one has faded in.
+    const old=U.wideMap.value,vp=U.wideVP.value.clone();
+    time+=.37;pose(-140,9,-.07,-.16,0,'royal');
+    pose(-140,9,-.07,-.16,0,'royal');
+    if(U.wideMix.value!==0||U.oldWideMap.value!==old||U.wideMap.value===old||
+       !U.oldWideVP.value.equals(vp)||U.wideVP.value.equals(vp))throw Error('Lost wide shadow registration');
+    for(let i=0;i<6;i++){
+     const prev=U.wideMix.value;
+     time+=.032;pose(-140,9,-.07,-.16,0,'royal');
+     if(U.wideMix.value<=prev||U.wideMix.value-prev>.3)throw Error('Wide shadows jumped');
+    }
+    if(U.wideMix.value!==1)throw Error('Wide shadow blend did not finish');
+    time-=.56;pose(-140,9,-.07,-.16,0,'royal');
+    if(U.wideMix.value!==1)throw Error('Stale wide shadows on rewind');
+   }
+   if(!window.baseline){
+    // Sample the plaster just outside the south gable of the Royal Road bakery.
+    // With just the raised ribs casting, a picket of sunlit stripes appears.
+    const lot=crownLots().find(l=>l.street==='Royal Road'&&l.x>0&&l.z===crownPlan.rows[2]);
+    const wall=quad.getAttribute('position');
+    for(let j=0;j<height;j++)for(let i=0;i<width;i++)
+     wall.setXYZ(j*width+i,X+lot.x+9*((i+.5)/width-.5),crownBase+12.1+j/height,
+      lot.z+lot.depth*.5+.035-S);
+    wall.needsUpdate=true;
+    time+=1;pose(-54.4,13.83,-.08,-.35,19.8,'royal');
+    r.setRenderTarget(output);r.render(stage,lens);
+    r.readRenderTargetPixels(output,0,0,width,height,bytes);
+    for(let i=0;i<bytes.length;i+=4)
+     if(bytes[i]<230*U.shadowFade.value)throw Error('Sun leaks through the shop roof');
+   }
+   if(gl.getError())throw Error('Street shadow probe failed');
+   return result;
+  }finally{r.setRenderTarget(null);mat.dispose();quad.dispose();output.dispose()}
+ };
  window.checkShadowEase=()=>{
   const T=window.THREE,e=g.coast,output=new T.WebGLRenderTarget(96,96);
   const origin=new T.Vector3(e.x,e.y,-e.s),lens=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const check=new T.Scene(),quad=new T.PlaneGeometry(2,2);
+  // Measure the fine map within its full-strength footprint. The wider
+  // map has an independent refresh clock and is exercised on Royal Road.
   const mat=new T.ShaderMaterial({uniforms:{...U,basePoint:{value:origin}},
    vertexShader:'varying vec2 st;void main(){st=position.xy;gl_Position=vec4(st,0.,1.);}',
-   fragmentShader:sky.common+'\nuniform vec3 basePoint;varying vec2 st;void main(){float v=occlusion(basePoint+vec3(st.x,0.,st.y)*39.);gl_FragColor=vec4(vec3(v),1.);}'});
+   fragmentShader:sky.common+'\nuniform vec3 basePoint;varying vec2 st;void main(){float v=occlusion(basePoint+vec3(st.x,0.,st.y)*20.);gl_FragColor=vec4(vec3(v),1.);}'});
   check.add(new T.Mesh(quad,mat));
   function sample(){
    const bytes=new Uint8Array(96*96*4);
@@ -650,6 +1085,78 @@ function rig(){
    if(U.shadowMix.value!==1)throw Error('Stale shadows on rewind');
    return {changed,worst,weights:weights.map(x=>+x.toFixed(3))};
   }finally{r.setRenderTarget(null);output.dispose();quad.dispose();mat.dispose()}
+ };
+ // The tips and supporting sprays fade in place. Measure spread and
+ // opacity independently, in both directions, using the real vertices.
+ window.checkSprayFade=()=>{
+  const T=window.THREE,patch=new T.Scene(),view=new T.OrthographicCamera(-3,3,3,-3,.1,20);
+  const source=scene.getObjectByName('Garden bough').material;
+  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:source.uniforms,vertexShader:source.vertexShader,
+   fragmentShader:'varying float opacity;void main(){gl_FragColor=vec4(vec3(opacity),1.);}'});
+  const target=new T.WebGLRenderTarget(128,128),pixels=new Uint8Array(128*128*4),results={};
+  for(const layer of ['tips','needles','shoots','sprays','brush','fans']){
+   if(scene.getObjectByName('Garden '+layer).material.depthWrite||sky.foliage.depthWrite)
+    throw Error('Faint paint blocks the tree behind it in '+layer);
+  }
+  view.position.set(3,2,5);view.lookAt(0,0,0);patch.background=new T.Color(0);
+  try{
+   for(const type of [1,3,9,12,13,14]){
+    const geo=branchForm(T,type),kind=type===3||type===14?3:1;
+    for(const [key,values] of Object.entries({root:[0,0,0,.31],dimensions:[3.1,3.2,kind,.24],tone:[.2,.4,.6,1]}))
+     geo.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(values),4));
+    geo.instanceCount=1;
+    const sample=new T.Mesh(geo,mat);
+    sample.frustumCulled=false;patch.add(sample);
+    function measure(w){
+     geo.attributes.tone.setW(0,w);geo.attributes.tone.needsUpdate=true;
+     info.reset();r.setRenderTarget(target);r.render(patch,view);
+     r.readRenderTargetPixels(target,0,0,128,128,pixels);
+     let area=0,peak=0;
+     for(let i=0;i<pixels.length;i+=4)if(pixels[i]){area++;peak=max(peak,pixels[i])}
+     return [area,peak];
+    }
+    const steps=[0,.125,.35,.6,1],inward=steps.map(measure),outward=steps.reverse().map(measure).reverse();
+    patch.remove(sample);geo.dispose();
+    const [[empty],[start,dim],[middle,half],[late,bright],[full,peak]]=inward;
+    if(empty||!(start>0&&start===middle&&middle===late&&late===full&&
+       dim>10&&dim<65&&dim<half&&half<bright&&bright<peak&&peak===255)||String(inward)!==String(outward))
+     throw Error('Unstable spray fade for '+type+' '+inward+' / '+outward);
+    results[type]=inward;
+   }
+   return results;
+  }finally{r.setRenderTarget(null);mat.dispose();target.dispose()}
+ };
+ // Move the eye across the relief transition while keeping the same
+ // point under the centre pixel of a top-down orthographic lens.
+ window.checkRelief=()=>{
+  const T=window.THREE,patch=new T.Scene(),view=new T.OrthographicCamera(-1,1,1,-1,.1,100);
+  const source=sky.terrain,geo=new T.PlaneGeometry(4,4);
+  geo.rotateX(-PI/2);geo.translate(0,6,0);
+  for(const [name,v] of Object.entries({color:[1,1,1],meadow:[1,1,1],climate:[4,0,.65],
+   wideSlope:[.8,.6,0,.2],garden:[0]}))geo.setAttribute(name,new T.Float32BufferAttribute(Array(4).fill(v).flat(),v.length));
+  const mat=new T.ShaderMaterial({vertexShader:source.vertexShader,uniforms:source.uniforms,vertexColors:true,side:T.DoubleSide,
+   fragmentShader:'varying vec3 wp,N,climateW;void main(){gl_FragColor=vec4(wp.y/12.,N.x,climateW.z,1.);}'});
+  const target=new T.WebGLRenderTarget(1,1),bytes=new Uint8Array(4),old=r.getRenderTarget();
+  const apron=source.uniforms.apron,saved=apron.value;
+  patch.add(new T.Mesh(geo,mat));view.rotation.x=-PI/2;
+  function sample(d){
+   view.position.set(d,24,0);view.left=-1-d;view.right=1-d;view.updateProjectionMatrix();
+   info.reset();r.setRenderTarget(target);r.render(patch,view);
+   r.readRenderTargetPixels(target,0,0,1,1,bytes);
+   const t=ramp(104,184,d),x=.8*t;
+   const expected=255*x/hypot(x,1-.4*t);
+   if(abs(bytes[0]-127.5)>1||abs(bytes[1]-expected)>1||abs(bytes[2]-255*(.65+.2*t))>1)
+    throw Error('Moving or unblended relief at '+d+' with backlog '+apron.value+' '+bytes);
+   return bytes[1];
+  }
+  try{
+   const path=Array.from({length:65},(_,i)=>76+i*2);
+   apron.value=0;
+   const inFlight=path.map(sample);
+   apron.value=109;
+   if(String(path.reverse().map(sample).reverse())!==String(inFlight))throw Error('Relief changed on return');
+   return new Set(inFlight).size;
+  }finally{apron.value=saved;r.setRenderTarget(old);target.dispose();geo.dispose();mat.dispose()}
  };
  window.checkPlants=()=>{
   // Check the actual paint used by the running material. Colour choices
@@ -716,9 +1223,13 @@ function rig(){
    if(tips!==count)throw Error('Blade count changed in '+name);
   }
   if(cells.size!==16)throw Error('Gaps in patch');
+  let leaflets=0;
   for(const {clover,angles} of seeds.values()){
    if(angles.size!==(clover?3:1))throw Error('Incomplete clover or overlapping blades');
+   if(clover)leaflets+=angles.size;
   }
+  const share=leaflets/budget.reduce((sum,n)=>sum+n,0);
+  if(share<.04||share>.11)throw Error('Clover share '+share);
   // Both cluster sizes must have leaves, cupped petals and raised centres.
   for(const [name,count] of [['flowers',small?2:3],['florets',small?1:2]]){
    const {brush}=scene.getObjectByName('Garden '+name).geometry.attributes;
@@ -811,7 +1322,21 @@ function rig(){
   const inside=(X,Z)=>hypot(X-origin.x-x,Z+origin.s+s)<174;
   for(const tile of tiles.values())for(const [X,Z] of tile.emitted)
    if(inside(X,Z))near.push(key(X,Z));
-  for(const {mesh} of distant.values()){
+  let shared=0;
+  for(const {mesh,keys,land} of distant.values()){
+   if(land.length!==4||mesh.geometry.drawRange.count!==0)throw Error('Unfinished distant surface');
+   for(const [q,key] of keys.entries()){
+    const near=tiles.get(key),far=land[q];
+    if(far.visible===!!near)throw Error('Double or missing terrain at '+key);
+    if(!near)continue;
+    const a=near.mesh.geometry.attributes,b=far.geometry.attributes;
+    for(let j=0;j<near.heights.length;j++){
+     if(a.position.getY(j)!==b.position.getY(j)||a.wideSlope.getX(j)!==b.wideSlope.getX(j)||
+       a.wideSlope.getY(j)!==b.wideSlope.getY(j)||a.wideSlope.getZ(j)!==b.wideSlope.getZ(j)||
+       a.wideSlope.getW(j)!==b.wideSlope.getW(j))throw Error('Mismatched terrain '+key+' vertex '+j);
+     shared++;
+    }
+   }
    const a=mesh.geometry.ridge||[];
    for(let i=0;i<a.length;i+=8)if(inside(a[i],a[i+2]))far.push(key(a[i],a[i+2]));
   }
@@ -820,9 +1345,26 @@ function rig(){
   if(i!==-1||!near.length||far.length!==near.length)
    throw Error('Tree mismatch '+[near.length,far.length,near[i],far[i]]);
   const gaps=[];
-  let young=0;
+  let young=0,scrub=0;
   for(const tile of tiles.values()){
    young+=tile.young;
+   const bed=tile.mesh.geometry.sprouts;
+   if(bed&&bed.moisture.length*12!==bed.cells.length)throw Error('Unsurveyed meadow');
+   const offset=tile.mesh.position;
+   // Probe the rendered plot. groundAt is the pilot's lower flight
+   // level inside tunnels, while plants root on the surface above it.
+   const ground=(x,s)=>{
+    const a=(x-tile.i*60)/2,b=(s-tile.j*60-1)/2;
+    const u=min(29,floor(a)),v=min(29,floor(b)),k=31*v+u;
+    const p=tile.mesh.geometry.attributes.position;
+    return landHeight(p.getY(k),p.getY(k+1),p.getY(k+31),p.getY(k+32),a-u,b-v);
+   };
+   for(const [x,y,z,size] of tile.thickets){
+    const X=x+offset.x+origin.x-6,S=-z-offset.z+origin.s-35;
+    if(!(size>0&&abs(y-ground(x,-z))<.001))throw Error('Detached shrub '+[X,S,y]);
+    if(railway.trackside(X,S)?.d<3.25)throw Error('Shrub in railway '+[X,S]);
+    scrub++;
+   }
    if(tile.limbs){
     const {position,branchTier}=tile.limbs.geometry.attributes;
     if(position.count!==branchTier.count)throw Error('Missing branch blend weights');
@@ -833,14 +1375,16 @@ function rig(){
     if(!tile.crowns?.geometry.stems?.length||!tile.limbs)throw Error('Missing log geometry or contact');
     for(let i=0;i<=16;i++){
      const t=i/16,u=X+f.c*t*f.length,v=S+f.d*t*f.length;
-     const h=groundAt(u+origin.x-6,v+origin.s-35);
+     const h=ground(u,v);
      if(abs(h-mix(f.base,f.end,t))>f.r*.65)throw Error('Detached log '+[u,v,h]);
     }
     gaps.push({...f,x:X,s:S,range:hypot(X-x,S-s)});
    }
   }
   window.inspectGaps=()=>gaps.sort((a,b)=>a.range-b.range).slice(0,4);
-  return {matched:near.length,steps,windfalls:gaps.length,young};
+  if(!shared)throw Error('Missing shared terrain');
+  if(!scrub&&![2,4].includes(origin.id))throw Error('No mid-height shrubs in '+origin.id);
+  return {matched:near.length,steps,windfalls:gaps.length,young,shared,scrub};
  };
  window.run=async(id,high,n,tier,stress,route,dive,swoop)=>{
   info.reset();
@@ -864,7 +1408,9 @@ function rig(){
   function frame(d){
    if(!count)info.reset();
    const x=wood.x+d*.08,s=wood.s+d,pitch=high?-.26:.04;
-   const height=route||woodWalks[id]?y:above(d,y);
+   // These scripted poses bypass freeClearance. Keep the same minimum
+   // clearance as the actual flight, including the Marigold knoll.
+   const height=route||woodWalks[id]?max(y,localGround(id,x,s)+.052):above(d,y);
    Object.assign(e,{x,s,y:height,target:height,heading:wood.heading,course:wood.heading,viewpoint:null,aimPitch:pitch,heldPitch:pitch,look:pitch,yaw:0,attitude:null,speed:high?20.31:12.656,vertical:0,push:0,sideSpeed:0});
    if(dive&&high){
     const pitch=-1.15;
@@ -922,7 +1468,16 @@ function rig(){
   window.pose=(d,alt,pitch,turn=0,side=0,orbit=null,gap=null)=>{
    info.reset(); // advance Three's upload frame even when counters are paused
    let x=wood.x+d*.08+side,s=wood.s+d,y=above(d,alt<0?localGround(id,x,s)-alt:wood.y+alt),heading=wood.heading+turn;
-   if(orbit==='elder'){
+   if(orbit==='house'){
+    const t=region.towns.find(t=>t.ground)||region.towns[0],lot=t.lots[side];
+    const target=townWorld(t,lot.x,lot.z);
+    heading=t.angle+lot.angle+lot.d*PI/2+turn;
+    x=target.x-d*sin(heading);s=target.s-d*cos(heading);y=hallDeck(t,lot)+alt;g.N=0;
+   }else if(orbit==='street'){
+    const t=region.towns.find(o=>o.ground);
+    const road=townWorld(t,streetBend(t,d)+side,d);
+    x=road.x;s=road.s;heading=t.angle+turn;y=t.ground+alt;g.N=0;
+   }else if(orbit==='elder'){
     const p=v.byId.horizon.points[side];
     heading=turn;
     x=p.x-d*sin(heading);s=p.s-d*cos(heading);
@@ -932,10 +1487,19 @@ function rig(){
     if(!o)return {missing:true};
     heading=o.side*1.18;x=o.X-side*sin(heading);s=o.S-side*cos(heading);
     y=max(localGround(id,x,s)+.78,o.height+alt);
-   }else if(orbit==='court'||orbit==='bell'||orbit==='day'){
+  }else if(orbit==='court'||orbit==='bell'||orbit==='day'||orbit==='royal'){
+   if(orbit==='royal'){g.bay.phase=24;time+=1/60}
     if(orbit!=='court')g.N=orbit==='bell'?1:0;
     const [X,S]=wonderSurvey[0][0];
     x=X+side;s=S+d;y=crownBase+alt;heading=turn;
+   }else if(orbit==='orrery'||orbit==='orreryNight'){
+    const j=gazette[id].findIndex(o=>o[1]==='orbit'),[X,S]=wonderSurvey[id][j];
+    x=X+side;s=S+d;y=wonderRise(id,j)+alt;heading=turn;g.N=orbit==='orreryNight'?1:0;
+   }else if(orbit==='inn'){
+    const inn=scene.getObjectByName('The Fig Tree Inn');
+    const pos=inn.localToWorld(new THREE.Vector3(side,alt,d));
+    const dir=new THREE.Vector3(0,0,-1).transformDirection(inn.matrixWorld);
+    x=pos.x;s=-pos.z;y=pos.y;heading=Math.atan2(dir.x,-dir.z)+turn;g.N=0;
    }else if(orbit==='shore'||orbit==='dusk'){
     x=side;s=d;y=alt;heading=turn;g.N=orbit==='dusk'?1:0;
    }else if(gap){
@@ -951,7 +1515,7 @@ function rig(){
     x=point.x-d*sin(turn);s=-point.z-d*cos(turn);heading=turn+side;
     y=Math.max(point.y+alt,localGround(id,x,s)+2);
    }
-   Object.assign(e,{x,s,y,target:y,heading,aimPitch:pitch,heldPitch:pitch,look:pitch,speed:0,attitude:null,viewpoint:null});
+   Object.assign(e,{x,s,y,target:y,heading,aimPitch:pitch,heldPitch:pitch,look:pitch,speed:0,attitude:null,viewpoint:null,cameraLift:0,cameraPull:0});
    // roamStage reads attitude, not aimPitch, for the chase camera.
    g.gale??=0;g.slip??=0;e.miles??=0;
    e.attitude={pitch,grade:pitch,view:e.heading,heading:e.heading,bend:.045,buffet:0,roll:0,lean:0,lag:0,leanRate:0,verticalLead:0};
@@ -976,14 +1540,21 @@ function rig(){
   const test=process.env.PLOTS?src
    .replace('return {update,sample,contours,rebase,fleet,preview,accept};','window.canopySurvey=()=>({tiles,distant,origin,update,pending:()=>waiting.length+queued.length});$&')
    .replace('const seedBank=[],gardens=[];',`$&
-    const emitted=[],fir=grove.firTree;
-    grove.record=(x,z)=>emitted.push([Math.fround(x+origin.x),Math.fround(z-origin.s)]);
-    grove.firTree=(x,y,z,...a)=>{grove.record(x,z);fir(x,y,z,...a)};`)
+    const emitted=[],fir=grove?.firTree;
+    if(grove){
+     grove.record=(x,z)=>emitted.push([Math.fround(x+origin.x),Math.fround(z-origin.s)]);
+     grove.firTree=(x,y,z,...a)=>{grove.record(x,z);fir(x,y,z,...a)};
+    }`)
    .replace('const tones=crownInks(id,form);','grove.record?.(x,z);$&')
    .replace('grove.stem(xx,base-.28,z,rootX','grove.record(xx,z);$&')
    .replace('grove.stem(xx,base-.16,z,xx+lean','grove.record(xx,z);$&')
-   .replace('return {heights,mesh,i,j,wood,limbs,crowns};','return {emitted,falls,young:sites.filter(b=>b?.young).length,heights,mesh,i,j,wood,limbs,crowns};'):src;
-  const html=test.replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
+   .replace('mesh,i,j,wood,limbs,crowns};','emitted,falls,thickets,young:sites.filter(b=>b?.young).length,mesh,i,j,wood,limbs,crowns};'):src;
+  const html=test.replace('return {update,sample,contours,rebase,fleet,preview,accept};',
+    'window.pendingForest=()=>waiting.length+queued.length;$&')
+   .replace('return {resize,draw,locate};','return {resize,draw,locate,renderer,U,scene,sky,camera,closePlants};')
+   .replace('function sakura(x,y,z,h,pink=true,trained=false){',
+    '$&if(palace&&!trained)(group.userData.orchard??=[]).push([x,y,z,h]);')
+   .replace('function figTreeInn(T,sky,g,b,trim,lit,leaves,shell){',"$&g.name='The Fig Tree Inn';")
    .replace('closePlants();residents(lens);','const plantNow=performance.now();closePlants();window.plantMS=performance.now()-plantNow;residents(lens);')
    .replace('resize();frame=requestAnimationFrame(tick);',()=> '('+rig.toString()+')();');
   const viewport=tablet?{width:1024,height:768}:portrait?{width:390,height:844}:phone?{width:844,height:390}:
@@ -997,6 +1568,8 @@ function rig(){
   if(process.env.BASE)await p.evaluate(()=>window.baseline=true);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>plantProfile()),[phone,touch]);
   if(!process.env.BASE)assert.deepEqual(await p.evaluate(()=>checkPlants()),[12,12,10]);
+  if(!process.env.BASE)assert(await p.evaluate(()=>checkRelief())>35,'Abrupt terrain transition');
+  if(!process.env.BASE)console.log('Spray fade',JSON.stringify(await p.evaluate(()=>checkSprayFade())));
   if(process.env.ADAPT)console.log('Field distance',await p.evaluate(()=>tuneField()));
   if(process.env.PLOTS)await p.evaluate(()=>checkSuccession());
   const walks=process.env.WALKS?JSON.parse(fs.readFileSync(process.env.WALKS,'utf8').replace(/^\uFEFF/,'')):[];
@@ -1024,12 +1597,37 @@ function rig(){
      assert(result.totals?.ridge>0||process.env.STRESS);
      // A full Swoop ends well beyond the flower bed on the woodland walk.
      // Test the same patch regardless of the length of the timed flight.
-     if(process.env.SWOOP)await p.evaluate(()=>pose(-6,0,.04));
+     if(process.env.SWOOP||id===6)await p.evaluate(()=>pose(-6,0,.04));
      console.log('Handoffs',await p.evaluate(()=>inspectTrees()));
      if(process.env.SHADE)console.log('Shadow ease',await p.evaluate(()=>checkShadowEase()));
     }
+    if(process.env.WEAR&&!high&&!process.env.BASE)
+     console.log('Weathering',id,JSON.stringify(await p.evaluate(()=>checkWear())));
+    if(process.env.COURT&&!high&&!process.env.BASE)
+     console.log('Tree beds',id,await p.evaluate(()=>checkTreeBeds()));
+    if(process.env.SURFACES&&!high&&!process.env.BASE){
+     const rings=await p.evaluate(()=>checkMeridians());
+     if(rings)console.log('Painted meridians',id,rings);
+    }
+    if(process.env.COURT&&!id&&!high&&!process.env.BASE)
+     console.log('Suncrown and riverbank',await p.evaluate(()=>checkWhalesong()));
+    if(process.env.ROYAL&&!id&&!high){
+     const report=await p.evaluate(()=>royalShade());
+     console.log('Royal Road shade',JSON.stringify(report));
+     if(!process.env.BASE)assert(report[0][1]>.25&&report[0][1]<.95&&report.every(a=>a[2]<.09),'Shadows moved across Royal Road');
+    }
     if(process.env.SHOTS){
      const shots=high?[['vista',-31,38,-.27],['hill',-19,14,-.31,.28]]:[['trail',-16,.2,.02],['brush',-4,-.83,.028,.79]];
+     if(process.env.WEAR&&!high)shots.push(['house',23,16,-.21,.52,0,'house'],['trim',15,5,.1,-.41,2,'house']);
+     if(process.env.BANKS&&!high){
+      const positions=await p.evaluate(()=>bankShots());
+      console.log('Bank crossings',positions.result);
+      shots.push(...positions.shots);
+     }
+     if(process.env.SKY&&!id&&!high)shots.push(['portal',121.5,17.6,.15,4.41,68,'shore'],
+      ['shellsong',116,19,.12,3.86,68,'shore'],['eave',297,23,-.43,2.706,-7,'shore']);
+     if(process.env.ROYAL&&!id&&!high)
+      for(const d of [150,110,90,70,50])shots.push(['royal'+d,-d,9,-.07,-.16,0,'royal']);
      if(process.env.ELDERS&&!high){
       for(const d of [226,198,168,142,112,84])shots.push(['elder'+d,d,52,-.1,2.618,2,'elder']);
       for(const index of [0,1,2])shots.push(['bank'+index,206,43,-.07,2.618,index,'elder']);
@@ -1048,13 +1646,32 @@ function rig(){
      if(process.env.TOUR&&high)shots.push(['below',-7,-12,-1.32,-.21,28],['banking',-7,-21,-1.03,-.21,28],['reach',-74,25,-.23,.12]);
      if(id===0&&high&&process.env.TOUR)shots.push(['crossing',22,8,-.068,1.945,-.304,1],['headland',42,14,-.084,2.057,-.47,1]);
      if(process.env.COURT&&!id&&!high)shots.push(['gate',-6.2,10.58,.57,.23,-1.64,'court'],
+      ['railbank',2,6,-.23,3.48,107,'day'],
       ['parterre',10,14,.05,.89,1,'court'],['hall',39,11.8,.28,0,0,'court'],['court',8,31,-.78,.11,0,'court'],
       ['sills',76,30,.35,2.6,11,'court'],['wing',58,32,.25,-1.1,37,'court'],
       ['flags',-41,20,.17,.29,4,'court'],['flues',-39,24,-.42,1.29,9,'court'],
       ['eaves',-39,16,.28,1.29,10,'court'],['bazaar',-37,8,.07,.31,-49,'court'],
       ['soffit',-39,13,.66,1.29,11,'bell'],['cornice',71,32,.93,2.51,13,'bell'],
-      ['belfry',73,47,.62,2.8,14,'bell']);
+      ['belfry',73,47,.62,2.8,14,'bell'],['dial',7,44,.115,0,0,'day'],['lit',7,44,.115,0,0,'bell'],
+      ['castle',-62,55,-.09,-.34,30,'bell'],['avenue',-71,6.1,.26,-.32,-71.8,'day'],
+      ['books',-14.1,4,.03,-1.55,-64,'day'],['tea',-23.8,5,.06,-2,-64,'day'],
+      ['quay',163,9,-.1,.12,460,'shore'],['mooring',181,12,-.23,-.83,492,'shore'],
+      ['gable',-54.4,13.83,-.08,-.35,19.8,'royal'],['canopy',-68,16,-.19,-.51,-56,'day'],
+      ['towers',-63,58,-.14,-.09,9,'bell']);
+     if(process.env.SURFACES&&!high&&!id)
+      shots.push(['compass',-10,12,-.56,-.74,9,'orrery'],['meridian',-31,21,-.28,-.03,1,'orrery'],
+       ['needle',-11.5,7.6,-.27,-.47,6.9,'orrery'],['beacon',-10,6,.04,-1.31,-9,'orrery'],
+       ['brass',-30,20,-.19,-.04,1,'orreryNight'],['dial',-36,20,-.15,-.03,1,'orrery']);
      if(process.env.SURFACES&&!id&&!high){
+      shots.push(['terrace',-14,13,-.85,2.93,10,'day'],['stairs',-32,4.6,.13,.05,9,'day'],
+       ['shops',-18,9.35,-.1,1.88,6.5,'day'],['blossom',-24,14.4,.42,1.14,1.7,'day'],
+       ['return',-9,3.6,.04,3.126,12.12,'day'],['bed',-26,7.93,-.12,.61,3.65,'day'],
+       ['walk',-34,4.35,.025,.016,12.45,'day'],['steps',-32,8.2,-.29,.37,4.9,'day'],
+       ['turnout',-9,10,-.38,3.06,8,'day']);
+      for(let i=0;i<3;i++)shots.push(['branch'+i,12,18+3*i,.08,3.735,i,'elder']);
+      shots.push(['inn',59,14,.094,.32,-23,'inn'],['wood',376,19,.051,-1.22,16,'shore'],
+       ['bend',376,16,.047,-1.22,3,'shore'],['rockface',87,22,.12,1.94,362,'shore'],
+       ['bank',407,17,.054,1.22,-79,'shore'],['peak',62,52,-.22,1.94,385,'shore']);
       const face=[72,17.04,-.04,1.94,390]; // Whalesong, facing ESE across the cliff.
       shots.push(['wall',...face,'shore'],['shadow',...face,'dusk'],
        ['bark',-65,5.3,.14,1.56,46,'day'],['shade',-65,5.3,.14,1.56,46,'bell'],
@@ -1069,6 +1686,8 @@ function rig(){
       ['parade',-85,5.1,.04,-Math.PI/2,-42,'bell'],
       ['royal',-62,14,-.63,Math.PI/2,1,'day'],['ward',73.7,12.5,0,Math.PI/2,21,'day']);
      if(process.env.ARCADE&&!id&&!high)shots.push(
+      ['steps',31,9,-.65,.06,2.9,'street'],['curb',13,4,-.39,.13,2.6,'street'],
+      ['rose',-2,6.5,-.44,2.81,-62,'day'],['verge',-7,11,-.6,3.38,-53,'day'],
       ['market',-49,11.4,-.31,3.14,-56,'day'],['evening',-49,11.4,-.31,3.14,-56,'bell'],
       ['aisle',-50,8.9,-.29,3.14,-56,'day'],['lamps',-50,8.9,-.29,3.14,-56,'bell'],
       ['canvas',-50,7.8,-.46,2.08,-55,'day'],['counter',-54,4.4,-.18,1.65,-54,'day'],
@@ -1105,14 +1724,16 @@ function rig(){
       if(key==='sparrow'&&!process.env.BASE)console.log('Suncrown streets',await p.evaluate(()=>checkCapital()));
       if(key==='aisle')console.log('Apricot Arcade',await p.evaluate(()=>checkArcade()));
       await p.screenshot({path:'output/Sunwake-review/'+label+'-'+id+'-'+key+'.jpg',quality:93});
-      if(['aisle','sparrow','elder226'].includes(key)&&process.env.BENCH)console.log(key+' flight',await p.evaluate(async key=>{
+      if(['aisle','avenue','sparrow','elder226','royal150'].includes(key)&&process.env.BENCH)console.log(key+' flight',await p.evaluate(async key=>{
        let prev;
        const rows=[];
        for(let i=0;i<170;i++){
         const ms=await new Promise(requestAnimationFrame);
         if(i>=20)rows.push(ms-prev);
         prev=ms;
-        const shot=key==='elder226'?pose(226-i*.83,52-i*.16,-.1,2.618,2,'elder'):
+        const shot=key==='royal150'?pose(-150+i*.64,9,-.07,-.16,0,'royal'):
+         key==='elder226'?pose(226-i*.83,52-i*.16,-.1,2.618,2,'elder'):
+         key==='avenue'?pose(-76+i*.36,5.1,.14,-.21,-72,'day'):
          key==='aisle'?pose(-35-i*.17,8.3,-.24,3.14,-56,'day'):pose(-12-i*.4,4.3,.02,Math.PI,29.1,'day');
         if(shot.gl)throw Error('Flight render failed');
        }
@@ -1123,6 +1744,7 @@ function rig(){
     if(process.env.PLOTS&&high&&id===6&&!process.env.BASE)console.log('Sun tracking',await p.evaluate(()=>checkSunflowers()));
     if(process.env.TREELINE&&high&&id===6&&!process.env.BASE)
      console.log('Treeline',JSON.stringify(await p.evaluate(()=>checkTreeline())));
+    if(process.env.SKY&&!high)console.log('Chase & sky gardens',id,await p.evaluate(()=>[checkChase(),checkSky()]));
     assert.deepEqual(errors,[]);
    }
   }

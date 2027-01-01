@@ -45,8 +45,9 @@ function fieldStudy(T,sky,scene,camera){
  const bands=plantBands(matchMedia('(pointer:coarse)').matches);
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{...sky.U,leaves:{value:leafPrints(T)}},
-  vertexShader:sky.common+crownBlend+grassAir+grassWind+`
+  vertexShader:sky.common+crownBlend+leafFade+grassAir+grassWind+`
    attribute vec4 root,dimensions,tone,brush;
+   attribute float leafPhase;
    varying vec4 leafUV,base,lobe;
    varying vec4 dryBrush;
    varying float opacity;
@@ -59,6 +60,8 @@ function fieldStudy(T,sky,scene,camera){
     float style=floor(dimensions.w),seed=fract(dimensions.w);
     float a=root.w,ca=cos(a),sa=sin(a);
     vec3 p=position;
+    opacity=k==6.&&brush.z!=7.?1.:tone.w;
+    if(leafPhase>0.&&opacity<1.)opacity=sprayOpacity(opacity,seed+leafPhase);
     p.z*=.79+.36*seed;
     if((k<=2.||k==7.)&&brush.z!=6.){
      // Follow a different growth habit per spray, even on the same tree.
@@ -83,9 +86,6 @@ function fieldStudy(T,sky,scene,camera){
     }
     p.xz=mat2(ca,sa,-sa,ca)*p.xz;
     bool herb=k==4.||k==5.;
-    // One visibility weight per tier. Keep attachment points, flower
-    // heads and the painted leaf contours fixed throughout the blend.
-    opacity=k==6.&&brush.z!=7.?1.:tone.w;
     vec2 turn=vec2(0.);
     if(herb){
      vec3 roof=woodlandLight(root.xz+chartOffset);
@@ -112,11 +112,12 @@ function fieldStudy(T,sky,scene,camera){
     if(brush.z>2.5&&brush.z<6.5)vigor=brush.z==6.?p.y:flex;
     // One slow movement for the bough and one for its bright outer leaves.
     vec3 delta=vec3(0.);
-    if(!herb){
-     float windPhase=dot(root.xz+chartOffset,vec2(.49,.28))-clock*1.49;
-     float gustWave=sin(windPhase)+.33*sin(2.12*windPhase+a);
-     delta=vec3(.63,.18,.34)*gustWave*(.032+gust*.044)*vigor;
-     if(brush.z<2.5||brush.z>6.5)delta.y+=.021*sin(clock*2.83+dot(p.xz,vec2(6.,4.))+a)*brush.w;
+    if(!herb&&windFront.w>0.){
+     float sway=branchSway(root.xz+chartOffset,clock,gust)*vigor;
+     delta.xz=windFront.xy*sway;
+     delta.y=.19*sway;
+     if(sway>0.&&dot(root.xyz-cameraPosition,root.xyz-cameraPosition)<2500.&&(brush.z<2.5||brush.z>6.5))
+      delta.y+=.71*sway*sin(clock*3.83+dot(p.xz,vec2(6.,4.))+a)*brush.w*(1.-smoothstep(22.,50.,length(root.xyz-cameraPosition)));
     }
     // Undeformed crown coordinates keep paint attached as leaves sway.
     vec3 shape=p+delta;
@@ -146,7 +147,7 @@ function fieldStudy(T,sky,scene,camera){
     float depth=length(ray);
     // Follow the socket instead of chasing sun flecks with each flutter.
     vec3 rest=wp-delta*vec3(w,h,w);
-    dryBrush.z=depth<78.?1.-occlusion(rest+vec3(0.,.095,0.))*(1.-smoothstep(59.,78.,depth)):1.;
+    dryBrush.z=1.-occlusion(rest+vec3(0.,.095,0.));
     // Scattering varies more slowly than leaf pigment. Interpolate the
     // view-dependent wash over the branch, as in the creek renderer.
     float beam=max(0.,dot(ray/max(.001,depth),sunDir));
@@ -171,7 +172,8 @@ function fieldStudy(T,sky,scene,camera){
    varying float opacity;
    varying vec3 wp;
    void main(){
-    if(opacity<.012)discard;
+    float alpha=opacity;
+    if(alpha<.003)discard;
     if(hidesPilot(wp,gl_FragCoord.xy))discard;
     float k=floor(leafUV.w+.5),part=floor(leafUV.z+.5);
     vec4 stamp=vec4(.62,.12,0.,1.);
@@ -179,7 +181,9 @@ function fieldStudy(T,sky,scene,camera){
     if(part<2.5){
      stamp=texture2D(leaves,leafUV.xy);
      float mass=smoothstep(5.,44.,depth);
-     if(stamp.a<.384-.188*mass)discard;
+     float cut=.384-.188*mass,aa=clamp(fwidth(stamp.a)*.55,.045,.29);
+     alpha*=smoothstep(cut-aa,cut+aa,stamp.a);
+     if(alpha<.003)discard;
      stamp.rgb/=max(.52-.14*mass,stamp.a);
      // As the camera brushes through a branch open the gaps from the
      // shadows outwards. Keep the facing, sunlit tips in the foreground.
@@ -324,13 +328,18 @@ function fieldStudy(T,sky,scene,camera){
     col*=1.-.16*smoothstep(.57,.97,base.g)*smoothstep(.39,.78,base.r);
     col-=.71*max(vec3(0.),col-(part==3.?.945:.835));
     col=col*mix(vec3(1.),vec3(.39,.53,.79),night)*aerial.w+aerial.rgb;
-    gl_FragColor=vec4(col,opacity);
+    gl_FragColor=vec4(col,alpha);
    }
   `});
  softenGrass(T,mat);
 
+ // The painted backdrop and the fading overlays must never write a
+ // solid depth silhouette when only a trace of the paint is visible.
+ const detail=new T.ShaderMaterial({side:mat.side,uniforms:mat.uniforms,
+  vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,depthWrite:false});
+ softenGrass(T,detail);
  const names=['bough','tips','fir','needles','ivy','fern','flowers','bracken','shrubs','shoots','sorrel','florets','sprays','brush','fans'];
- const batches=[4096,1024,3072,384,4096,4096,512,192,4096,512,384,2048,2048,512,512].map((n,i)=>plantBatch(T,scene,branchForm(T,i),mat,names[i],n));
+ const batches=[4096,1024,3072,384,4096,4096,512,192,4096,512,384,2048,2048,512,512].map((n,i)=>plantBatch(T,scene,branchForm(T,i),i===1||i===3||i===9||i>=12?detail:mat,names[i],n));
  const grass=meadowBlades(T,sky,scene,batches);
  const ridges=sky.ridges=ridgeForest(T,sky,scene);
  const motes=forestMotes(T,sky,scene);
@@ -424,6 +433,7 @@ function fieldStudy(T,sky,scene,camera){
   if(geo?.ridge){ridges.gather(m,eye,frustum);return}
   if(geo?.sprouts)grass.gather(m,eye,frustum);
   if(!m.material?.userData.foliage||!geo?.instanceCount)return;
+  const presence=m.userData.canopyWeight??1;
   const transform=m.matrixWorld,box=geo.boundingSphere;
   const scale=transform.getMaxScaleOnAxis();
   // The streamed landscape uses translation only. Keep the general
@@ -432,10 +442,13 @@ function fieldStudy(T,sky,scene,camera){
   const plain=scale===1&&mtx[0]===1&&mtx[5]===1&&mtx[10]===1;
   if(plain)focus.set(eye.x-mtx[12],eye.y-mtx[13],eye.z-mtx[14]);
   else focus.copy(eye).applyMatrix4(inverse.copy(transform).invert());
-  if(focus.distanceToSquared(box.center)>((149+canopyOverlap)/scale+box.radius)**2)return;
+  // The forest already stamps a distant canopy wash onto the ground.
+  // Gather the separate village and landmark crowns for the wide page,
+  // including trees behind the eye that can still shade the street.
+  const shadeRange=sky.refreshWide&&!geo.streamedPlot?184:sky.refreshShadows?68:16;
+  if(focus.distanceToSquared(box.center)>(max(149+canopyOverlap,shadeRange)/scale+box.radius)**2)return;
   const {position,sizeType,color}=geo.attributes,P=position.array,D=sizeType.array,C=color.array;
   const groups=geo.groves??=survey(geo),roots=geo.plantRoots;
-  const shadeRange=sky.refreshShadows?68:16;
   const fine=bands.fine*fineReach(sky);
   for(const group of groups){
    const bounds=group.bounds,radius=bounds.radius*scale;
@@ -456,10 +469,10 @@ function fieldStudy(T,sky,scene,camera){
     if((!seen||distance2>reach*reach)&&distance2>shadeRange*shadeRange)continue;
     if(plain){tmp.x+=mtx[12];tmp.y+=mtx[13];tmp.z+=mtx[14]}
     else tmp.applyMatrix4(transform);
-    if(batch<4&&span>.7&&distance2<68*68){
+    if(batch<4&&span>.7&&distance2<shadeRange*shadeRange){
      const fir=batch===2;
      if(distance2<256)shelter+=ramp(256,0,distance2)*ramp(-1,2,tmp.y-eye.y)*min(1,span*.43);
-     if(sky.refreshShadows&&umbra.instanceCount<cap){
+     if((sky.refreshShadows||sky.refreshWide&&!geo.streamedPlot)&&umbra.instanceCount<cap){
       const a=silhouettes.array,k=umbra.instanceCount++*6;
       a[k]=tmp.x;a[k+1]=tmp.y-(fir?.079*height:0);a[k+2]=tmp.z;
       a[k+3]=width*(fir?.241:.339);a[k+4]=height*(fir?.36:.272);a[k+5]=width*(fir?.233:.301);
@@ -479,7 +492,7 @@ function fieldStudy(T,sky,scene,camera){
     }
     // Give the leaves and needles a longer approach. Ground plants
     // and trailing ivy still follow the meadow.
-    const outer=!shrub&&(batch===0||batch===2)?treeReach:grassReach;
+    const outer=batch===0||batch===2?detailReach(shrub,span):grassReach;
     const rank=seed%1,socket=herb?height*(cell===5?.42:.36):0;
     const dy=eye.y-tmp.y+socket;
     const horizontal=(eye.x-tmp.x)**2+(eye.z-tmp.z)**2;
@@ -490,12 +503,12 @@ function fieldStudy(T,sky,scene,camera){
      batches[batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],body);
      continue;
     }
-    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),fine,rank,outer);
-    batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],cell===6?tips:1);
+    const tips=body&&plantFade(max(ground2,root2*plantFineFloor**2),cell===6?fine:bands.fine,rank,outer);
+    batches[shrub?8:batch].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],cell===6?tips:presence);
     if(batch===0||batch===2){
      const support=crownSupport(body,distance2,span,rank,shrub);
-     if(support)batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],support);
-     if(tips)batches[shrub?9:batch+1].put(tmp.x,tmp.y,tmp.z,batch===2?a+2.51:angle,width,height,cell,seed,C[k],C[k+1],C[k+2],tips);
+     if(support)batches[shrub?13:batch===2?14:12].put(tmp.x,tmp.y,tmp.z,angle,width,height,cell,seed,C[k],C[k+1],C[k+2],presence*support);
+     if(tips)batches[shrub?9:batch+1].put(tmp.x,tmp.y,tmp.z,batch===2?a+2.51:angle,width,height,cell,seed,C[k],C[k+1],C[k+2],presence*tips);
     }
    }
   }

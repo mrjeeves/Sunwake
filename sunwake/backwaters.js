@@ -322,6 +322,8 @@ function glassHarp(T,sky,g,b,d,lit,rand,shell){
 function buildHollow(T,sky,r,a){
  const g=new T.Group(),b=facets(T,true),detail=facets(T,true),lamps=facets(T),rand=random(a.seed);
  const grove=woodland(T,sky,r.book,b,a.seed+88);
+ const site=siteWear(r.id,a.seed,a.base<1.4);
+ b.expose(site);detail.expose(site);
  const {style}=a,ink='#35283f',wood='#984836',gold='#ffb746',white='#fff1c0',skyBlue='#60dfdd';
  const colors=biomePaint[r.id],jade=colors[6],leaf=colors[7],slate=colors[3],ochre=colors[4];
  const accent=['#f4614e','#f6a43f','#6faef2','#ee667f','#e44838','#c677f1','#ffad29','#6682ee','#17aea9','#428cd3'][r.id];
@@ -694,10 +696,10 @@ function* trailLandmarks(T,sky,r,sites){
   const start=site.points[0];
   const mid=site.points.reduce((p,q)=>({x:p.x+q.x/site.points.length,s:p.s+q.s/site.points.length}),{x:0,s:0});
   const center=kind==='relay'||kind==='mail'?start:mid;
-  const theta=rand()*TAU,H=6.52+rand()*3.86;
   const mill=kind==='wind'||kind==='race';
+  const theta=rand()*TAU,H=(mill?8.58:6.52)+rand()*(mill?2.6:3.86);
   let anchor;
-  for(let i=0;i<92;i++){
+  for(let i=0;i<(mill?240:92);i++){
    const t=theta+i*2.4,d=(kind==='race'?41:26)+i*.39;
    const x=center.x+sin(t)*d,s=center.s+cos(t)*d;
    if(abs(x-6)>380||abs(s-35)>439)continue;
@@ -710,13 +712,25 @@ function* trailLandmarks(T,sky,r,sites){
    // every direction in a confined valley is partially sheltered.
    if(mill){
     const floor=max(0,y)+1.38;
-    const bearing=millBearing(r.id,x,s,floor+H-.48,2.97,5.69,yaw);
+    // A clear rotor alone can leave the door in a cliff or a thin
+    // pedestal over the sea. Survey a full working yard and its approach.
+    let low=y,high=y;
     for(let j=0;j<12;j++){
-     const a=j*TAU/12,h=localGround(r.id,x+3*cos(a),s+3*sin(a));
-     bearing.score=min(bearing.score,(floor+H*.47-h)/H);
+     const a=j*TAU/12,h=localGround(r.id,x+6*cos(a),s+6*sin(a));
+     low=min(low,h);high=max(high,h);
     }
-    if(!anchor||bearing.score>anchor.score)anchor={x,s,y,...bearing};
-    if(bearing.score<0)continue;
+    if(anchor?.open&&min(low-.24,floor-high-.18,2.6-(high-low))<=anchor.yard)continue;
+    const bearing=millBearing(r.id,x,s,floor+H-.48,2.97,5.69,yaw);
+    const sn=sin(bearing.yaw),cs=cos(bearing.yaw);
+    const ground=(d,u=0)=>localGround(r.id,x+d*sn+u*cs,s-d*cs+u*sn);
+    const toe=ground(9),drop=floor-max(0,toe);
+    const open=bearing.score>=0&&high<floor+H*.36;
+    let yard=min(low-.24,floor-high-.18,2.6-(high-low),toe-.18,drop-.48,2.32-drop);
+    for(const u of [-1,0,1])yard=min(yard,.29-abs(ground(9,u)-toe),
+     .55-abs(ground(10,u)-toe),floor-.25-ground(5,u),floor-.52*drop-ground(7.6,u)+.08);
+    const score=(open?10:0)+min(0,yard)+min(.25,bearing.score);
+    if(!anchor||score>anchor.score||open&&yard>=0)anchor={x,s,y,yaw:bearing.yaw,score,open,toe,yard};
+    if(!open||yard<0)continue;
    }else anchor={x,s,y,yaw};
    break;
   }
@@ -732,6 +746,7 @@ function* trailLandmarks(T,sky,r,sites){
   // Reserve the moving silhouette as well as the foundation. Allow
   // for the crown leaning in from outside the podium on sloping ground.
   clearings.push({x,s,radius:observatory?12:glass?9.4:10});
+  if(mill)clearings.push({x:x+10*sin(anchor.yaw),s:s-10*cos(anchor.yaw),radius:6.6});
   if(kind==='mail'||kind==='relay'||kind==='swift'){
    signalStation(T,sky,r,site,g,H,rand);
    yield g;continue;
@@ -739,13 +754,14 @@ function* trailLandmarks(T,sky,r,sites){
   const b=facets(T,false,true),lit=facets(T),grove=woodland(T,sky,r.book,b,345+site.index);
   const foundation=()=>flightShell(r.id,'marker:'+site.id,x,s,floorY,-g.rotation.y);
   const beam=(p,q,w,col=wood)=>timber(b,p,q,w,col);
-  if(!glass)wildBank(b,grove,theme,site.index*719+r.id*501+3815);
+  if(!glass)wildBank(b,grove,theme,site.index*719+r.id*501+3815,mill,r.id===2||r.id===9&&floorY>18);
   if(mill){
    const tower=foundation();
    tower?.column(0,0,2.66,0,H);
    tower?.column(0,0,2.29,H,H+2.61);
    g.userData.mill=true;
    windHouse(b,H,kind==='race');
+   millApproach(b,floorY,anchor.toe);
    const wheel=facets(T,false,true);
    windSails(wheel,5.69,kind==='race'?red:teal);
    const m=wheel.mesh(sky.rock);m.position.set(0,H-.48,2.97);

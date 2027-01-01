@@ -18,7 +18,7 @@ const mantle=[
  [0xaf4820,0xd86727,0xffe4cb],[0x7f4934,0xa26a46,0xe9b27f],
  [0xa33e1d,0xcb6735,0xf6c194],[0xe9c6b5,0xffeee3,0xffe7d9]
 ];
-function fittedAnimal(T,species,near,aloft){
+function fittedAnimal(T,species,near,courier){
  const [cx,cy,rx,ry,puff,eyes,ex,ny,snout,earX,earY,ew,eh,lean,W,H,D]=facePatterns[species];
  const joins=[];
  const p=[],ink=[],surface=[],bones=[],faces=[],J=.84;
@@ -105,14 +105,14 @@ function fittedAnimal(T,species,near,aloft){
  // the head joint. Their crowns nest between the ears.
  // The three lead couriers keep their field insignia when they put on
  // a formal coat. Their little fixtures turn with the head and ears.
- if(aloft&&fox){
+ if(courier&&fox){
   oval(.073,1.041,.056,.186,.055,.16,'#184947',3,0,24,.037);
   oval(.064,1.024,.149,.168,.013,.113,'#163f3d',3,0,21);
   oval(.056,1.062,.203,.023,.023,.009,gold,3,0,11,0,5);
   for(const d of [-1,1])oval(.061+.022*d,1.064,.205,.019,.006,.008,cream,3,0,10,.01*d);
   oval(.176,1.088,.148,.027,.071,.014,cream,3,0,17,.029);
  }
- if(aloft&&otter){
+ if(courier&&otter){
   oval(-.033,1.047,.023,.202,.062,.171,'#8f2836',3,0,25,.024);
   oval(.022,1.11,.075,.024,.023,.024,gold,3,0,11,0,5);
   for(const d of [-1,1]){
@@ -124,12 +124,12 @@ function fittedAnimal(T,species,near,aloft){
   }
   oval(0,eyeY+.004,.274,.075,.005,.005,gold,3,0,11,0,5);
  }
- if(aloft&&bunny){
+ if(courier&&bunny){
   for(const d of [-1,1])oval(-.115+d*.04,1.044,.137,.052,.035,.019,'#b22c4b',3,0,14,.015*d);
   for(let i=0;i<6;i++)oval(-.115+.022*sin(i*PI/3),1.044+.022*cos(i*PI/3),.16,.017,.017,.011,cream,3,0,10);
   oval(-.115,1.044,.173,.016,.016,.012,gold,3,0,10,0,5);
  }
- if(!erm&&!aloft){
+ if(!erm&&!courier){
   const brim=[[1.004,.169],[1.019,.186],[1.026,.189],[1.057,.187],[1.062,.192],[1.099,.226],[1.125,.218],[1.152,.146],[1.158,.001]];
   grid(near?33:16,8,4,0,8,0xffffff,(u,v)=>{
    const a=TAU*u,[y,r]=brim[round(v*8)],x=r*sin(a);
@@ -259,37 +259,6 @@ function fittedAnimal(T,species,near,aloft){
   const r=size*[.016,.073,.091,.049,.132][species],lo=bunny||otter||mouse;
   return [r*sin(a)+(bunny?0:.28)*sin(phase),.26+v*(lo?(bunny?.16:-.167):.51),-.118-(lo?(bunny?.06:.42)*v:.207*sin(phase))+r*cos(a),u,v,.87+.13*v];
  });
- if(aloft){
-  // A hovering courier stands on the spine of a folded letter. Its flap
-  // drapes over the leading edge and the wax seal faces the approaching pilot.
-  const paper='#fff2c9',lining='#c87540',pale='#ffdaa1';
-  const W=.293;
-  grid(2,1,10,0,0,paper,(u,v)=>[(u-.5)*W*2,.001,.16-v*.321]);
-  for(const d of [-1,1]){
-   grid(1,1,10,0,0,pale,(u,v)=>[d*W,-.088+v*.089,(u-.5)*.321],d>0);
-   grid(2,1,10,0,0,pale,(u,v)=>[(u-.5)*W*2,-.088+v*.089,d*.16],d<0);
-   grid(2,1,10,0,0,lining,(u,v)=>[(u-.5)*W*2,-.084+v*.009,d*.161],d<0);
-   grid(1,1,10,0,0,paper,(u,v)=>[u*d*W,-.085*(1-u)*(1-v)+.002,.164+v*.003],d<0);
-   grid(1,1,10,0,5,gold,(u,v)=>[u*d*W,-.083*(1-u)+.001+v*.006,.168],d<0);
-   for(let i=0;i<3;i++){
-    // The pinions open in sequence and twist toward their tips.
-    grid(near?12:6,4,11,d,0,i===2?'#ffdf91':i===1?'#ffeac3':'#fff9df',(u,v)=>{
-     const w=sin(PI*u)**.58;
-     const x=.243+(.302-i*.051)*u;
-     const y=-.047+(.137-.071*i)*u+.069*u*u+(.5-v)*.098*w;
-     return [d*x,y,-.064+.087*i+.033*w*sin(v*PI)-.08*u,0,0,.88+.12*w];
-    },d>0);
-   }
-  }
-  grid(1,1,10,0,0,lining,(u,v)=>[(u-.5)*W*2,-.088,(v-.5)*.322]);
-  oval(0,-.056,.171,.045,.046,.014,'#ae2431',10,0,14);
-  oval(0,-.055,.178,.035,.035,.011,'#ed4933',10,0,14);
-  for(let j=0;j<10;j++){
-   const r=j%2?.011:.026,R=j%2?.026:.011;
-   const a=j*PI/5,b=(j+1)*PI/5;
-   grid(1,1,10,0,5,gold,(u,v)=>[mix(sin(a)*r,sin(b)*R,u)*v,-.055+mix(cos(a)*r,cos(b)*R,u)*v,.191]);
-  }
- }
  const geo=new T.InstancedBufferGeometry();
  geo.setIndex(faces);geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
  geo.setAttribute('cloth',new T.Float32BufferAttribute(surface,4));geo.setAttribute('bone',new T.Float32BufferAttribute(bones,4));
@@ -409,6 +378,11 @@ function tailor(T,sky){
   }
   if(part==3.||part==7.||part==4.){
    if(part==7.){
+    // Keep a hare's ears behind the peaked cap, clear of its gold band.
+    if(species==1.&&(k==0.||k==4.)){
+     float cap=smoothstep(.92,1.04,p.y);
+     p.z-=.156*cap;p.x+=side*.057*cap;
+    }
     float flick=side*(.185*sin(t*11.1+side)*pow(max(0.,cos(t*2.31+side)),11.)+.037*sin(t*2.75));
     vec2 hub=vec2(side*.179,.929);
     p.xy=rot(p.xy-hub,flick)+hub;n.xy=rot(n.xy,flick);

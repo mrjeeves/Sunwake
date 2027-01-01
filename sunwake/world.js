@@ -70,6 +70,11 @@ function makeWorld(){
  // geometry out of the mirror so a reflection can never look playable.
  const objectives=new T.Group(),thread=routeThread(T,objectives),threadLight=lightThread(T,objectives,U);
  const preflight=[];
+ // The water garden can first enter view mid-flight. Link its shader
+ // with the other lit materials, but defer painting the atlas until then.
+ sky.lotus=lotusPaint(T,sky);
+ const gardenShader=new T.Mesh(new T.BufferGeometry(),sky.lotus);
+ if(!parallel)preflight.push(gardenShader);
  const cockpit=new T.Group(),wakeLines=makeWakeLines(T,scene,preflight),ringWake=makeRingWake(T,objectives);
  scene.add(cockpit);
  cockpit.add(camera,mirror,glider.fuselage,whale.actor,motherWhale.actor);
@@ -100,41 +105,37 @@ function makeWorld(){
  const theatre=skyTheatre(T,scene,sky),flutter=paperFlock(T,scene),lanterns=festivalLights(T,scene);
  // Bake sunlight for the current reach. Keep the depth grid aligned locally
  // even as the direction of the sun changes over the course of the day.
- const lightView=new T.OrthographicCamera(-58,58,58,-58,2,192);
- lightView.layers.set(1);
  const smallScreen=matchMedia("(pointer: coarse)").matches;
  let size=smallScreen?1024:1536;
  // The depth pages alternate at the original update rate. Neither pass
  // needs colour, so keep only a single byte for each colour attachment.
- function shadowPage(){
-  return new T.WebGLRenderTarget(size,size,{format:T.RedFormat,minFilter:T.NearestFilter,
-   magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(size,size)});
+ function shadowPage(n){
+  return new T.WebGLRenderTarget(n,n,{format:T.RedFormat,minFilter:T.NearestFilter,
+   magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(n,n)});
  }
- let shadow=shadowPage(),history=shadowPage(),blendTime=0;
+ // Give each cascade room on the sunward side for towers and hills well
+ // beyond the receivers. Keep the fine map's texel size and world bias.
+ function sunBand(radius,depth,n,current,previous,matrix,prior,weight){
+  const view=new T.OrthographicCamera(-radius,radius,radius,-radius,2,depth*2+2);
+  view.layers.set(1);
+  return {view,depth,page:shadowPage(n),history:shadowPage(n),current,previous,matrix,prior,weight};
+ }
+ const fine=sunBand(58,190,size,U.shadowMap0,U.shadowMap1,U.shadowVP,U.previousSun,U.shadowMix);
+ const wide=sunBand(176,304,smallScreen?640:1024,U.wideMap,U.oldWideMap,U.wideVP,U.oldWideVP,U.wideMix);
+ let blendTime=0;
  const depthMaterial=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false});
  const centre=new T.Vector3(),lightAxis=new T.Vector3(),shadowTarget=new T.Vector3();
  let anchor=-Infinity,shadowTime=0,lastSpray=-1;
- function sunlight(road){
-  if(!sky.refreshShadows){
-   U.shadowMix.value=blendTime?ramp(0,blendTime,time-shadowTime):1;
-   return;
-  }
-  const elapsed=time-shadowTime,valid=Number.isFinite(anchor)&&elapsed>0&&elapsed<.26;
-  if(abs(road-anchor)>=13)anchor=round(road/16)*16;
-  shadowTime=time;
-  const at=g.coast||channel(anchor+29,country),sunDir=U.sunDir.value;
-  shadowTarget.set(at.x,2,-at.s);
-  // A jump to another place, time or map resolution must start clean.
-  // During ordinary flight each receiver stays fixed in world space.
-  blendTime=valid&&centre.distanceToSquared(shadowTarget)<18*18&&lightAxis.dot(sunDir)>.999?
-   (.095+.038*sky.quality)*.83:0;
-  centre.copy(shadowTarget);lightAxis.copy(sunDir);
-  sky.ridges?.cast(renderer,at.x,-at.s);
-  const last=shadow;shadow=history;history=last;
-  U.previousSun.value.copy(U.shadowVP.value);
-  U.shadowMap1.value=blendTime?history.depthTexture:shadow.depthTexture;
-  U.shadowMix.value=blendTime?0:1;
-  lightView.position.copy(shadowTarget).addScaledVector(sunDir,96);
+ const wideCentre=new T.Vector3(),wideAxis=new T.Vector3(),gridPoint=new T.Vector3();
+ let wideTime=-Infinity,wideBlend=0;
+ function bakeSun(band,blend){
+  const {view:lightView,page:last,history,depth,current,previous,matrix,prior,weight}=band;
+  const size=history.width;
+  band.page=history;band.history=last;
+  prior.value.copy(matrix.value);
+  previous.value=blend?last.depthTexture:history.depthTexture;
+  weight.value=blend?0:1;
+  lightView.position.copy(shadowTarget).addScaledVector(U.sunDir.value,depth+2);
   lightView.lookAt(shadowTarget);
   lightView.updateMatrixWorld(true);
   // Snapping the world origin lets the grid sweep across distant woods
@@ -142,14 +143,14 @@ function makeWorld(){
   // Preserve its sub-texel position on the old page, shifting by whole
   // texels during flight. Discard the old grid after jumps and resizes.
   const m=lightView.projectionMatrix.elements;
-  if(blendTime){
-   shadowTarget.applyMatrix4(U.previousSun.value).multiplyScalar(size*.5);
-   m[12]=(shadowTarget.x-round(shadowTarget.x))*2/size;
-   m[13]=(shadowTarget.y-round(shadowTarget.y))*2/size;
+  if(blend){
+   gridPoint.copy(shadowTarget).applyMatrix4(prior.value).multiplyScalar(size*.5);
+   m[12]=(gridPoint.x-round(gridPoint.x))*2/size;
+   m[13]=(gridPoint.y-round(gridPoint.y))*2/size;
   }else m[12]=m[13]=0;
   lightView.projectionMatrixInverse.copy(lightView.projectionMatrix).invert();
   scene.overrideMaterial=depthMaterial;
-  renderer.setRenderTarget(shadow);
+  renderer.setRenderTarget(band.page);
   renderer.render(scene,lightView);
   scene.overrideMaterial=null;
   // The crowns use their own perforated depth material. Retain the
@@ -158,8 +159,47 @@ function makeWorld(){
   renderer.autoClear=false;lightView.layers.set(3);
   renderer.render(scene,lightView);
   renderer.autoClear=clear;lightView.layers.set(1);
-  U.shadowMap0.value=shadow.depthTexture;
-  U.shadowVP.value.multiplyMatrices(lightView.projectionMatrix,lightView.matrixWorldInverse);
+  current.value=band.page.depthTexture;
+  matrix.value.multiplyMatrices(lightView.projectionMatrix,lightView.matrixWorldInverse);
+ }
+ // The broad shadows move slowly. Schedule them between fine updates, never
+ // on camera turns. Refresh both immediately after a warp or a daylight cut.
+ function scheduleSun(road){
+  const dir=U.sunDir.value,reset=!Number.isFinite(anchor)||time<shadowTime;
+  if(reset)shadowTime=-Infinity;
+  sky.refreshShadows=reset||time-shadowTime>=.095+sky.quality*.038||
+   (g.coast?(g.coast.x-centre.x)**2+(g.coast.s+centre.z)**2>16*16:abs(road-anchor)>=13)||
+   lightAxis.dot(dir)<.999;
+  if(abs(road-anchor)>=13)anchor=round(road/16)*16;
+  if(g.coast)shadowTarget.set(g.coast.x,2,-g.coast.s);
+  else{
+   const at=channel(anchor+29,country);
+   shadowTarget.set(at.x,2,-at.s);
+  }
+  const shift=wideCentre.distanceToSquared(shadowTarget),align=wideAxis.dot(dir);
+  const cut=reset||time<wideTime||shift>48*48||align<.999;
+  const age=time-wideTime;
+  sky.refreshWide=cut||age>2||(!sky.refreshShadows&&age>.32&&
+   (shift>14*14||align<.999997||age>1.1+.35*sky.quality));
+  if(sky.refreshWide)wideBlend=cut?0:.28;
+ }
+ function sunlight(){
+  const sunDir=U.sunDir.value;
+  if(sky.refreshWide){
+   wideTime=time;wideCentre.copy(shadowTarget);wideAxis.copy(sunDir);
+   bakeSun(wide,wideBlend);
+  }else U.wideMix.value=wideBlend?ramp(0,wideBlend,time-wideTime):1;
+  if(!sky.refreshShadows){
+   U.shadowMix.value=blendTime?ramp(0,blendTime,time-shadowTime):1;
+   return;
+  }
+  const elapsed=time-shadowTime;
+  shadowTime=time;
+  blendTime=elapsed>0&&elapsed<.26&&centre.distanceToSquared(shadowTarget)<18*18&&lightAxis.dot(sunDir)>.999?
+   (.095+.038*sky.quality)*.83:0;
+  centre.copy(shadowTarget);lightAxis.copy(sunDir);
+  sky.ridges?.cast(renderer,centre.x,centre.z);
+  bakeSun(fine,blendTime);
  }
  const wingFlight=flightPartners(T,scene,sky,camera);
  const roads=countryLanes(T,sky,scene);
@@ -192,7 +232,7 @@ function makeWorld(){
    }
    batch.add(sample);
   });
-  batch.add(new T.Mesh(new T.BufferGeometry(),sky.residentPaint));
+  batch.add(new T.Mesh(new T.BufferGeometry(),sky.residentPaint),gardenShader);
   compileLit(batch);
   // Extra companion programs share the renderer cache. Delay their links
   // until after the first paint so they cannot queue ahead of the title.
@@ -326,7 +366,8 @@ function makeWorld(){
   mirror.position.set(camX,-camY,boom);mirror.rotation.set(dip,0,-tilt);
   // Leave room for the raised wing as the eye crosses the trailing edge.
   const wingClip=a.closeUp?.055:g.bay?min(.73*camD,max(.36*camD,camD-1.035*paperScale)):2.25;
-  const clip=g.bay&&a.path.close>0&&!a.closeUp?max(.105,wingClip):wingClip;
+  const clip=g.bay&&a.path.close>0&&!a.closeUp?min(a.path.near??Infinity,max(min(.105,.86*camD),wingClip)):
+   min(a.path.near??Infinity,wingClip);
   if(camera.near!==clip){
    camera.near=mirror.near=clip;
    camera.updateProjectionMatrix();mirror.updateProjectionMatrix();
@@ -347,11 +388,12 @@ function makeWorld(){
   if(family.bay)U.chill.value=[0,.16,.98,.76,.28,.64,.06,.96,.86,.73][region.id];
   const front=g.bay?.front;
   U.shelf.value.set(front?.x||0,front?.z||0,front?.cover||0,front?.breaks||0);
-  U.storm.value=max(front?.cover||0,g.gale||0,l?.boss?.7:l?.biome==='rain'||l?.weather==='rain'?.64:0);
+  U.storm.value=g.bay?(front?.cover||0):max(g.gale||0,l?.boss?.7:l?.biome==='rain'||l?.weather==='rain'?.64:0);
   // Keep the sign of the bay's crosswind. Rain strengthens the passing
   // waves even beyond the small area where gusts steer the glider.
+  valleyWind(U,U.clock.value,family.bay?region.id:book.index,quiet);
   if(quiet)U.meadowWind.value.set(0,0);
-  else U.meadowWind.value.set(.078+.52*clamp(g.wind,-1,1),1+.48*U.storm.value+.35*min(1,U.gust.value));
+  else U.meadowWind.value.set(.52*clamp(g.wind,-1,1),1+.48*U.storm.value+.35*min(1,U.gust.value));
   if(climate){
    const amount=ramp(0,4.5,time-climate.at);
    U.chill.value=mix(climate.chill,U.chill.value,amount);
@@ -490,7 +532,7 @@ function makeWorld(){
      pip.rotation.set(p.pitch,-p.heading,p.bank,'YXZ');
      // Pip's model points along -X. Let him peek back over one fin.
      whale.swim(time,p.joy,-PI*.5-p.glance,0,.046,-.7);
-    }else actor=flightCast.put(p.id,p.x,p.y,-p.s,p.size,p.heading+p.glance,p.bank,p.joy,p.key,p.pitch);
+    }else actor=flightCast.put(p.id,p.x,p.y,-p.s,p.size,p.heading+p.glance,p.bank,p.joy,p.key,p.pitch,p);
     if(g.bay&&companionKeys.includes(p.key))companionModels.set(p.key,actor);
    }
    routeCast(flightCast);
@@ -557,12 +599,10 @@ function makeWorld(){
   U.clipRange.value.x=lens.near;
   // In free flight use actual movement since the last page. Crossing
   // the story camera's fixed grid mustn't interrupt a blend mid-flight.
-  sky.refreshShadows=!Number.isFinite(anchor)||time<shadowTime||time-shadowTime>=.095+sky.quality*.038||
-   (g.coast?(g.coast.x-centre.x)**2+(g.coast.s+centre.z)**2>16*16:abs(road-anchor)>=13)||
-   lightAxis.dot(U.sunDir.value)<.999;
+  scheduleSun(road);
   closePlants();residents(lens);
   bellsong(family.bay&&region.id===0?g.coast:null);
-  sunlight(road);
+  sunlight();
   sky.drawPool(renderer,lens);
   if(family.bay)lightPass.prepare(scene,lens,mode==='fly'&&plane.visible&&!teaVisit&&g.bay?g.coast:null);
   // Look up from the mirrored eye and flip that image only in the water.
@@ -657,7 +697,7 @@ function makeWorld(){
   if(tier===sky.quality)return;
   strain=stable=0;sky.quality=tier;
   size=(smallScreen?[1024,896,768]:[1536,1280,1024])[tier];
-  shadow.setSize(size,size);history.setSize(size,size);anchor=-Infinity;
+  fine.page.setSize(size,size);fine.history.setSize(size,size);anchor=-Infinity;
   resize();
  };
  draw.prime=prime;

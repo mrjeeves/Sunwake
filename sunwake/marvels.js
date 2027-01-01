@@ -912,6 +912,88 @@ function windOrgan({id,j,b,lit,trees,shell,pivot,brass,ink,r}){
   p.needsUpdate=true;playing=!!k;
  }).name='Organ keys';
 }
+// A surveyor's wind rose beneath four independent meridians. Each
+// globe stays within its own spherical shell, even at the lowest turn.
+function waywardCompass(K){
+ const {b,lit,metal,hue,brass,stone,ash,sun,chalk,pivot}=K;
+ const blue='#203959',copper='#995433',ivory='#ead5ad';
+ for(let k=0;k<4;k++){
+  const R=7.2+1.62*k;
+  pivot(0,16,0,q=>{
+   q.expose(K.site,-16);
+   const p=(i,r,z)=>[r*cos(i*TAU/96),r*sin(i*TAU/96),z];
+   // Folded brass edges around an inset strip of lacquer. The rotating
+   // finish samples the wheel's XY coordinates, including the graduations.
+   const w=k%2?.18:.126,d=.09;
+   const profile=[[-w,-d,sun],[-w*.68,-d,metal],[w*.68,-d,sun],[w,-d,brass],[w,d,sun],[w*.68,d,metal],
+    [-w*.68,d,sun],[-w,d,copper]];
+   q.masonry(84);
+   for(let i=0;i<96;i++){
+    for(let j=0;j<profile.length;j++){
+     const [a,u,col]=profile[j],[c,v]=profile[(j+1)%profile.length];
+     q.quad(p(i,R+a,u),p(i+1,R+a,u),p(i+1,R+c,v),p(i,R+c,v),
+      col===metal?(i%4===0?ivory:k%2?blue:hue):col);
+    }
+    if(i%8===0&&i){
+     const tip=p(i,R-.5,0),l=p(i-.36,R-w,0),r=p(i+.36,R-w,0);
+     for(const side of [-1,1]){
+      const crest=p(i,R-w,side*d);
+      q.tri(l,tip,crest,sun);q.tri(crest,tip,r,copper);
+     }
+    }
+   }
+   porcelainGlobe(q,R,[.72,.65,.82,.68][k],[hue,'#ffca75','#76d7eb',chalk][k],24,k===3?55:56);
+  },(m,t,z)=>m.rotation.set(.71*k+.24*sin(.43*t),t*(.16+.05*k)+k+z,t*.24+k*.91)).name='Compass meridian';
+ }
+ // The stepped drum and dial share their outer seam. Give the inlaid
+ // needles a shallow spine that catches the light at a grazing angle.
+ b.masonry(38);
+ harbourTurn(b,0,0,[[-1,9.7,ash],[1.67,9.7,stone],[1.91,9.19,ivory],
+  [1.91,8.84,ash],[2.32,8.84,stone],[2.44,8.58]],48);
+ b.masonry(89);
+ harbourTurn(b,0,0,[[2.44,8.58,copper],[2.53,8.61,brass],[2.65,8.42,sun],
+  [2.65,8.22,copper],[2.56,8.12]],48);
+ const dial=(i,r,y=2.56)=>[r*sin(i*TAU/48),y,-r*cos(i*TAU/48)];
+ for(let i=0;i<48;i++){
+  b.masonry(90);
+  b.tri([0,2.56,0],dial(i+1,8.12),dial(i,8.12),blue);
+  b.masonry(89);
+  const h=i%3===0?7.29:7.6;
+  b.quad(dial(i-.09,h,2.59),dial(i+.09,h,2.59),dial(i+.09,8,2.59),dial(i-.09,8,2.59),brass);
+  b.quad(dial(i,6.94,2.59),dial(i+1,6.94,2.59),dial(i+1,7.02,2.59),dial(i,7.02,2.59),sun);
+  if(i%6===0){
+   const point=dial(i,i%12===0?6.8:4.89,2.59),hub=[0,2.86,0];
+   b.tri(hub,dial(i+3,2,2.59),point,i===0?'#e24532':i%12===0?chalk:metal);
+   b.tri(hub,point,dial(i-3,2,2.59),i===0?'#962d31':i%12===0?brass:'#3c8192');
+  }
+ }
+ b.masonry(0);
+ // The centre jewel casts a quiet pool of light across the dial at night.
+ b.brass(0,2.54,0,.57,.46,.38,copper,16);
+ lit.glass(0,2.92,0,.43,.29,.24,'#ffe7a4',12);
+ lit.ember(0,3.36,0,10.4,1.27,K.id);
+ for(let i=0;i<12;i++){
+  const a=i*TAU/12,x=16.9*sin(a),z=16.9*cos(a),h=i%3===0?7.3:4.48;
+  b.masonry(38);
+  harbourTurn(b,x,z,[[-2,1.25,ash],[1.91,1.25,stone],[2.17,1.05,ivory],[2.33,.89]],12);
+  b.masonry(89);
+  harbourTurn(b,x,z,[[2.33,.89,copper],[2.45,.92,brass],[2.57,.69]],12);
+  b.masonry(90);
+  harbourTurn(b,x,z,[[2.57,.69,metal],[h-.33,.48,blue],[h-.2,.59]],12);
+  // Four tapered gilt leaves pick out the cardinal faces.
+  b.masonry(89);
+  for(let j=0;j<4;j++){
+   const u=cos(j*PI/2),v=sin(j*PI/2);
+   const at=(t,w)=>[x+u*mix(.71,.5,t)-v*w,mix(2.57,h-.33,t),z+v*mix(.71,.5,t)+u*w];
+   b.quad(at(.04,0),at(.73,-.087),at(.96,0),at(.73,.087),brass);
+  }
+  b.masonry(0);
+  b.brass(x,h-.2,z,.61,.78,.2,brass,12);
+  courtLamp(b,lit,x,h,z,i%3===0?2.76:2.19,copper);
+  lit.ember(x,h+.74,z,5.1,.78,K.id);
+ }
+}
+
 function buildWonder(K,style){
  const {b,lit,trees,id,j,r,ink,brass,sun,light,pine,blue,scarlet,chalk,stone,ash,hue,metal,beam,gem,lamp,bush,sakura,pivot,spire,tower,arch,dial,cord}=K;
  function windmill(x,z,h,a){
@@ -1034,21 +1116,7 @@ function buildWonder(K,style){
   }
   if(!j)for(let i=0;i<4;i++)arch(0,-10-i*7,-3,8,9,18,1.51);
  }else if(style==='orbit'){
-  for(let k=0;k<4;k++)pivot(0,16,0,q=>{
-   const R=10+1.73*k,p=a=>[R*sin(a),R*cos(a),0];
-   for(let i=0;i<72;i++){
-    const a=i*TAU/72;
-    timber(q,p(a),p(a+TAU/72),k%2?.35:.17,k%2?brass:hue);
-    if(i%6===0)q.stone(...p(a),.43,.7,light);
-   }
-   q.stone(R,-1.72,0,1.9,3.7,[hue,sun,blue,chalk][k],16);
-  },(m,t,z)=>m.rotation.set(.71*k+.24*sin(.43*t),t*(.16+.05*k)+k+z,t*.24+k*.91),k%2?K.sky.bright:K.sky.rock);
-  b.drum(0,-1,0,10,8,3.2,ash,24);b.drum(0,2.2,0,8.3,7.76,.47,brass,24);
-  for(let i=0;i<12;i++){
-   const a=i*TAU/12;
-   const x=16.9*sin(a),z=16.9*cos(a);
-   b.drum(x,0,z,1.24,.39,5+3*(i%2),metal,8);gem(x,5+3*(i%2),z,.74);
-  }
+  waywardCompass(K);
  }else if(style==='gate'){
   bellPass(K);
  }else if(style==='lotus'){

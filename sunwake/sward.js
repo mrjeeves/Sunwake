@@ -167,6 +167,12 @@ function grassTrail(T,U,ground=localGround){
   pressure=weight;last.copy(at);
  };
 }
+// Shared between the grounded pigment and the roots of the mesh grass.
+// Both inputs use chart coordinates, independent of the camera and wind.
+const meadowPattern=`
+ float meadowField(vec2 p){return n(p*.29)+.47*n(p*.84);}
+ float meadowDensity(float field){return smoothstep(.42,1.02,field);}
+`;
 const grassAir=`
  uniform sampler2D forestPage;
  uniform vec3 forestGrid;
@@ -197,16 +203,55 @@ const grassAir=`
   return colour*mix(vec3(1.),vec3(.36,.56,.61),smoothstep(.18,.97,pressure));
  }
 `;
+// A shared train of pressure fronts. Advance once per frame from the
+// weather clock, not from a player's movement or a tile's load time.
+// Changing heading and spacing happens wholly inside a lull.
+function valleyWind(U,seconds,id,still){
+ const t=seconds+id*7.41,cycle=floor(t/26),local=t-cycle*26;
+ const a=U.windFront.value,b=U.windTrain.value;
+ if(a.cycle!==cycle||a.valley!==id){
+  // Mix the cycle before seeding so successive fronts don't march
+  // through the same linear progression of headings and strengths.
+  const seed=87235+id*9371+cycle*74063;
+  const r=random(Math.imul(seed^(seed>>>16),0x45d9f3b)^(seed<<13));
+  const angle=.52+1.7*(r()-.5)+(r()<.19?PI:0);
+  a.set(cos(angle),sin(angle),0,0);
+  a.cycle=cycle;a.valley=id;
+  a.start=r()*2;a.finish=18+r()*7;
+  a.speed=8+5*r();a.offset=r()*180;a.peak=.67+.59*r();
+  b.set(23+9*r(),.42+.44*r(),r()<.59?.23+.39*r():0,.86+.29*r());
+ }
+ a.z=a.offset+a.speed*local;
+ a.w=still?0:a.peak*ramp(a.start,a.start+2.2,local)*ramp(a.finish,a.finish-2.7,local);
+}
+const windField=`
+ uniform vec4 windFront,windTrain;
+ float windPressure(vec2 p,float lag){
+  if(windFront.w<=0.)return 0.;
+  // One broad gust, then one or two narrower echoes. The reset is
+  // outside all three footprints, even at the widest separation.
+  float u=mod(dot(p,windFront.xy)-windFront.z+lag+115.,180.)-115.;
+  vec3 x=(u+windTrain.x*vec3(0.,1.,2.))*vec3(.047,.068,.087)*windTrain.w;
+  vec3 pulse=max(vec3(0.),1.-x*x);
+  return windFront.w*dot(pulse*pulse,vec3(1.,windTrain.yz));
+ }
+ float branchSway(vec2 p,float seconds,float gust){
+  float force=windPressure(p,2.6);
+  if(force<=0.)return 0.;
+  return force*(.034+.027*gust)*(.8+.36*sin(dot(p,windFront.xy)*.33-seconds*3.1));
+ }
+`;
 // The long wave follows the one painted on the distant pasture. Only
 // the short ripple varies between neighbouring shoots. Sample at the
 // root so the two edges and tip of a leaf all see the same wind.
-const grassWind=`
+const grassWind=windField+`
  uniform vec2 meadowWind;
  vec3 meadowBreeze(vec2 p,float field,float seconds,float seed){
-  float wave=sin(dot(p,vec2(.58,.41))+2.8*field-seconds*1.88);
-  float ripple=sin(dot(p,vec2(.73,1.11))-seconds*3.09+1.18*seed);
-  vec2 wind=vec2(meadowWind.x,0.)+meadowWind.y*vec2(.19*wave+.065*ripple,.135*wave-.048*ripple);
-  return vec3(wind,wave);
+  float force=windPressure(p,0.)*meadowWind.y;
+  vec2 push=vec2(meadowWind.x*min(1.,windFront.w),0.);
+  if(force<=0.)return vec3(push,0.);
+  float ripple=sin(dot(p,vec2(.73,1.11))-seconds*3.09+1.18*seed+field);
+  return vec3(push+force*(.3*windFront.xy+vec2(.082,-.06)*ripple),force*(.72+.28*ripple));
  }
  // The shortest turf is sheltered. Slender seed heads catch the most
  // wind, while wide, coarse stems resist it. Never use faded width.
@@ -232,8 +277,8 @@ const grassBend=grassAir+grassWind+`
  }
  uniform sampler2D lanes;
  vec3 arcAt(vec2 lean,float t,float joint){
-  return normalize(vec3(.31*lean,1.))*min(t,joint)
-        +normalize(vec3(1.71*lean,1.))*max(0.,t-joint);
+  return normalize(vec3(.51*lean,1.))*min(t,joint)
+        +normalize(vec3(1.5*lean,1.))*max(0.,t-joint);
  }
  float roadsideGrowth(vec2 foot,float field,float seed,bool fine){
   float wear=texture2D(lanes,(vec2(foot.x,-foot.y)+vec2(554.5,625.5))/vec2(1120.,1320.)).a;
@@ -312,7 +357,7 @@ function meadowBlades(T,sky,scene,batches){
  const stretch=[1,1,1.12,1.44,grassReach,grassReach];
  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...sky.U,lanes,apron:sky.terrain.uniforms.apron,rootRange:{value:1},fineScale:{value:1}},
   defines:{FINE_RANGE:plots[5][0].toFixed(1),INNER_RANGE:plots[4][0].toFixed(1)},
-  vertexShader:sky.common+fieldSurface+meadowFootprint+grassBend+`
+  vertexShader:sky.common+fieldSurface+meadowFootprint+grassBend+meadowPattern+`
    attribute vec4 root,dimensions,tone,bend;
    attribute float stretch;
    uniform vec2 chartOffset;
@@ -345,15 +390,19 @@ function meadowBlades(T,sky,scene,batches){
     float fade=dense?fullBedFade(reach,range):1.-smoothstep(.58*range*stretch,range*stretch,reach);
     fade*=1.-smoothstep(144.,161.,sqrt(horizontal)+apron);
     bladeAlpha=fade;
-    float field=n(local*.29)+.47*n(local*.84);
+    float field=meadowField(local);
+    float tuft=meadowDensity(field);
     float stand=fract(root.z+age);
     float growth=root.w<0.?roadsideGrowth(foot,field,stand,fine):1.;
     // Sun flecks move. Colonies do not. Use the overhead cover, never
     // the travelling cast shadow, to keep the meadow out of deep woods.
     vec3 roof=woodlandLight(local);
     float shadeBed=smoothstep(.27,.96,roof.r+.17*(field-.68)+.15*roof.b);
-    float shadeLoss=clover?.78-.56*smoothstep(.68,.99,field):.60+.25*smoothstep(.42,.93,field);
-    if(fract(stand*17.31+root.z)<shadeLoss*shadeBed){
+    float shadeLoss=clover?.57+.32*shadeBed:.85-.22*tuft;
+    // Leave pockets of small clover among the taller grass. All three
+    // leaflets use the same root sample, so a plant stays intact.
+    float loss=clover?1.-smoothstep(.54,.89,field):.25*(1.-tuft)*(1.-tuft);
+    if(fract(stand*17.31+root.z)<max(loss,shadeLoss*shadeBed)){
      gl_Position=vec4(0.,0.,2.,1.);return;
     }
     growth*=1.-shadeBed*(clover?.36:.42);
@@ -366,9 +415,9 @@ function meadowBlades(T,sky,scene,batches){
     // Use map coordinates so colonies stay planted when the chart rebases.
     float colony=n(local*.103+.074*field);
     bool frost=tone.w==2.||tone.w==9.;
-    float stem=abs(root.w)*(.83+.35*lightBand);
+    float stem=abs(root.w)*(.78+.56*tuft);
     float tall=step(tone.w==6.?.861:.93,age);
-    float h=(.136+.158*age+.076*lightBand+.069*tall)*stem;
+    float h=(.142+.185*age+.083*lightBand+.112*tall)*stem;
     // A few taller grasses and broad leaves last longer on the skyline.
     // Their physical height and wind response stay fixed on approach.
     float size=smoothstep(INNER_RANGE,75.,bend.w);
@@ -382,15 +431,15 @@ function meadowBlades(T,sky,scene,batches){
     vec2 away=vec2(across.y,-across.x);
     // Neighbouring leaves bend with one another. Independent full-circle
     // leans turned the whole understory into a mesh of crossing needles.
-    vec2 flow=vec2(.63*(field-.68),.78*(colony-.5));
-    vec2 lean=wind+flow+away*(.13+.28*stand);
+    vec2 flow=vec2(.75*(field-.68),.93*(colony-.5));
+    vec2 lean=wind+flow+away*(.21+.59*stand);
     // Grow out of the bank before turning towards the light. Bias a
     // whole tuft downhill so its tips don't reappear as clipped shards.
     vec2 grade=.25*vec2(d.y+d.w-d.x-d.z,d.x+d.y-d.z-d.w);
     float bank=smoothstep(.09,1.62,dot(grade,grade));
     lean=mix(lean,.49*lean-.31*grade,bank);
     if(clover){
-     h=(.128+.097*age+.052*lightBand)*(1.+.49*size)*(.58+.42*stem)*smoothstep(0.,.14,abs(root.w));
+     h=(.095+.068*age+.032*lightBand)*(.58+.42*stem)*smoothstep(0.,.14,abs(root.w));
      vec2 resting=away*(.72+.21*age)-.23*grade;
      vec2 sway=resting+wind;
      lean=sway*length(resting)*inversesqrt(max(.00001,dot(sway,sway)));
@@ -401,8 +450,8 @@ function meadowBlades(T,sky,scene,batches){
     float chord=stretch>1.&&!clover?straightBlade(eyeDist):0.;
     cut=vec3(sign(bend.y)*(1.-chord*t),t,clover?-1.-stand:stand);
     vec2 edge=across*bend.y;
-    if(clover)edge*=h*3.39;
-    else edge*=min(1.,h*10.)*mix(.66,1.,smoothstep(.07,.47,growth))*(1.+overhead*.43);
+    if(clover)edge*=h*2.79;
+    else edge*=min(1.,h*5.1)*mix(.48,.79,smoothstep(.07,.47,growth))*(1.+overhead*.52);
     vec3 bendAt=arcAt(lean,t,.54);
     if(chord>0.){
      // The single triangle has a wider foot for equal projected area.
@@ -426,7 +475,7 @@ function meadowBlades(T,sky,scene,batches){
     if(tone.w==3.||tone.w==8.)leaf=mix(leaf,vec3(.086,.564,.321),.36);
     if(tone.w==1.)leaf=mix(leaf,vec3(.87,.443,.108),.34);
     if(tone.w==5.||tone.w==7.)leaf=mix(leaf,vec3(.291,.242,.62),.42);
-    leaf=mix(leaf,leaf*vec3(.54,.78,.84)+vec3(.018,.034,.053),shadeBed);
+    leaf=mix(leaf,leaf*vec3(.66,.73,.69)+vec3(.044,.034,.033),shadeBed);
     float farBlade=smoothstep(7.,32.,dist);
     // The waxier blue-green blades grow in cooler pockets. A warm
     // fringe on scattered older stems picks out the sunlit drifts.
@@ -498,7 +547,9 @@ function meadowBlades(T,sky,scene,batches){
     float px=max(.01,fwidth(u));
     float coverage=clamp(.5+(.93-abs(u))/px,0.,1.);
     if(coverage<.09)discard;
-    gl_FragColor=vec4(bladeWash(pigment,u,cut.y,cut.z,sunlight,px),coverage*bladeAlpha);
+    // Feather the blade into the painted soil where it emerges.
+    float foot=mix(.32,1.,smoothstep(0.,.41,cut.y));
+    gl_FragColor=vec4(bladeWash(pigment,u,cut.y,cut.z,sunlight,px),coverage*bladeAlpha*foot);
    }
   `});
  softenGrass(T,material);
@@ -506,11 +557,21 @@ function meadowBlades(T,sky,scene,batches){
  const distant=[];
  const layers=plots.map(([range,count,width,capacity],i)=>{
   const p=[],q=[],indices=[],outer=[];
+  let left=0,cx,cz,turn;
   for(let j=0;j<count;){
-   const [x,z]=plant(),angle=r()*TAU,seed=r();
-   // Keep whole three-leaf clovers, but reserve the sparsest phone
-   // layers for blades that can simplify to one triangle at distance.
-   const clover=i>=(phonePlants?3:1)&&j+3<=count&&j%(!phonePlants&&i<4?9:15)===0;
+   // Keep the sparse silhouette layers all grass. Spend about one in
+   // twelve of the close tips on clover, in whole three-leaf plants.
+   const clover=i>=3&&j+3<=count&&j%39===7;
+   // Spread small fans from a common base, keeping each blade's own
+   // ground contact and bend. The outer draw reuses these same roots.
+   if(!left||clover){
+    [cx,cz]=plant();turn=r()*TAU;
+    // Smaller fans spread the phone's lighter blade budget over more roots.
+    left=clover||i<3?1:2+floor((phonePlants?2:4)*r());
+   }
+   const angle=turn%TAU,seed=r(),reach=clover||i<3?0:.003+.015*r();
+   const x=(cx+reach*sin(angle)+1)%1,z=(cz-reach*cos(angle)+1)%1;
+   left--;turn+=2.4+.52*(r()-.5);
    const w=clover?.13:width*(.71+.59*r());
    for(let n=0;n<(clover?3:1);n++,j++){
     const k=p.length/3,turn=clover?2*TAU+angle+TAU/3*n:angle;
@@ -586,7 +647,8 @@ function meadowBlades(T,sky,scene,batches){
    const body2=max(dist,distance2*plantBodyFloor**2),fine2=max(dist,distance2*plantFineFloor**2);
    if(!fallen&&body2<colonyRange*colonyRange){
     const garden=gardens[id],leaf=garden[0],height=garden[3];
-    const creek=id===3||id===8,wet=creek||id===5;
+    const creek=id===3||id===8;
+    const pocket=geo.sprouts.moisture[i/12]/255;
     const X=x+origin.x,Z=z+origin.y;
     const field=sin(X*.46+Z*.11)+.82*sin(Z*.78-X*.34);
     const sizeAtCentre=(.58+.44*m)*height*min(1,power*2.);
@@ -598,7 +660,7 @@ function meadowBlades(T,sky,scene,batches){
      const spread=ramp(.91,2.08,steep)*ramp(3.78,3.45,steep)
       *ramp(.006,.18,power)*ramp(.43,.02,wear);
      if(spread>.015){
-      const count=mobile?4:6;
+      const count=mobile?3:4;
       for(let j=0;j<count;j++){
        const seed=(m*7.38+.426*j)%1,body=plantFade(body2,bands.body,seed);
        if(!body)continue;
@@ -623,14 +685,14 @@ function meadowBlades(T,sky,scene,batches){
         const tint=garden[seed>.43?2:1],bloom=size*(.79+.19*seed);
         flowers.put(px,H+.41*bloom,pz,angle,bloom*.87,bloom,5,11+m,tint.r,tint.g,tint.b,body);
        }
-       if(j===0||j===2){
-        const fern=size*(.8+.42*seed);
-        sorrel.put(px,H-.035,pz,angle,fern,fern*.93,4,seed,leaf.r,leaf.g,leaf.b,body);
+       if(j===0&&pocket>.52){
+        const fern=size*(.66+.33*seed);
+        sorrel.put(px,H-.035,pz,angle,fern*.76,fern*.93,4,seed,leaf.r,leaf.g,leaf.b,body);
        }
       }
      }
     }
-    const group=snow?(m>.78&&field>.46?2:0):id===4?(m>.37?2:0):field>.13?4:wet?3:2;
+    const group=snow?(m>.78&&field>.46?2:0):id===4?(m>.37?2:0):field>.38?4:2;
     for(let j=0;j<group&&sizeAtCentre>.015;j++){
      // A sparse pair of large plants carries colour out across the hill.
      // The rest of the colony opens with the dense grass at its feet.
@@ -645,14 +707,18 @@ function meadowBlades(T,sky,scene,batches){
       *(roadside&&lanes.value?ramp(.63,.13,laneWear(lanes.value,px,pz)):1);
      if(w<.025)continue;
      if(j===0||j===3){
-      if(j===0&&field<-.1&&!thin&&m<.26){
-       bracken.put(px,H-.034,pz,angle,w*1.36,w*1.17,4,m,.47,.77,.32,fade);
+      // Leave open stretches between drifts. Ferns take the sheltered
+      // side and narrow dock leaves gather in damp soil.
+      const colony=ramp(.34,.74,pocket);
+      if((m*23.14+.47*j)%1>(j?.23:.68)*colony+(thin?.25:.027))continue;
+      if(j===0&&field<-.14&&!thin&&rank<.43){
+       bracken.put(px,H-.034,pz,angle,w*1.29,w*1.11,4,m,.24,.61,.34,fade);
       }else{
-       const size=w*(j?.52:thin?1.29:.82);
-       sorrel.put(px,H-.044,pz,angle,size*(creek?.57:1.06),size*(creek?1.45:.84),4,m,leaf.r,leaf.g,leaf.b,fade);
+       const size=w*(j?.42:thin?.95:.72);
+       sorrel.put(px,H-.034,pz,angle,size*(creek?.57:.91),size*(creek?1.17:.84),4,m,leaf.r,leaf.g,leaf.b,fade);
       }
-     }else if((field>-.15||id===4)&&m>.21){
-      const colour=garden[rank>.55||j===2?2:1],h=w*(.87+.29*((m*7+j*.313)%1));
+     }else if((field>.13||id===4)&&m>.21&&(j===1||field>.83)){
+      const colour=garden[rank>.55||j===2?2:1],h=w*(.74+.32*((m*7+j*.313)%1));
       flowers.put(px,H+.49*h,pz,angle,h*1.02,h*1.21,5,11+m,colour.r,colour.g,colour.b,fade);
      }
     }
